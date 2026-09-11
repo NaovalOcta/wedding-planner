@@ -4,7 +4,7 @@ use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
-function createWaveOneWedding(array $attributes = []): int
+function createWedding(array $attributes = []): int
 {
     return (int) DB::table('weddings')->insertGetId(array_merge([
         'wedding_name' => 'Rani and Dimas Wedding',
@@ -20,7 +20,7 @@ function createWaveOneWedding(array $attributes = []): int
     ], $attributes));
 }
 
-function waveOneColumn(string $table, string $column): object
+function weddingColumn(string $table, string $column): object
 {
     return DB::table('information_schema.columns')
         ->selectRaw('COLUMN_NAME as column_name, DATA_TYPE as data_type, COLUMN_TYPE as column_type, IS_NULLABLE as is_nullable, COLUMN_DEFAULT as column_default, EXTRA as extra')
@@ -36,7 +36,7 @@ test('uses the dedicated MySQL testing database', function () {
     expect(DB::getDatabaseName())->toBe('wedding_planner_testing');
 });
 
-test('creates the approved Wave 1 column types and nullability', function () {
+test('creates the approved wedding foundation column types and nullability', function () {
     $expectedColumns = [
         'weddings' => [
             'id' => ['bigint', 'bigint unsigned', 'NO', 'auto_increment'],
@@ -70,7 +70,7 @@ test('creates the approved Wave 1 column types and nullability', function () {
 
     foreach ($expectedColumns as $table => $columns) {
         foreach ($columns as $column => [$dataType, $columnType, $nullable, $extra]) {
-            $actual = waveOneColumn($table, $column);
+            $actual = weddingColumn($table, $column);
 
             expect($actual->data_type)->toBe($dataType);
             expect($actual->column_type)->toBe($columnType);
@@ -127,7 +127,7 @@ test('creates the approved primary, foreign, and unique constraints', function (
 });
 
 test('allows approved nullable Wedding fields to be null', function () {
-    $weddingId = createWaveOneWedding([
+    $weddingId = createWedding([
         'description' => null,
         'status' => null,
         'initial_guest_count' => null,
@@ -141,9 +141,9 @@ test('allows approved nullable Wedding fields to be null', function () {
     ]);
 });
 
-test('rejects missing required Wave 1 values', function () {
+test('rejects missing required foundation values', function () {
     $user = User::factory()->create();
-    $weddingId = createWaveOneWedding();
+    $weddingId = createWedding();
 
     expect(fn () => DB::table('weddings')->insert([
         'bride_name' => 'Rani',
@@ -159,7 +159,7 @@ test('rejects missing required Wave 1 values', function () {
 
 test('enforces membership uniqueness and foreign keys', function () {
     $user = User::factory()->create();
-    $weddingId = createWaveOneWedding();
+    $weddingId = createWedding();
 
     DB::table('wedding_members')->insert([
         'user_id' => $user->id,
