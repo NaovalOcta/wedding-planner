@@ -1,0 +1,222 @@
+<?php
+
+use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+
+function createWaveOneWedding(array $attributes = []): int
+{
+    return (int) DB::table('weddings')->insertGetId(array_merge([
+        'wedding_name' => 'Rani and Dimas Wedding',
+        'bride_name' => 'Rani',
+        'groom_name' => 'Dimas',
+        'wedding_date' => '2027-06-12',
+        'wedding_time' => '10:00:00',
+        'rsvp_deadline_days_before' => 14,
+        'onboarding_status' => 'not_started',
+        'venue' => 'Gedung Serbaguna',
+        'address' => 'Jl. Mawar No. 1',
+        'city' => 'Jakarta',
+    ], $attributes));
+}
+
+function waveOneColumn(string $table, string $column): object
+{
+    return DB::table('information_schema.columns')
+        ->selectRaw('COLUMN_NAME as column_name, DATA_TYPE as data_type, COLUMN_TYPE as column_type, IS_NULLABLE as is_nullable, COLUMN_DEFAULT as column_default, EXTRA as extra')
+        ->where('table_schema', DB::getDatabaseName())
+        ->where('table_name', $table)
+        ->where('column_name', $column)
+        ->firstOrFail();
+}
+
+test('uses the dedicated MySQL testing database', function () {
+    expect(app()->environment('testing'))->toBeTrue();
+    expect(config('database.default'))->toBe('mysql');
+    expect(DB::getDatabaseName())->toBe('wedding_planner_testing');
+});
+
+test('creates the approved Wave 1 column types and nullability', function () {
+    $expectedColumns = [
+        'weddings' => [
+            'id' => ['bigint', 'bigint unsigned', 'NO', 'auto_increment'],
+            'wedding_name' => ['varchar', 'varchar(255)', 'NO', ''],
+            'bride_name' => ['varchar', 'varchar(255)', 'NO', ''],
+            'groom_name' => ['varchar', 'varchar(255)', 'NO', ''],
+            'wedding_date' => ['date', 'date', 'NO', ''],
+            'wedding_time' => ['time', 'time', 'NO', ''],
+            'description' => ['text', 'text', 'YES', ''],
+            'status' => ['varchar', 'varchar(255)', 'YES', ''],
+            'rsvp_deadline_days_before' => ['int', 'int unsigned', 'NO', ''],
+            'onboarding_status' => ['varchar', 'varchar(255)', 'NO', ''],
+            'initial_guest_count' => ['int', 'int unsigned', 'YES', ''],
+            'venue' => ['varchar', 'varchar(255)', 'NO', ''],
+            'address' => ['varchar', 'varchar(255)', 'NO', ''],
+            'city' => ['varchar', 'varchar(255)', 'NO', ''],
+            'created_at' => ['timestamp', 'timestamp', 'YES', ''],
+            'updated_at' => ['timestamp', 'timestamp', 'YES', ''],
+        ],
+        'budget_categories' => [
+            'id' => ['bigint', 'bigint unsigned', 'NO', 'auto_increment'],
+            'name' => ['varchar', 'varchar(255)', 'NO', ''],
+        ],
+        'wedding_members' => [
+            'id' => ['bigint', 'bigint unsigned', 'NO', 'auto_increment'],
+            'user_id' => ['bigint', 'bigint unsigned', 'NO', ''],
+            'wedding_id' => ['bigint', 'bigint unsigned', 'NO', ''],
+            'role' => ['varchar', 'varchar(255)', 'NO', ''],
+        ],
+    ];
+
+    foreach ($expectedColumns as $table => $columns) {
+        foreach ($columns as $column => [$dataType, $columnType, $nullable, $extra]) {
+            $actual = waveOneColumn($table, $column);
+
+            expect($actual->data_type)->toBe($dataType);
+            expect($actual->column_type)->toBe($columnType);
+            expect($actual->is_nullable)->toBe($nullable);
+            expect($actual->column_default)->toBeNull();
+            expect($actual->extra)->toBe($extra);
+        }
+    }
+});
+
+test('creates the approved primary, foreign, and unique constraints', function () {
+    $primaryKeys = DB::table('information_schema.key_column_usage')
+        ->selectRaw('TABLE_NAME as table_name, COLUMN_NAME as column_name')
+        ->where('constraint_schema', DB::getDatabaseName())
+        ->whereIn('table_name', ['weddings', 'budget_categories', 'wedding_members'])
+        ->where('constraint_name', 'PRIMARY')
+        ->orderBy('table_name')
+        ->orderBy('ordinal_position')
+        ->get()
+        ->mapWithKeys(fn (object $key): array => [$key->table_name => $key->column_name])
+        ->all();
+
+    $foreignKeys = DB::table('information_schema.key_column_usage')
+        ->selectRaw('COLUMN_NAME as column_name, REFERENCED_TABLE_NAME as referenced_table_name, REFERENCED_COLUMN_NAME as referenced_column_name')
+        ->where('constraint_schema', DB::getDatabaseName())
+        ->where('table_name', 'wedding_members')
+        ->whereNotNull('referenced_table_name')
+        ->orderBy('column_name')
+        ->get()
+        ->map(fn (object $key): array => [$key->column_name, $key->referenced_table_name, $key->referenced_column_name])
+        ->all();
+
+    $uniquePair = DB::table('information_schema.statistics')
+        ->selectRaw('COLUMN_NAME as column_name, SEQ_IN_INDEX as seq_in_index')
+        ->where('table_schema', DB::getDatabaseName())
+        ->where('table_name', 'wedding_members')
+        ->where('index_name', 'wedding_members_user_id_wedding_id_unique')
+        ->where('non_unique', 0)
+        ->orderBy('seq_in_index')
+        ->get()
+        ->pluck('column_name')
+        ->all();
+
+    expect($primaryKeys)->toBe([
+        'budget_categories' => 'id',
+        'wedding_members' => 'id',
+        'weddings' => 'id',
+    ]);
+    expect($foreignKeys)->toBe([
+        ['user_id', 'users', 'id'],
+        ['wedding_id', 'weddings', 'id'],
+    ]);
+    expect($uniquePair)->toBe(['user_id', 'wedding_id']);
+});
+
+test('allows approved nullable Wedding fields to be null', function () {
+    $weddingId = createWaveOneWedding([
+        'description' => null,
+        'status' => null,
+        'initial_guest_count' => null,
+    ]);
+
+    $this->assertDatabaseHas('weddings', [
+        'id' => $weddingId,
+        'description' => null,
+        'status' => null,
+        'initial_guest_count' => null,
+    ]);
+});
+
+test('rejects missing required Wave 1 values', function () {
+    $user = User::factory()->create();
+    $weddingId = createWaveOneWedding();
+
+    expect(fn () => DB::table('weddings')->insert([
+        'bride_name' => 'Rani',
+    ]))->toThrow(QueryException::class);
+    expect(fn () => DB::table('budget_categories')->insert([
+        'name' => null,
+    ]))->toThrow(QueryException::class);
+    expect(fn () => DB::table('wedding_members')->insert([
+        'user_id' => $user->id,
+        'wedding_id' => $weddingId,
+    ]))->toThrow(QueryException::class);
+});
+
+test('enforces membership uniqueness and foreign keys', function () {
+    $user = User::factory()->create();
+    $weddingId = createWaveOneWedding();
+
+    DB::table('wedding_members')->insert([
+        'user_id' => $user->id,
+        'wedding_id' => $weddingId,
+        'role' => 'owner',
+    ]);
+
+    expect(fn () => DB::table('wedding_members')->insert([
+        'user_id' => $user->id,
+        'wedding_id' => $weddingId,
+        'role' => 'member',
+    ]))->toThrow(QueryException::class);
+    expect(fn () => DB::table('wedding_members')->insert([
+        'user_id' => 999999,
+        'wedding_id' => $weddingId,
+        'role' => 'member',
+    ]))->toThrow(QueryException::class);
+    expect(fn () => DB::table('wedding_members')->insert([
+        'user_id' => $user->id,
+        'wedding_id' => 999999,
+        'role' => 'member',
+    ]))->toThrow(QueryException::class);
+    expect(fn () => $user->delete())->toThrow(QueryException::class);
+    expect(fn () => DB::table('weddings')->where('id', $weddingId)->delete())->toThrow(QueryException::class);
+});
+
+test('does not add deferred User fields or extra BudgetCategory fields', function () {
+    $userColumns = DB::table('information_schema.columns')
+        ->selectRaw('COLUMN_NAME as column_name')
+        ->where('table_schema', DB::getDatabaseName())
+        ->where('table_name', 'users')
+        ->pluck('column_name')
+        ->all();
+    $budgetCategoryColumns = DB::table('information_schema.columns')
+        ->selectRaw('COLUMN_NAME as column_name')
+        ->where('table_schema', DB::getDatabaseName())
+        ->where('table_name', 'budget_categories')
+        ->orderBy('ordinal_position')
+        ->pluck('column_name')
+        ->all();
+    $weddingMemberColumns = DB::table('information_schema.columns')
+        ->selectRaw('COLUMN_NAME as column_name')
+        ->where('table_schema', DB::getDatabaseName())
+        ->where('table_name', 'wedding_members')
+        ->orderBy('ordinal_position')
+        ->pluck('column_name')
+        ->all();
+    $budgetCategoryUniqueIndexes = DB::table('information_schema.statistics')
+        ->where('table_schema', DB::getDatabaseName())
+        ->where('table_name', 'budget_categories')
+        ->where('non_unique', 0)
+        ->where('index_name', '!=', 'PRIMARY')
+        ->count();
+
+    expect($userColumns)->not->toContain('phone_number', 'profile_photo', 'authentication_method', 'provider_identity', 'account_status', 'deactivated_at');
+    expect($userColumns)->not->toContain('display_name', 'email_verification_status');
+    expect($budgetCategoryColumns)->toBe(['id', 'name']);
+    expect($weddingMemberColumns)->toBe(['id', 'user_id', 'wedding_id', 'role']);
+    expect($budgetCategoryUniqueIndexes)->toBe(0);
+});

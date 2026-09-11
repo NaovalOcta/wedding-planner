@@ -202,3 +202,65 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 - IMPORTANT: Activate `inertia-react-development` when working with Inertia React client-side patterns.
 
 </laravel-boost-guidelines>
+
+# Repository Naming vs Implementation Plan
+
+Implementation-plan sequencing is execution metadata, not application/domain terminology.
+
+Do not include planning identifiers such as:
+
+- Wave 1, Wave 2, etc.
+- Phase 1, Phase 2, etc.
+- Step 1, Step 2, etc.
+- implementation-plan section numbers
+
+in permanent repository artifacts, including:
+
+- source-code file names;
+- classes;
+- methods/functions;
+- test file names;
+- test descriptions;
+- migrations;
+- seeders;
+- factories;
+- comments;
+- application-facing documentation.
+
+Repository naming must describe the domain concept, behavior, responsibility,
+or technical purpose of the artifact.
+
+Example:
+
+Bad:
+`WaveOneDatabaseSchemaTest.php`
+
+Preferred:
+`WeddingDatabaseSchemaTest.php`
+
+Bad:
+`test('wave two task relationship works')`
+
+Preferred:
+`test('task may reference a checklist from the same wedding')`
+
+Bad:
+`// Wave 3: validate RSVP`
+
+Preferred:
+`// Prevent a guest from creating more than one active RSVP.`
+
+Implementation-plan terminology may still be used in temporary execution
+context such as:
+
+- Implementation Plans;
+- AI prompts;
+- temporary branches;
+- commits or pull requests when useful for workflow coordination.
+
+Exception:
+Terms such as `Phase` or `Step` may appear in repository code when they are
+actual application-domain concepts rather than implementation sequencing.
+
+Before completing an implementation task, review changed repository artifacts
+and remove accidental references to Implementation Plan sequencing.
