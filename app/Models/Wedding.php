@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\WeddingFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+#[Fillable([
+    'wedding_name',
+    'bride_name',
+    'groom_name',
+    'wedding_date',
+    'wedding_time',
+    'description',
+    'status',
+    'rsvp_deadline_days_before',
+    'onboarding_status',
+    'initial_guest_count',
+    'venue',
+    'address',
+    'city',
+])]
+class Wedding extends Model
+{
+    /** @use HasFactory<WeddingFactory> */
+    use HasFactory;
+
+    /**
+     * Get the memberships associated with the wedding.
+     *
+     * @return HasMany<WeddingMember, $this>
+     */
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(WeddingMember::class);
+    }
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'wedding_date' => 'date',
+            'rsvp_deadline_days_before' => 'integer',
+            'initial_guest_count' => 'integer',
+        ];
+    }
+}
