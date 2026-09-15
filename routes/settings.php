@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Settings\AccountDeactivationController;
+use App\Http\Controllers\Settings\PermanentAccountDeletionController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -10,11 +12,15 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('settings/account/deactivate', [AccountDeactivationController::class, 'store'])->name('account.deactivate');
+
+    Route::get('settings/account/permanent-deletion', [PermanentAccountDeletionController::class, 'show'])
+        ->name('account.permanent-deletion.show');
+    Route::delete('settings/account/permanent-deletion', [PermanentAccountDeletionController::class, 'destroy'])
+        ->name('account.permanent-deletion.destroy');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
-
     Route::get('settings/security', [SecurityController::class, 'edit'])
         ->middleware(RequirePassword::class)
         ->name('security.edit');

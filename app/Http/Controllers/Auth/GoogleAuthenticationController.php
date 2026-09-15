@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Actions\Auth\DetermineAuthenticatedDestination;
+use App\Actions\Auth\ResolveGoogleUser;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Laravel\Socialite\Facades\Socialite;
+use Throwable;
+
+class GoogleAuthenticationController extends Controller
+{
+    public function redirect(Request $request): RedirectResponse
+    {
+        $request->session()->put('google_auth_intent', 'login');
+
+        return Socialite::driver('google')->redirect();
+    }
+
+    public function redirectForSensitiveAction(Request $request): RedirectResponse
+    {
+        $request->session()->put('google_auth_intent', 'sensitive');
+        $request->session()->put('google_sensitive_pending_user_id', $request->user()->id);
+
+        return Socialite::driver('google')->redirect();
+    }
+
+    public function callback(
+        Request $request,
+        ResolveGoogleUser $resolveGoogleUser,
+        DetermineAuthenticatedDestination $destination,
+    ): RedirectResponse {
+        try {
+            $user = $resolveGoogleUser->handle(Socialite::driver('google')->user());
+        } catch (Throwable) {
+            $request->session()->forget([
+                'google_auth_intent',
+                'google_sensitive_pending_user_id',
+            ]);
+
+            return redirect()->route('login')->withErrors([
+                'email' => __('Google authentication could not be completed.'),
+            ]);
+        }
+
+        $intent = $request->session()->pull('google_auth_intent', 'login');
+
+        if ($intent === 'sensitive') {
+            $pendingUserId = $request->session()->pull('google_sensitive_pending_user_id');
+
+            if ($request->user()?->id !== $user->id || $pendingUserId !== $user->id) {
+                $request->session()->forget('google_sensitive_confirmation_user_id');
+
+                return redirect()->route('account.reactivate.show')->withErrors([
+                    'account' => __('Google reauthentication did not match this account.'),
+                ]);
+            }
+
+            $request->session()->put('google_sensitive_confirmation_user_id', $user->id);
+
+            return redirect()->route('account.reactivate.show')->with('status', __('Google reauthentication confirmed.'));
+        }
+
+        Auth::login($user, true);
+        $request->session()->regenerate();
+
+        return redirect()->to($destination->for($user));
+    }
+}

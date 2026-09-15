@@ -186,7 +186,7 @@ test('enforces membership uniqueness and foreign keys', function () {
     expect(fn () => DB::table('weddings')->where('id', $weddingId)->delete())->toThrow(QueryException::class);
 });
 
-test('does not add deferred User fields or extra BudgetCategory fields', function () {
+test('retains the Wedding foundation contract without deferred User fields', function () {
     $userColumns = DB::table('information_schema.columns')
         ->selectRaw('COLUMN_NAME as column_name')
         ->where('table_schema', DB::getDatabaseName())
@@ -214,7 +214,7 @@ test('does not add deferred User fields or extra BudgetCategory fields', functio
         ->where('index_name', '!=', 'PRIMARY')
         ->count();
 
-    expect($userColumns)->not->toContain('phone_number', 'profile_photo', 'authentication_method', 'provider_identity', 'account_status', 'deactivated_at');
+    expect($userColumns)->not->toContain('profile_photo', 'authentication_method', 'provider_identity');
     expect($userColumns)->not->toContain('display_name', 'email_verification_status');
     expect($budgetCategoryColumns)->toBe(['id', 'name']);
     expect($weddingMemberColumns)->toBe(['id', 'user_id', 'wedding_id', 'role']);

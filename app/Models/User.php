@@ -2,8 +2,9 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\AccountStatus;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,7 +18,10 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property string $email
  * @property Carbon|null $email_verified_at
- * @property string $password
+ * @property string|null $phone_number
+ * @property string|null $password
+ * @property AccountStatus $account_status
+ * @property Carbon|null $deactivated_at
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -25,12 +29,17 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password'])]
+#[Fillable(['name', 'email', 'phone_number', 'password'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    /** @var array<string, string> */
+    protected $attributes = [
+        'account_status' => AccountStatus::Active->value,
+    ];
 
     /**
      * Get the wedding memberships associated with the user.
@@ -43,6 +52,54 @@ class User extends Authenticatable
     }
 
     /**
+     * Get the provider identities associated with the user.
+     *
+     * @return HasMany<UserAuthenticationIdentity, $this>
+     */
+    public function authenticationIdentities(): HasMany
+    {
+        return $this->hasMany(UserAuthenticationIdentity::class);
+    }
+
+    /**
+     * Determine whether the user has a local password credential.
+     */
+    public function hasPasswordCapability(): bool
+    {
+        return $this->password !== null;
+    }
+
+    /**
+     * Determine whether the account may be reactivated at the current time.
+     */
+    public function mayReactivate(): bool
+    {
+        return $this->account_status === AccountStatus::Deactivated
+            && $this->deactivated_at !== null
+            && now()->lessThanOrEqualTo($this->deactivated_at->addDays((int) config('account.reactivation_window_days')));
+    }
+
+    /**
+     * Determine whether the account is eligible for explicit permanent deletion.
+     */
+    public function isEligibleForPermanentDeletion(): bool
+    {
+        return $this->account_status === AccountStatus::Deactivated
+            && $this->deactivated_at !== null
+            && now()->greaterThan($this->deactivated_at->addDays((int) config('account.reactivation_window_days')));
+    }
+
+    /**
+     * Send a reset notification only when the user has a local password credential.
+     */
+    public function sendPasswordResetNotification($token): void
+    {
+        if ($this->hasPasswordCapability()) {
+            parent::sendPasswordResetNotification($token);
+        }
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -51,6 +108,8 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'deactivated_at' => 'datetime',
+            'account_status' => AccountStatus::class,
             'password' => 'hashed',
         ];
     }
