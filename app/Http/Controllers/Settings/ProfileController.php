@@ -19,10 +19,10 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): Response
     {
-        return Inertia::render('settings/profile', [
-            'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
-            'status' => $request->session()->get('status'),
-        ]);
+      return Inertia::render('settings/profile', [
+        'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
+        'status' => $request->session()->get('status'),
+      ]);
     }
 
     /**
@@ -39,8 +39,9 @@ class ProfileController extends Controller
         $request->user()->save();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
-
-        return to_route('profile.edit');
+        
+        return redirect()->back();
+        // return to_route('profile.edit');
     }
 
     /**

@@ -5,6 +5,7 @@ import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import WeddingProjectLayout from './layouts/wedding-project-layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -16,7 +17,12 @@ void createInertiaApp({
       case name.startsWith('auth/'):
         return AuthLayout;
       case name.startsWith('settings/'):
+        // This is Nested Component, the structure as below:
+        // - AppLayout
+        //   -> SettingsLayout
         return [AppLayout, SettingsLayout];
+      case name.startsWith('wedding_projects/'):
+        return WeddingProjectLayout;
       default:
         return AppLayout;
     }

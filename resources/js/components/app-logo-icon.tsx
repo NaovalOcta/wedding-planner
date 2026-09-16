@@ -44,8 +44,8 @@ export default function AppLogoIcon({
           x2="100%"
           y2="100%"
         >
-          <stop offset="0%" stopColor="#FFD47A" />
-          <stop offset="100%" stopColor="#FFBD52" />
+          <stop offset="0%" stopColor="#a8357c" />
+          <stop offset="100%" stopColor="#a8357c" />
         </linearGradient>
 
         {/* Coral gradient */}
