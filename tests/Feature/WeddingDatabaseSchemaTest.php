@@ -90,7 +90,7 @@ test('creates the approved primary, foreign, and unique constraints', function (
         ->orderBy('table_name')
         ->orderBy('ordinal_position')
         ->get()
-        ->mapWithKeys(fn (object $key): array => [$key->table_name => $key->column_name])
+        ->mapWithKeys(fn(object $key): array => [$key->table_name => $key->column_name])
         ->all();
 
     $foreignKeys = DB::table('information_schema.key_column_usage')
@@ -100,7 +100,7 @@ test('creates the approved primary, foreign, and unique constraints', function (
         ->whereNotNull('referenced_table_name')
         ->orderBy('column_name')
         ->get()
-        ->map(fn (object $key): array => [$key->column_name, $key->referenced_table_name, $key->referenced_column_name])
+        ->map(fn(object $key): array => [$key->column_name, $key->referenced_table_name, $key->referenced_column_name])
         ->all();
 
     $uniquePair = DB::table('information_schema.statistics')
@@ -145,13 +145,13 @@ test('rejects missing required foundation values', function () {
     $user = User::factory()->create();
     $weddingId = createWedding();
 
-    expect(fn () => DB::table('weddings')->insert([
+    expect(fn() => DB::table('weddings')->insert([
         'bride_name' => 'Rani',
     ]))->toThrow(QueryException::class);
-    expect(fn () => DB::table('budget_categories')->insert([
+    expect(fn() => DB::table('budget_categories')->insert([
         'name' => null,
     ]))->toThrow(QueryException::class);
-    expect(fn () => DB::table('wedding_members')->insert([
+    expect(fn() => DB::table('wedding_members')->insert([
         'user_id' => $user->id,
         'wedding_id' => $weddingId,
     ]))->toThrow(QueryException::class);
@@ -167,26 +167,26 @@ test('enforces membership uniqueness and foreign keys', function () {
         'role' => 'owner',
     ]);
 
-    expect(fn () => DB::table('wedding_members')->insert([
+    expect(fn() => DB::table('wedding_members')->insert([
         'user_id' => $user->id,
         'wedding_id' => $weddingId,
         'role' => 'member',
     ]))->toThrow(QueryException::class);
-    expect(fn () => DB::table('wedding_members')->insert([
+    expect(fn() => DB::table('wedding_members')->insert([
         'user_id' => 999999,
         'wedding_id' => $weddingId,
         'role' => 'member',
     ]))->toThrow(QueryException::class);
-    expect(fn () => DB::table('wedding_members')->insert([
+    expect(fn() => DB::table('wedding_members')->insert([
         'user_id' => $user->id,
         'wedding_id' => 999999,
         'role' => 'member',
     ]))->toThrow(QueryException::class);
-    expect(fn () => $user->delete())->toThrow(QueryException::class);
-    expect(fn () => DB::table('weddings')->where('id', $weddingId)->delete())->toThrow(QueryException::class);
+    expect(fn() => $user->delete())->toThrow(QueryException::class);
+    expect(fn() => DB::table('weddings')->where('id', $weddingId)->delete())->toThrow(QueryException::class);
 });
 
-test('does not add deferred User fields or extra BudgetCategory fields', function () {
+test('does not add remaining deferred User fields or extra BudgetCategory fields', function () {
     $userColumns = DB::table('information_schema.columns')
         ->selectRaw('COLUMN_NAME as column_name')
         ->where('table_schema', DB::getDatabaseName())
@@ -214,9 +214,36 @@ test('does not add deferred User fields or extra BudgetCategory fields', functio
         ->where('index_name', '!=', 'PRIMARY')
         ->count();
 
-    expect($userColumns)->not->toContain('phone_number', 'profile_photo', 'authentication_method', 'provider_identity', 'account_status', 'deactivated_at');
-    expect($userColumns)->not->toContain('display_name', 'email_verification_status');
-    expect($budgetCategoryColumns)->toBe(['id', 'name']);
-    expect($weddingMemberColumns)->toBe(['id', 'user_id', 'wedding_id', 'role']);
+    expect($userColumns)->not->toContain(
+        'phone_number',
+        'authentication_method',
+        'provider_identity',
+        'account_status',
+        'deactivated_at'
+    );
+    expect($userColumns)->not->toContain(
+        'display_name',
+        'email_verification_status'
+    );
+    expect($budgetCategoryColumns)->toBe([
+        'id',
+        'name'
+    ]);
+    expect($weddingMemberColumns)->toBe([
+        'id',
+        'user_id',
+        'wedding_id',
+        'role'
+    ]);
     expect($budgetCategoryUniqueIndexes)->toBe(0);
+});
+
+test('creates the approved nullable profile photo column for users', function () {
+    $profilePhoto = weddingColumn('users', 'profile_photo');
+
+    expect($profilePhoto->data_type)->toBe('varchar');
+    expect($profilePhoto->column_type)->toBe('varchar(255)');
+    expect($profilePhoto->is_nullable)->toBe('YES');
+    expect($profilePhoto->column_default)->toBeNull();
+    expect($profilePhoto->extra)->toBe('');
 });
