@@ -13,7 +13,7 @@ function createWedding(array $attributes = []): int
         'wedding_date' => '2027-06-12',
         'wedding_time' => '10:00:00',
         'rsvp_deadline_days_before' => 14,
-        'onboarding_status' => 'not_started',
+        'onboarding_status' => null,
         'venue' => 'Gedung Serbaguna',
         'address' => 'Jl. Mawar No. 1',
         'city' => 'Jakarta',
@@ -48,7 +48,7 @@ test('creates the approved wedding foundation column types and nullability', fun
             'description' => ['text', 'text', 'YES', ''],
             'status' => ['varchar', 'varchar(255)', 'YES', ''],
             'rsvp_deadline_days_before' => ['int', 'int unsigned', 'NO', ''],
-            'onboarding_status' => ['varchar', 'varchar(255)', 'NO', ''],
+            'onboarding_status' => ['varchar', 'varchar(255)', 'YES', ''],
             'initial_guest_count' => ['int', 'int unsigned', 'YES', ''],
             'venue' => ['varchar', 'varchar(255)', 'NO', ''],
             'address' => ['varchar', 'varchar(255)', 'NO', ''],
@@ -130,6 +130,7 @@ test('allows approved nullable Wedding fields to be null', function () {
     $weddingId = createWedding([
         'description' => null,
         'status' => null,
+        'onboarding_status' => null,
         'initial_guest_count' => null,
     ]);
 
@@ -137,6 +138,7 @@ test('allows approved nullable Wedding fields to be null', function () {
         'id' => $weddingId,
         'description' => null,
         'status' => null,
+        'onboarding_status' => null,
         'initial_guest_count' => null,
     ]);
 });
