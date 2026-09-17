@@ -11,6 +11,14 @@ class PasswordUpdateRequest extends FormRequest
     use PasswordValidationRules;
 
     /**
+     * Determine if the user may change an existing local password.
+     */
+    public function authorize(): bool
+    {
+        return $this->user()?->hasPasswordCapability() ?? false;
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
