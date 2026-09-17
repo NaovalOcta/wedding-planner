@@ -7,11 +7,6 @@ use Illuminate\Contracts\Support\Responsable;
 class PasswordResetLinkRequestResponse implements Responsable
 {
     /**
-     * Create a generic, non-enumerating password-reset link response.
-     */
-    public function __construct(private string $status) {}
-
-    /**
      * Return the same feedback for all valid email submissions.
      */
     public function toResponse($request)
