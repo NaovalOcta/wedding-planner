@@ -1,4 +1,4 @@
-import { admin_manage_project_edit } from "@/routes";
+import { edit as admin_manage_project_edit } from "@/routes/admin/manage_project";
 import { Link, usePage } from '@inertiajs/react';
 import { Button } from "../ui/button";
 import { WeddingProjectArrayProps } from "@/types/wedding-projects";

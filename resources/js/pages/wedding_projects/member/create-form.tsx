@@ -1,11 +1,8 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import { member_manage_project_create, member_manage_project } from '@/routes';
+import { Form, Head } from '@inertiajs/react';
+import { create as member_manage_project_create } from '@/routes/member/manage_project';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import WeddingFormInfoPanel from '@/components/wedding_project/project-information-panel';
 import ProjectHeader from '@/components/wedding_project/project-header';
-import ProjectBasicInfoSection from '@/components/wedding_project/project-basic-info';
-import ProjectAddressSection from '@/components/wedding_project/project-address-info';
 import InputError from '@/components/input-error';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';

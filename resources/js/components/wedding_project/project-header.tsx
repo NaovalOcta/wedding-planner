@@ -1,5 +1,6 @@
-import { admin_manage_project, member_manage_project } from "@/routes";
 import { Link, usePage } from "@inertiajs/react";
+import { manage_project as admin_manage_project } from "@/routes/admin";
+import { manage_project as member_manage_project } from "@/routes/member";
 
 interface ProjectHeaderProps {
   title: string,

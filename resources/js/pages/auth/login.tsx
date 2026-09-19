@@ -7,7 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { auth_register, auth_forgot_pass } from '@/routes';
+import { register as auth_register, forgot_pass as auth_forgot_pass } from '@/routes/auth';
 import { store } from '@/routes/login';
 
 type Props = {

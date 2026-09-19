@@ -14,7 +14,8 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { admin_manage_project, member_manage_project } from '@/routes';
+import { manage_project as admin_manage_project } from "@/routes/admin";
+import { manage_project as member_manage_project } from "@/routes/member";
 import type { NavItem } from '@/types';
 
 export function ProjectSidebar() {
@@ -28,13 +29,13 @@ export function ProjectSidebar() {
       title: 'My Project',
       href: admin_manage_project(),
       icon: FolderClosed,
-      isActive: url.startsWith('/admin/manage-projects'),
+      isActive: url.startsWith('/admin/manage-project'),
     },
     {
       title: 'Invited Project',
       href: member_manage_project(),
       icon: LucLink,
-      isActive: url.startsWith('/member/manage-projects'),
+      isActive: url.startsWith('/member/manage-project'),
     },
   ];
 

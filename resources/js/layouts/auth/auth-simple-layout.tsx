@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 import AppLogoIcon from '@/components/app-logo-icon';
-import { auth_login } from '@/routes';
+import { login as auth_login } from '@/routes/auth';
 import type { AuthLayoutProps } from '@/types';
 
 export default function AuthSimpleLayout({

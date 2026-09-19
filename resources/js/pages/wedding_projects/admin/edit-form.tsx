@@ -1,5 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { admin_manage_project, admin_manage_project_edit } from '@/routes';
+import { manage_project as admin_manage_project } from '@/routes/admin';
+import { edit as admin_manage_project_edit } from '@/routes/admin/manage_project';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import WeddingFormInfoPanel from '@/components/wedding_project/project-information-panel';

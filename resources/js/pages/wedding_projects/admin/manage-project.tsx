@@ -1,5 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { admin_manage_project, admin_manage_project_create } from '@/routes';
+import { manage_project as admin_manage_project } from '@/routes/admin';
+import { create as admin_manage_project_create } from '@/routes/admin/manage_project';
 import { Button } from '@/components/ui/button';
 import ProjectCard from '@/components/wedding_project/project-card';
 import ProjectDashboardCard from '@/components/wedding_project/project-dashboard-card';
