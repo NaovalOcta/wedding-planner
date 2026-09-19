@@ -1,28 +1,44 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { manage_project, manage_project_create } from '@/routes';
+import { admin_manage_project, admin_manage_project_edit } from '@/routes';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import WeddingFormInfoPanel from '@/components/wedding_project/project-information-panel';
-import ProjectHeader from '@/components/wedding_project/project-header';
-import ProjectBasicInfoSection from '@/components/wedding_project/project-basic-info';
 import ProjectAddressSection from '@/components/wedding_project/project-address-info';
+import ProjectBasicInfoSection from '@/components/wedding_project/project-basic-info';
 
-export default function CreateForm() {
+export default function EditForm() {
   return (
     <>
       <Head title="Create Wedding Project" />
       <div className="min-h-full bg-background p-4 sm:p-6 lg:p-10">
         <div className="mx-auto">
           {/* Header */}
-          <ProjectHeader
-            title="Create Wedding Project"
-            description="Lengkapi informasi pernikahan untuk memulai perencanaan."
-          />
+          <div className="mb-6 flex items-center justify-between gap-4">
+            <div className="gap-5 flex flex-col items-start">
+              <Link
+                href={admin_manage_project()}
+                className="gap-5 flex items-center justify-start rounded-lg text-muted-foreground hover:text-accent"
+              >
+                <i className="fa-solid fa-arrow-left" />
+                <span>
+                  Manage Wedding Project
+                </span>
+              </Link>
+              <div>
+                <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                  Edit Wedding Project
+                </h1>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Ubah informasi pernikahan yang sudah anda buat.
+                </p>
+              </div>
+            </div>
+          </div>
           {/* Information */}
           <Form
             action=""
             method="POST"
-            className="grid gap-6 grid-cols-1 md:grid-cols-[290px_minmax(0,1fr)]"
+            className="grid gap-6 lg:grid-cols-[310px_minmax(0,1fr)]"
           >
             {({ processing, errors }) => (
               <>
@@ -47,7 +63,7 @@ export default function CreateForm() {
                       variant="outline"
                       asChild
                     >
-                      <Link href={manage_project()}>Cancel</Link>
+                      <Link href={admin_manage_project()}>Cancel</Link>
                     </Button>
                     <Button
                       type="submit"
@@ -55,7 +71,7 @@ export default function CreateForm() {
                       tabIndex={11}
                     >
                       {processing && <Spinner />}
-                      Create Wedding Project
+                      Update Wedding Project
                     </Button>
                   </div>
                 </div>
@@ -68,11 +84,12 @@ export default function CreateForm() {
   );
 }
 
-CreateForm.layout = {
+EditForm.layout = {
   breadcrumbs: [
     {
-      title: 'Create Project',
-      href: manage_project_create(),
+      title: 'Edit Project',
+      href: admin_manage_project_edit({ id: 1 }),
     },
   ],
 };
+

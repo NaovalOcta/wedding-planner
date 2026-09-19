@@ -21,7 +21,7 @@ void createInertiaApp({
         // - AppLayout
         //   -> SettingsLayout
         return [AppLayout, SettingsLayout];
-      case name.startsWith('wedding_projects/'):
+      case name.includes('wedding_projects/'):
         return WeddingProjectLayout;
       default:
         return AppLayout;

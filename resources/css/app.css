@@ -84,9 +84,9 @@
   --card-banner-in-progress: #96e5f7;
   --card-banner-canceled: #f3abab;
   --card-banner-completed: #c9f8c3;
-  --card-tag-in-progress: rgb(42, 150, 169);
-  --card-tag-canceled: #9d2a2a;
-  --card-tag-completed: #329c24;
+  --card-tag-in-progress: rgb(53, 173, 194);
+  --card-tag-canceled: #be3434;
+  --card-tag-completed: #42c431;
   --card-shadow: oklch(37.909% 0.00004 271.152);
   /* --card-border: #e0d7db; */
   --popover: rgb(255, 255, 255);

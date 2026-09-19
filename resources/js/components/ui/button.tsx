@@ -14,7 +14,7 @@ const buttonVariants = cva(
         secondary:
           "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
         outline:
-          "border border-card-secondary bg-background shadow-sm text-accent hover:bg-card-secondary",
+          "border-2 border-border bg-background shadow-xs text-accent hover:bg-card-secondary",
         ghost:
           "text-foreground hover:bg-accent hover:text-secondary-foreground",
         action:
@@ -26,7 +26,7 @@ const buttonVariants = cva(
         default: "sm:h-11 px-4 py-2 has-[>svg]:px-3",
         sm: "sm:h-8 rounded-md px-3 has-[>svg]:px-2.5",
         lg: "sm:h-10 rounded-md px-6 has-[>svg]:px-4",
-        icon: "sm:size-9 ",
+        icon: "size-8 sm:size-10",
       },
     },
     defaultVariants: {

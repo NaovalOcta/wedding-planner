@@ -11,7 +11,7 @@ export default function AuthSimpleLayout({
   return (
     <div className="bg-background flex min-h-svh flex-col items-center justify-center gap-6 p-6 md:p-10">
       <div className={`w-full ${window.location.href.endsWith('/register') ? 'max-w-lg' : 'max-w-md'}`}>
-        <div className="p-10 flex flex-col gap-10 rounded-lg border-2 border-border bg-card">
+        <div className="p-3 sm:p-10 flex flex-col gap-10 rounded-lg border-2 border-border bg-card">
           <div className="flex flex-col items-center gap-4">
             <Link
               href={auth_login()}
