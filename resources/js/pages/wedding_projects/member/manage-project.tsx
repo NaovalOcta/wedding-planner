@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { WeddingProjectItem } from '@/types/wedding-projects';
 import ProjectTable from '@/components/wedding_project/project-table';
 import ProjectLayoutToggle from '@/components/wedding_project/project-layout-toggle';
+import { SearchBar } from '@/components/search-bar';
 
 const projectDummyData: WeddingProjectItem[] = [
   {
@@ -109,11 +110,19 @@ export default function ManageProject() {
             iconVariant="canceled"
           />
         </div>
-        {/* Toggle Switcher View */}
-        <ProjectLayoutToggle
-          layoutView={layoutView}
-          handleViewChange={handleViewChange}
-        />
+        <div className="gap-5 flex flex-col md:flex-row items-center justify-between">
+          {/* Search Bar */}
+          <SearchBar
+            id="search_bar"
+            name="search_bar"
+            placeholder="Cari project yang anda inginkan..."
+          />
+          {/* Toggle Switcher View */}
+          <ProjectLayoutToggle
+            layoutView={layoutView}
+            handleViewChange={handleViewChange}
+          />
+        </div>
 
         {/* Render View Berdasarkan State layoutView */}
         {layoutView === 'grid' ? (

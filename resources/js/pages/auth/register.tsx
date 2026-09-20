@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { auth_login } from '@/routes';
+import { login as auth_login } from '@/routes/auth';
 import { store } from '@/routes/register';
 
 type Props = {
