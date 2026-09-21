@@ -54,6 +54,14 @@ class PermanentlyDeleteAccount
                 }
             }
 
+            DB::table('wedding_invitations')
+                ->where(function ($query) use ($account, $ownedWeddingIds): void {
+                    $query->where('invited_user_id', $account->id)
+                        ->orWhere('invited_by_user_id', $account->id)
+                        ->orWhereIn('wedding_id', $ownedWeddingIds);
+                })
+                ->delete();
+
             DB::table('notifications')
                 ->where('user_id', $account->id)
                 ->orWhereIn('wedding_id', $ownedWeddingIds)

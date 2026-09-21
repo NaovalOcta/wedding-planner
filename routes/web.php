@@ -2,15 +2,28 @@
 
 use App\Http\Controllers\Auth\AccountReactivationController;
 use App\Http\Controllers\Auth\GoogleAuthenticationController;
+use App\Http\Controllers\RedeemWeddingInvitationController;
 use App\Http\Controllers\WeddingController;
+use App\Http\Controllers\WeddingInvitationController;
+use App\Http\Controllers\WeddingMembershipController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    Route::get('dashboard', [WeddingController::class, 'dashboard'])->name('dashboard');
     Route::post('weddings', [WeddingController::class, 'store'])->name('weddings.store');
     Route::get('weddings/{wedding}', [WeddingController::class, 'show'])->name('weddings.show');
+    Route::post('weddings/{wedding}/invitations', [WeddingInvitationController::class, 'store'])
+        ->middleware('throttle:wedding-invitations')
+        ->name('weddings.invitations.store');
+    Route::delete('weddings/{wedding}/invitations/{invitation}', [WeddingInvitationController::class, 'destroy'])
+        ->scopeBindings()
+        ->name('weddings.invitations.destroy');
+    Route::post('wedding-invitations/redeem', [RedeemWeddingInvitationController::class, 'store'])
+        ->name('wedding-invitations.redeem');
+    Route::delete('weddings/{wedding}/membership', [WeddingMembershipController::class, 'destroy'])
+        ->name('weddings.membership.destroy');
 });
 
 Route::get('auth/google', [GoogleAuthenticationController::class, 'redirect'])->name('auth.google.redirect');

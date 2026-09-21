@@ -61,3 +61,31 @@ test('resolves each wedding role independently for the same user', function () {
     expect(Gate::forUser($user)->allows('view', $ownedWedding))->toBeTrue();
     expect(Gate::forUser($user)->allows('view', $memberWedding))->toBeTrue();
 });
+
+test('grants invitation management only to the contextual owner', function () {
+    $owner = User::factory()->create();
+    $member = User::factory()->create();
+    $outsider = User::factory()->create();
+    $wedding = Wedding::factory()->create();
+    WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
+    WeddingMember::factory()->for($member)->for($wedding)->create();
+
+    expect(Gate::forUser($owner)->allows('inviteMember', $wedding))->toBeTrue();
+    expect(Gate::forUser($owner)->allows('revokeInvitation', $wedding))->toBeTrue();
+    expect(Gate::forUser($member)->denies('inviteMember', $wedding))->toBeTrue();
+    expect(Gate::forUser($member)->denies('revokeInvitation', $wedding))->toBeTrue();
+    expect(Gate::forUser($outsider)->denies('inviteMember', $wedding))->toBeTrue();
+});
+
+test('grants the leave ability only to the contextual member', function () {
+    $owner = User::factory()->create();
+    $member = User::factory()->create();
+    $outsider = User::factory()->create();
+    $wedding = Wedding::factory()->create();
+    WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
+    WeddingMember::factory()->for($member)->for($wedding)->create();
+
+    expect(Gate::forUser($member)->allows('leave', $wedding))->toBeTrue();
+    expect(Gate::forUser($owner)->denies('leave', $wedding))->toBeTrue();
+    expect(Gate::forUser($outsider)->denies('leave', $wedding))->toBeTrue();
+});

@@ -52,6 +52,26 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Get the Wedding invitations received by the user.
+     *
+     * @return HasMany<WeddingInvitation, $this>
+     */
+    public function receivedWeddingInvitations(): HasMany
+    {
+        return $this->hasMany(WeddingInvitation::class, 'invited_user_id');
+    }
+
+    /**
+     * Get the Wedding invitations sent by the user.
+     *
+     * @return HasMany<WeddingInvitation, $this>
+     */
+    public function sentWeddingInvitations(): HasMany
+    {
+        return $this->hasMany(WeddingInvitation::class, 'invited_by_user_id');
+    }
+
+    /**
      * Get the provider identities associated with the user.
      *
      * @return HasMany<UserAuthenticationIdentity, $this>
@@ -67,6 +87,14 @@ class User extends Authenticatable implements MustVerifyEmail
     public function hasPasswordCapability(): bool
     {
         return $this->password !== null;
+    }
+
+    /**
+     * Determine whether the account may participate in Wedding invitations.
+     */
+    public function isEligibleForWeddingInvitation(): bool
+    {
+        return $this->account_status === AccountStatus::Active && $this->hasVerifiedEmail();
     }
 
     /**

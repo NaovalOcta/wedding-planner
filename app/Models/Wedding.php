@@ -39,6 +39,16 @@ class Wedding extends Model
     }
 
     /**
+     * Get the invitations associated with the wedding.
+     *
+     * @return HasMany<WeddingInvitation, $this>
+     */
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(WeddingInvitation::class);
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>

@@ -3,15 +3,27 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Weddings\CreateWedding;
+use App\Actions\Weddings\ListAccessibleWeddings;
 use App\Http\Requests\Weddings\StoreWeddingRequest;
 use App\Models\Wedding;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class WeddingController extends Controller
 {
+    /**
+     * Render the dashboard with every Wedding accessible through an active contextual membership.
+     */
+    public function dashboard(Request $request, ListAccessibleWeddings $listAccessibleWeddings): Response
+    {
+        return Inertia::render('dashboard', [
+            'accessibleWeddings' => $listAccessibleWeddings->handle($request->user()),
+        ]);
+    }
+
     /**
      * Store a new wedding and its creator-owner membership.
      */
