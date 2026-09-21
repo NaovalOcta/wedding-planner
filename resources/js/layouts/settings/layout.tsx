@@ -1,63 +1,81 @@
-import { Link } from '@inertiajs/react';
-import type { PropsWithChildren } from 'react';
+import React from 'react';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { useCurrentUrl } from '@/hooks/use-current-url';
+import { edit as profile_edit } from '@/routes/settings/profile';
+import { edit as appearance_edit } from '@/routes/settings/appearance';
+import { usePage, Link } from '@inertiajs/react';
 import { cn, toUrl } from '@/lib/utils';
-import { edit as editAppearance } from '@/routes/appearance';
-import { edit } from '@/routes/profile';
-import { edit as editSecurity } from '@/routes/security';
+import AppLayout from '@/layouts/app-layout';
+import WeddingProjectLayout from '@/layouts/wedding-project-layout';
+import type { PropsWithChildren } from 'react';
 import type { NavItem } from '@/types';
+import { Palette, User } from 'lucide-react';
 
-const sidebarNavItems: NavItem[] = [
-  {
-    title: 'Profile',
-    href: edit(),
-    icon: null,
-  },
-  {
-    title: 'Security',
-    href: editSecurity(),
-    icon: null,
-  },
-  {
-    title: 'Appearance',
-    href: editAppearance(),
-    icon: null,
-  },
-];
+type SettingsLayoutProps = PropsWithChildren & {
+  sidebarNavItems: NavItem[];
+}
 
-export default function SettingsLayout({ children }: PropsWithChildren) {
+export default function MainSettingsLayout({ children }: SettingsLayoutProps) {
+  const { url } = usePage();
+  const isManageProject = url.includes('manage-project');
+  // Choose Layout (AppLayout / WeddingProjectLayout)
+  const MainLayout = isManageProject ? WeddingProjectLayout : AppLayout;
+  // Choose Page Navigation (manage-project / dashboard)
+  const pageParam = isManageProject ? 'manage-project' : 'dashboard';
+  // Nav Items for setting sidebar
+  const sidebarNavItems: NavItem[] = [
+    {
+      title: 'Profile',
+      href: profile_edit({ page: pageParam }),
+      icon: User,
+    },
+    // {
+    //   title: 'Appearance',
+    //   href: appearance_edit({ page: pageParam }),
+    //   icon: Palette,
+    // }
+  ];
+
+  return (
+    <MainLayout>
+      <SettingsLayout sidebarNavItems={sidebarNavItems}>
+        {children}
+      </SettingsLayout>
+    </MainLayout>
+  );
+}
+
+function SettingsLayout({ children, sidebarNavItems }: SettingsLayoutProps) {
   const { isCurrentOrParentUrl } = useCurrentUrl();
 
   return (
-
-    <div className="px-4 py-6">
-      <Heading
-        title="Settings"
-        description="Manage your profile and account settings"
-      />
-
-      <div className="flex flex-col lg:flex-row lg:space-x-12">
-        <aside className="w-full max-w-xl lg:w-48">
-          <nav
-            className="flex flex-col space-y-1 space-x-0"
-            aria-label="Settings"
-          >
+    <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden bg-white">
+      {/* Settings Navigation */}
+      <div className="w-full lg:w-70 shrink-0 p-4 lg:p-7 bg-white border-b lg:border-b-0 lg:border-r-2 border-border shadow-xs">
+        {/* Header Settings */}
+        <div className="mb-4 lg:mb-6">
+          <Heading
+            title="Settings"
+            description="Configure your preferences here"
+          />
+        </div>
+        <aside>
+          <nav className="flex flex-row lg:flex-col overflow-x-auto no-scrollbar space-x-2 lg:space-x-0 lg:space-y-1 pb-1 lg:pb-0">
             {sidebarNavItems.map((item, index) => (
               <Button
                 key={`${toUrl(item.href)}-${index}`}
                 size="sm"
                 variant="ghost"
                 asChild
-                className={cn('w-full justify-start', {
-                  'bg-muted': isCurrentOrParentUrl(item.href),
+                className={cn('whitespace-nowrap justify-start lg:w-full', {
+                  'bg-accent text-white hover:bg-accent hover:text-white': isCurrentOrParentUrl(item.href),
                 })}
               >
                 <Link href={item.href}>
                   {item.icon && (
-                    <item.icon className="h-4 w-4" />
+                    <item.icon className="h-4 w-4 mr-2 shrink-0" />
                   )}
                   {item.title}
                 </Link>
@@ -65,15 +83,11 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
             ))}
           </nav>
         </aside>
-
-        <Separator className="my-6 lg:hidden" />
-
-        <div className="flex-1 md:max-w-2xl">
-          <section className="max-w-xl space-y-12">
-            {children}
-          </section>
-        </div>
       </div>
+      {/* Settings Content Page */}
+      <section className="flex-1 w-full h-full overflow-y-auto p-0 md:p-10 bg-background  ">
+        {children}
+      </section>
     </div>
   );
 }

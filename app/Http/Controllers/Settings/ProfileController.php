@@ -11,30 +11,25 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
+use Illuminate\Support\Str;
 
 class ProfileController extends Controller
 {
-  public function isManageProject($request) {
-    $isManageProject = $request->is('wedding_project/*');
-    return $isManageProject;
-  }
   /**
    * Show the user's profile settings page.
    */
-  public function edit(Request $request): Response
+  public function edit(Request $request, string $page = 'manage-project'): Response
   {
-    if ($this->isManageProject($request)) {
-      return Inertia::render('settings/profile', [
-        'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
-        'status' => $request->session()->get('status'),
-      ]);
-    }
-
     return Inertia::render('settings/profile', [
       'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
       'status' => $request->session()->get('status'),
     ]);
   }
+
+  /**
+   * 1. Navigation untuk sidebar (Href di breadcrumb) 
+   * 2. Navigation untuk layout (Memilih layout antara manage project atau wedding project)
+   */
 
   /**
    * Update the user's profile information.

@@ -1,7 +1,7 @@
 import { Head } from '@inertiajs/react';
 import AppearanceTabs from '@/components/appearance-tabs';
 import Heading from '@/components/heading';
-import { edit as editAppearance } from '@/routes/appearance';
+import { edit as appearance_edit } from '@/routes/settings/appearance';
 
 export default function Appearance() {
   return (
@@ -24,7 +24,7 @@ Appearance.layout = {
   breadcrumbs: [
     {
       title: 'Appearance settings',
-      href: editAppearance(),
+      href: appearance_edit({ page: window.location.href.includes("manage-project") ? 'manage-project' : 'dashboard' }),
     },
   ],
 };

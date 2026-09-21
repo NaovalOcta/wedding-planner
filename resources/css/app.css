@@ -91,7 +91,7 @@
   /* --card-border: #e0d7db; */
   --popover: rgb(255, 255, 255);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: #a8357c;
+  --primary: #b1639e;
   --secondary: oklch(87.61% 0.0001 271.152);
   --secondary-foreground: oklch(98.212% 0.00011 271.152);
   --muted: oklch(0.97 0 0);
@@ -100,7 +100,7 @@
   --accent-foreground: oklch(100% 0.00011 271.152);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.577 0.245 27.325);
-  --border: #e0d7db;
+  --border: #dcd4d7;
   /* #cccccc: gray */
   --input: oklch(83.902% 0.0001 271.152);
   --ring: oklch(0.87 0 0);

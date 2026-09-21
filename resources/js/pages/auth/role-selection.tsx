@@ -1,7 +1,9 @@
 // Components
 import { Head, router } from '@inertiajs/react';
 import TextLink from '@/components/text-link';
-import { logout, admin_manage_project, member_manage_project } from '@/routes';
+import { logout } from '@/routes';
+import { manage_project as admin_manage_project } from '@/routes/member';
+import { manage_project as member_manage_project } from '@/routes/admin';
 import { ButtonLink } from '@/components/debug_ui/button-link';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 

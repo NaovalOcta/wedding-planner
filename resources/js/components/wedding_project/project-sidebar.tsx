@@ -40,7 +40,7 @@ export function ProjectSidebar() {
   ];
 
   return (
-    <Sidebar collapsible="icon" variant="inset" className="border-2 border-border shadow-sm">
+    <Sidebar collapsible="icon" variant="inset" className="border-r-2 border-border shadow-sm">
       <div className={`${open ? "" : "p-2"} flex items-center justify-between`}>
         {/* SidebarHeader hanya tampil jika sidebar sedang terbuka */}
         {open && (

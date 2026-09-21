@@ -12,29 +12,29 @@ use Inertia\Response;
 
 class SecurityController extends Controller
 {
-    /**
-     * Show the user's security settings page.
-     */
-    public function edit(TwoFactorAuthenticationRequest $request): Response
-    {
-        $props = [
-            'passwordRules' => Password::defaults()->toPasswordRulesString(),
-        ];
+  /**
+   * Show the user's security settings page.
+   */
+  public function edit(TwoFactorAuthenticationRequest $request): Response
+  {
+    $props = [
+      'passwordRules' => Password::defaults()->toPasswordRulesString(),
+    ];
 
-        return Inertia::render('settings/security', $props);
-    }
+    return Inertia::render('settings/security', $props);
+  }
 
-    /**
-     * Update the user's password.
-     */
-    public function update(PasswordUpdateRequest $request): RedirectResponse
-    {
-        $request->user()->update([
-            'password' => $request->password,
-        ]);
+  /**
+   * Update the user's password.
+   */
+  public function update(PasswordUpdateRequest $request): RedirectResponse
+  {
+    $request->user()->update([
+      'password' => $request->password,
+    ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);
+    Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);
 
-        return back();
-    }
+    return back();
+  }
 }

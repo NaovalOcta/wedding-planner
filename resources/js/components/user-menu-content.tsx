@@ -9,6 +9,7 @@ import {
 import { UserInfo } from '@/components/user-info';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { logout } from '@/routes';
+import { edit as profile_edit } from '@/routes/settings/profile';
 import type { User } from '@/types';
 
 type Props = {
@@ -17,7 +18,7 @@ type Props = {
 
 export function UserMenuContent({ user }: Props) {
   const { url } = usePage();
-  const isAdmin = url.includes('/admin');
+  const isManageProject = url.includes('manage-project');
   const cleanup = useMobileNavigation();
 
   const handleLogout = () => {
@@ -32,26 +33,20 @@ export function UserMenuContent({ user }: Props) {
           <UserInfo user={user} showEmail={true} />
         </div>
       </DropdownMenuLabel>
-      {/* {window.location.href.includes('admin/') && (
-        <>
-          <DropdownMenuSeparator />
-          <DropdownMenuGroup>
-            <DropdownMenuItem asChild>
-              <Link
-                className="block w-full cursor-pointer"
-                // href={edit()}
-                href={profile_edit()}
-                prefetch
-                onClick={cleanup}
-              >
-                <Settings className="mr-2 focus:text-white" />
-                Settings
-              </Link>
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-        </>
-      )} */}
-
+      <DropdownMenuSeparator />
+      <DropdownMenuGroup>
+        <DropdownMenuItem asChild>
+          <Link
+            className="block w-full cursor-pointer"
+            href={profile_edit({ page: isManageProject ? "manage-project" : "dashboard" })}
+            prefetch
+            onClick={cleanup}
+          >
+            <Settings className="mr-2 focus:text-white" />
+            Settings
+          </Link>
+        </DropdownMenuItem>
+      </DropdownMenuGroup>
       <DropdownMenuSeparator />
       <DropdownMenuItem asChild>
         <Link
