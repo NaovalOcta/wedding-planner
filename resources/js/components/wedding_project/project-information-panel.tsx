@@ -4,7 +4,7 @@ export default function WeddingFormInfoPanel() {
       {/* Right Information Panel */}
       <aside className="h-fit space-y-5 text-center sm:text-start break-all sm:break-normal">
         {/* Illustration / Introduction Card */}
-        <div className="rounded-2xl border border-border shadow-xs p-5 text-center bg-card">
+        {/* <div className="rounded-2xl border border-border shadow-xs p-5 text-center bg-card">
           <div className="mx-auto mb-5 flex h-0 w-0 sm:h-12 sm:w-12 md:h-20 md:w-20 items-center justify-center rounded-full bg-card-secondary text-accent shadow-sm">
             <i className="fa-solid fa-ring fa-fw md:text-3xl" />
           </div>
@@ -17,7 +17,7 @@ export default function WeddingFormInfoPanel() {
             Setiap detail kecil akan membantu Anda mempersiapkan
             pernikahan yang lebih terorganisir dan berkesan.
           </p>
-        </div>
+        </div> */}
         {/* Information Card */}
         <div className="rounded-2xl border border-border bg-card p-5">
           <h3 className="mb-4 font-semibold text-foreground text-xl">

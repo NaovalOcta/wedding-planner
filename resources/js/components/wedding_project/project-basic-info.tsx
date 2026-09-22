@@ -86,7 +86,7 @@ export default function ProjectBasicInfoSection({ processing, errors }: ProjectB
           <div className="grid gap-5 grid-cols-1 lg:grid-cols-2 overflow-hidden">
             <div className="grid gap-2">
               <Label htmlFor="wedding_date">
-                Wedding Date <span className="text-red-500">*</span>
+                Wedding Start Date <span className="text-red-500">*</span>
               </Label>
               <InputDate
                 id="wedding_date"
@@ -99,17 +99,17 @@ export default function ProjectBasicInfoSection({ processing, errors }: ProjectB
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="wedding_time">
-                Wedding Time <span className="text-red-500">*</span>
+              <Label htmlFor="wedding_end_date">
+                Wedding End Date <span className="text-red-500">*</span>
               </Label>
-              <InputTime
-                id="wedding_time"
-                name="wedding_time"
+              <InputDate
+                id="wedding_end_date"
+                name="wedding_end_date"
                 required
                 tabIndex={5}
-                placeholder="Pilih waktu pernikahan"
+                placeholder="Pilih tanggal pernikahan"
               />
-              <InputError message={errors.wedding_time} />
+              <InputError message={errors.wedding_end_date} />
             </div>
           </div>
 
