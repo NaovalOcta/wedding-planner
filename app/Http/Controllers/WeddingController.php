@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Actions\Weddings\CreateWedding;
 use App\Actions\Weddings\ListAccessibleWeddings;
+use App\Actions\Weddings\UpdateWedding;
 use App\Http\Requests\Weddings\StoreWeddingRequest;
+use App\Http\Requests\Weddings\UpdateWeddingRequest;
 use App\Models\Wedding;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,6 +32,16 @@ class WeddingController extends Controller
     public function store(StoreWeddingRequest $request, CreateWedding $createWedding): RedirectResponse
     {
         $wedding = $createWedding->handle($request->user(), $request->weddingData());
+
+        return to_route('weddings.show', $wedding);
+    }
+
+    /**
+     * Update the specified wedding and synchronize its lifecycle status.
+     */
+    public function update(UpdateWeddingRequest $request, Wedding $wedding, UpdateWedding $updateWedding): RedirectResponse
+    {
+        $updateWedding->handle($wedding, $request->weddingData());
 
         return to_route('weddings.show', $wedding);
     }

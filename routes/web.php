@@ -14,6 +14,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', [WeddingController::class, 'dashboard'])->name('dashboard');
     Route::post('weddings', [WeddingController::class, 'store'])->name('weddings.store');
     Route::get('weddings/{wedding}', [WeddingController::class, 'show'])->name('weddings.show');
+    Route::match(['put', 'patch'], 'weddings/{wedding}', [WeddingController::class, 'update'])->name('weddings.update');
     Route::post('weddings/{wedding}/invitations', [WeddingInvitationController::class, 'store'])
         ->middleware('throttle:wedding-invitations')
         ->name('weddings.invitations.store');

@@ -14,7 +14,7 @@ function weddingCreationPayload(array $overrides = []): array
         'bride_name' => 'Rani',
         'groom_name' => 'Dimas',
         'wedding_date' => '2027-06-12',
-        'wedding_time' => '10:00:00',
+        'wedding_end_date' => '2027-06-12',
         'description' => 'Perayaan pernikahan Rani dan Dimas.',
         'initial_guest_count' => 250,
         'venue' => 'Gedung Serbaguna',
@@ -40,7 +40,7 @@ test('creates a Wedding with server-owned values and creator ownership', functio
         'bride_name' => $payload['bride_name'],
         'groom_name' => $payload['groom_name'],
         'wedding_date' => $payload['wedding_date'],
-        'wedding_time' => $payload['wedding_time'],
+        'wedding_end_date' => $payload['wedding_end_date'],
         'description' => $payload['description'],
         'initial_guest_count' => $payload['initial_guest_count'],
         'venue' => $payload['venue'],
@@ -74,6 +74,36 @@ test('persists nullable approved client input', function () {
     ]);
 });
 
+test('creates a single-day wedding when wedding_end_date equals wedding_date', function () {
+    $user = User::factory()->create();
+    $payload = weddingCreationPayload([
+        'wedding_date' => '2027-06-12',
+        'wedding_end_date' => '2027-06-12',
+    ]);
+
+    $this->actingAs($user)->post(route('weddings.store'), $payload)->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('weddings', [
+        'wedding_date' => '2027-06-12',
+        'wedding_end_date' => '2027-06-12',
+    ]);
+});
+
+test('creates a multi-day wedding when wedding_end_date is after wedding_date', function () {
+    $user = User::factory()->create();
+    $payload = weddingCreationPayload([
+        'wedding_date' => '2027-06-12',
+        'wedding_end_date' => '2027-06-14',
+    ]);
+
+    $this->actingAs($user)->post(route('weddings.store'), $payload)->assertSessionHasNoErrors();
+
+    $this->assertDatabaseHas('weddings', [
+        'wedding_date' => '2027-06-12',
+        'wedding_end_date' => '2027-06-14',
+    ]);
+});
+
 test('redirects guests to login without creating a Wedding', function () {
     $payload = weddingCreationPayload();
 
@@ -97,14 +127,14 @@ test('rejects invalid Wedding input without partial persistence', function () {
     $user = User::factory()->create();
     $payload = weddingCreationPayload([
         'wedding_name' => '',
-        'wedding_time' => 'not-a-time',
+        'wedding_end_date' => '2027-06-11',
     ]);
 
     $this->actingAs($user)
         ->from(route('home'))
         ->post(route('weddings.store'), $payload)
         ->assertRedirect(route('home'))
-        ->assertSessionHasErrors(['wedding_name', 'wedding_time']);
+        ->assertSessionHasErrors(['wedding_name', 'wedding_end_date']);
 
     expect(Wedding::query()->count())->toBe(0);
     expect(WeddingMember::query()->count())->toBe(0);

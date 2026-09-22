@@ -22,6 +22,18 @@ class WeddingPolicy
     }
 
     /**
+     * Determine whether the user can update the wedding.
+     */
+    public function update(User $user, Wedding $wedding): bool
+    {
+        if ($wedding->status === 'Cancelled') {
+            return false;
+        }
+
+        return $this->hasRole($user, $wedding, 'owner');
+    }
+
+    /**
      * Determine whether the user can invite a member to the Wedding.
      */
     public function inviteMember(User $user, Wedding $wedding): bool

@@ -77,6 +77,27 @@ test('grants invitation management only to the contextual owner', function () {
     expect(Gate::forUser($outsider)->denies('inviteMember', $wedding))->toBeTrue();
 });
 
+test('grants update ability only to the contextual owner for an active wedding', function () {
+    $owner = User::factory()->create();
+    $member = User::factory()->create();
+    $outsider = User::factory()->create();
+    $wedding = Wedding::factory()->create(['status' => 'Planning']);
+    WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
+    WeddingMember::factory()->for($member)->for($wedding)->create();
+
+    expect(Gate::forUser($owner)->allows('update', $wedding))->toBeTrue();
+    expect(Gate::forUser($member)->denies('update', $wedding))->toBeTrue();
+    expect(Gate::forUser($outsider)->denies('update', $wedding))->toBeTrue();
+});
+
+test('denies update ability to owner when the wedding is cancelled', function () {
+    $owner = User::factory()->create();
+    $cancelledWedding = Wedding::factory()->create(['status' => 'Cancelled']);
+    WeddingMember::factory()->owner()->for($owner)->for($cancelledWedding)->create();
+
+    expect(Gate::forUser($owner)->denies('update', $cancelledWedding))->toBeTrue();
+});
+
 test('grants the leave ability only to the contextual member', function () {
     $owner = User::factory()->create();
     $member = User::factory()->create();

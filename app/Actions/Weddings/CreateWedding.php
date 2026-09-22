@@ -12,7 +12,7 @@ class CreateWedding
     /**
      * Create a wedding and its creator-owner membership atomically.
      *
-     * @param  array{wedding_name: string, bride_name: string, groom_name: string, wedding_date: string, wedding_time: string, description?: string|null, initial_guest_count?: int|null, venue: string, address: string, city: string}  $validatedData
+     * @param  array{wedding_name: string, bride_name: string, groom_name: string, wedding_date: string, wedding_end_date: string, description?: string|null, initial_guest_count?: int|null, venue: string, address: string, city: string}  $validatedData
      */
     public function handle(User $user, array $validatedData): Wedding
     {
@@ -22,7 +22,7 @@ class CreateWedding
                 'bride_name' => $validatedData['bride_name'],
                 'groom_name' => $validatedData['groom_name'],
                 'wedding_date' => $validatedData['wedding_date'],
-                'wedding_time' => $validatedData['wedding_time'],
+                'wedding_end_date' => $validatedData['wedding_end_date'],
                 'description' => $validatedData['description'] ?? null,
                 'status' => 'Planning',
                 'rsvp_deadline_days_before' => 15,
