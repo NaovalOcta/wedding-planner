@@ -15,6 +15,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('weddings', [WeddingController::class, 'store'])->name('weddings.store');
     Route::get('weddings/{wedding}', [WeddingController::class, 'show'])->name('weddings.show');
     Route::match(['put', 'patch'], 'weddings/{wedding}', [WeddingController::class, 'update'])->name('weddings.update');
+    Route::post('weddings/{wedding}/cancel', [WeddingController::class, 'cancel'])->name('weddings.cancel');
+    Route::post('weddings/{wedding}/restore', [WeddingController::class, 'restore'])->name('weddings.restore');
+    Route::delete('weddings/{wedding}', [WeddingController::class, 'destroy'])->name('weddings.destroy');
     Route::post('weddings/{wedding}/invitations', [WeddingInvitationController::class, 'store'])
         ->middleware('throttle:wedding-invitations')
         ->name('weddings.invitations.store');

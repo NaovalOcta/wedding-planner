@@ -18,7 +18,53 @@ class WeddingPolicy
      */
     public function view(User $user, Wedding $wedding): bool
     {
-        return $this->resolveWeddingMembership->handle($user, $wedding) !== null;
+        $membership = $this->resolveWeddingMembership->handle($user, $wedding);
+
+        if ($membership === null) {
+            return false;
+        }
+
+        if ($membership->role === 'owner') {
+            return true;
+        }
+
+        return $wedding->status !== 'Cancelled';
+    }
+
+    /**
+     * Determine whether the user can cancel the wedding.
+     */
+    public function cancel(User $user, Wedding $wedding): bool
+    {
+        if ($wedding->status === 'Cancelled') {
+            return false;
+        }
+
+        return $this->hasRole($user, $wedding, 'owner');
+    }
+
+    /**
+     * Determine whether the user can restore the cancelled wedding.
+     */
+    public function restore(User $user, Wedding $wedding): bool
+    {
+        if ($wedding->status !== 'Cancelled') {
+            return false;
+        }
+
+        return $this->hasRole($user, $wedding, 'owner');
+    }
+
+    /**
+     * Determine whether the user can soft delete the wedding.
+     */
+    public function delete(User $user, Wedding $wedding): bool
+    {
+        if ($wedding->status !== 'Cancelled') {
+            return false;
+        }
+
+        return $this->hasRole($user, $wedding, 'owner');
     }
 
     /**

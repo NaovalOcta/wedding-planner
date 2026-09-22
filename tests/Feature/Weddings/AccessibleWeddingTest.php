@@ -41,3 +41,44 @@ test('keeps direct Wedding access independently protected for a non-member', fun
         ->assertForbidden();
 
 });
+
+test('includes status in accessible weddings payload including for cancelled weddings', function () {
+    $user = User::factory()->create();
+    $activeWedding = Wedding::factory()->create(['status' => 'Planning']);
+    $cancelledWedding = Wedding::factory()->create(['status' => 'Cancelled']);
+
+    WeddingMember::factory()->owner()->for($user)->for($activeWedding)->create();
+    WeddingMember::factory()->for($user)->for($cancelledWedding)->create();
+
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('dashboard')
+            ->has('accessibleWeddings', 2)
+            ->where('accessibleWeddings.0.wedding.status', 'Planning')
+            ->where('accessibleWeddings.1.wedding.status', 'Cancelled')
+        );
+});
+
+test('excludes soft-deleted weddings from accessible weddings list', function () {
+    $user = User::factory()->create();
+    $activeWedding = Wedding::factory()->create(['status' => 'Planning']);
+    $softDeletedWedding = Wedding::factory()->create(['status' => 'Cancelled']);
+
+    WeddingMember::factory()->owner()->for($user)->for($activeWedding)->create();
+    $deletedMembership = WeddingMember::factory()->owner()->for($user)->for($softDeletedWedding)->create();
+
+    $softDeletedWedding->delete();
+
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('dashboard')
+            ->has('accessibleWeddings', 1)
+            ->where('accessibleWeddings.0.wedding.id', $activeWedding->id)
+        );
+
+    $this->assertDatabaseHas('wedding_members', [
+        'id' => $deletedMembership->id,
+    ]);
+});

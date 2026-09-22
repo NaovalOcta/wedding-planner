@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Weddings\CancelWedding;
 use App\Actions\Weddings\CreateWedding;
+use App\Actions\Weddings\DeleteWedding;
 use App\Actions\Weddings\ListAccessibleWeddings;
+use App\Actions\Weddings\RestoreWedding;
 use App\Actions\Weddings\UpdateWedding;
 use App\Http\Requests\Weddings\StoreWeddingRequest;
 use App\Http\Requests\Weddings\UpdateWeddingRequest;
@@ -54,5 +57,41 @@ class WeddingController extends Controller
         Gate::authorize('view', $wedding);
 
         return Inertia::render('dashboard');
+    }
+
+    /**
+     * Cancel the specified wedding.
+     */
+    public function cancel(Request $request, Wedding $wedding, CancelWedding $cancelWedding): RedirectResponse
+    {
+        Gate::authorize('cancel', $wedding);
+
+        $cancelWedding->handle($wedding);
+
+        return to_route('weddings.show', $wedding);
+    }
+
+    /**
+     * Restore the specified cancelled wedding.
+     */
+    public function restore(Request $request, Wedding $wedding, RestoreWedding $restoreWedding): RedirectResponse
+    {
+        Gate::authorize('restore', $wedding);
+
+        $restoreWedding->handle($wedding);
+
+        return to_route('weddings.show', $wedding);
+    }
+
+    /**
+     * Soft delete the specified cancelled wedding.
+     */
+    public function destroy(Request $request, Wedding $wedding, DeleteWedding $deleteWedding): RedirectResponse
+    {
+        Gate::authorize('delete', $wedding);
+
+        $deleteWedding->handle($wedding);
+
+        return to_route('dashboard');
     }
 }

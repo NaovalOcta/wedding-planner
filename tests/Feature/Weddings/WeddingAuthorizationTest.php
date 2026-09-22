@@ -110,3 +110,86 @@ test('grants the leave ability only to the contextual member', function () {
     expect(Gate::forUser($owner)->denies('leave', $wedding))->toBeTrue();
     expect(Gate::forUser($outsider)->denies('leave', $wedding))->toBeTrue();
 });
+
+test('grants view ability to owner for cancelled wedding but denies member and outsider', function () {
+    $owner = User::factory()->create();
+    $member = User::factory()->create();
+    $outsider = User::factory()->create();
+    $wedding = Wedding::factory()->create(['status' => 'Cancelled']);
+    WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
+    WeddingMember::factory()->for($member)->for($wedding)->create();
+
+    expect(Gate::forUser($owner)->allows('view', $wedding))->toBeTrue();
+    expect(Gate::forUser($member)->denies('view', $wedding))->toBeTrue();
+    expect(Gate::forUser($outsider)->denies('view', $wedding))->toBeTrue();
+});
+
+test('grants cancel ability only to owner when wedding is not cancelled', function () {
+    $owner = User::factory()->create();
+    $member = User::factory()->create();
+    $outsider = User::factory()->create();
+    $wedding = Wedding::factory()->create(['status' => 'Planning']);
+    WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
+    WeddingMember::factory()->for($member)->for($wedding)->create();
+
+    expect(Gate::forUser($owner)->allows('cancel', $wedding))->toBeTrue();
+    expect(Gate::forUser($member)->denies('cancel', $wedding))->toBeTrue();
+    expect(Gate::forUser($outsider)->denies('cancel', $wedding))->toBeTrue();
+});
+
+test('denies cancel ability to owner when wedding is already cancelled', function () {
+    $owner = User::factory()->create();
+    $cancelledWedding = Wedding::factory()->create(['status' => 'Cancelled']);
+    WeddingMember::factory()->owner()->for($owner)->for($cancelledWedding)->create();
+
+    expect(Gate::forUser($owner)->denies('cancel', $cancelledWedding))->toBeTrue();
+});
+
+test('grants restore ability only to owner when wedding is cancelled', function () {
+    $owner = User::factory()->create();
+    $member = User::factory()->create();
+    $outsider = User::factory()->create();
+    $wedding = Wedding::factory()->create(['status' => 'Cancelled']);
+    WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
+    WeddingMember::factory()->for($member)->for($wedding)->create();
+
+    expect(Gate::forUser($owner)->allows('restore', $wedding))->toBeTrue();
+    expect(Gate::forUser($member)->denies('restore', $wedding))->toBeTrue();
+    expect(Gate::forUser($outsider)->denies('restore', $wedding))->toBeTrue();
+});
+
+test('denies restore ability to owner when wedding is not cancelled', function () {
+    $owner = User::factory()->create();
+    $wedding = Wedding::factory()->create(['status' => 'Planning']);
+    WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
+
+    expect(Gate::forUser($owner)->denies('restore', $wedding))->toBeTrue();
+});
+
+test('grants delete ability only to owner when wedding is cancelled', function () {
+    $owner = User::factory()->create();
+    $member = User::factory()->create();
+    $outsider = User::factory()->create();
+    $wedding = Wedding::factory()->create(['status' => 'Cancelled']);
+    WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
+    WeddingMember::factory()->for($member)->for($wedding)->create();
+
+    expect(Gate::forUser($owner)->allows('delete', $wedding))->toBeTrue();
+    expect(Gate::forUser($member)->denies('delete', $wedding))->toBeTrue();
+    expect(Gate::forUser($outsider)->denies('delete', $wedding))->toBeTrue();
+});
+
+test('denies delete ability to owner when wedding is not cancelled', function () {
+    $owner = User::factory()->create();
+    $planningWedding = Wedding::factory()->create(['status' => 'Planning']);
+    $inProgressWedding = Wedding::factory()->create(['status' => 'In Progress']);
+    $completedWedding = Wedding::factory()->create(['status' => 'Completed']);
+
+    WeddingMember::factory()->owner()->for($owner)->for($planningWedding)->create();
+    WeddingMember::factory()->owner()->for($owner)->for($inProgressWedding)->create();
+    WeddingMember::factory()->owner()->for($owner)->for($completedWedding)->create();
+
+    expect(Gate::forUser($owner)->denies('delete', $planningWedding))->toBeTrue();
+    expect(Gate::forUser($owner)->denies('delete', $inProgressWedding))->toBeTrue();
+    expect(Gate::forUser($owner)->denies('delete', $completedWedding))->toBeTrue();
+});
