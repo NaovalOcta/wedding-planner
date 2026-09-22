@@ -22,7 +22,7 @@ function createNotificationWedding(): int
         'bride_name' => 'Rani',
         'groom_name' => 'Dimas',
         'wedding_date' => '2027-06-12',
-        'wedding_time' => '10:00:00',
+        'wedding_end_date' => '2027-06-12',
         'rsvp_deadline_days_before' => 14,
         'onboarding_status' => 'not_started',
         'venue' => 'Gedung Serbaguna',

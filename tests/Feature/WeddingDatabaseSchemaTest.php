@@ -3,6 +3,7 @@
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 function createWedding(array $attributes = []): int
 {
@@ -11,7 +12,7 @@ function createWedding(array $attributes = []): int
         'bride_name' => 'Rani',
         'groom_name' => 'Dimas',
         'wedding_date' => '2027-06-12',
-        'wedding_time' => '10:00:00',
+        'wedding_end_date' => '2027-06-12',
         'rsvp_deadline_days_before' => 14,
         'onboarding_status' => 'not_started',
         'venue' => 'Gedung Serbaguna',
@@ -44,7 +45,7 @@ test('creates the approved wedding foundation column types and nullability', fun
             'bride_name' => ['varchar', 'varchar(255)', 'NO', ''],
             'groom_name' => ['varchar', 'varchar(255)', 'NO', ''],
             'wedding_date' => ['date', 'date', 'NO', ''],
-            'wedding_time' => ['time', 'time', 'NO', ''],
+            'wedding_end_date' => ['date', 'date', 'NO', ''],
             'description' => ['text', 'text', 'YES', ''],
             'status' => ['varchar', 'varchar(255)', 'YES', ''],
             'rsvp_deadline_days_before' => ['int', 'int unsigned', 'NO', ''],
@@ -55,6 +56,7 @@ test('creates the approved wedding foundation column types and nullability', fun
             'city' => ['varchar', 'varchar(255)', 'NO', ''],
             'created_at' => ['timestamp', 'timestamp', 'YES', ''],
             'updated_at' => ['timestamp', 'timestamp', 'YES', ''],
+            'deleted_at' => ['timestamp', 'timestamp', 'YES', ''],
         ],
         'budget_categories' => [
             'id' => ['bigint', 'bigint unsigned', 'NO', 'auto_increment'],
@@ -90,7 +92,7 @@ test('creates the approved primary, foreign, and unique constraints', function (
         ->orderBy('table_name')
         ->orderBy('ordinal_position')
         ->get()
-        ->mapWithKeys(fn(object $key): array => [$key->table_name => $key->column_name])
+        ->mapWithKeys(fn (object $key): array => [$key->table_name => $key->column_name])
         ->all();
 
     $foreignKeys = DB::table('information_schema.key_column_usage')
@@ -100,7 +102,7 @@ test('creates the approved primary, foreign, and unique constraints', function (
         ->whereNotNull('referenced_table_name')
         ->orderBy('column_name')
         ->get()
-        ->map(fn(object $key): array => [$key->column_name, $key->referenced_table_name, $key->referenced_column_name])
+        ->map(fn (object $key): array => [$key->column_name, $key->referenced_table_name, $key->referenced_column_name])
         ->all();
 
     $uniquePair = DB::table('information_schema.statistics')
@@ -145,13 +147,24 @@ test('rejects missing required foundation values', function () {
     $user = User::factory()->create();
     $weddingId = createWedding();
 
-    expect(fn() => DB::table('weddings')->insert([
+    expect(fn () => DB::table('weddings')->insert([
         'bride_name' => 'Rani',
     ]))->toThrow(QueryException::class);
-    expect(fn() => DB::table('budget_categories')->insert([
+    expect(fn () => DB::table('weddings')->insert([
+        'wedding_name' => 'Rani and Dimas Wedding',
+        'bride_name' => 'Rani',
+        'groom_name' => 'Dimas',
+        'wedding_date' => '2027-06-12',
+        'rsvp_deadline_days_before' => 14,
+        'onboarding_status' => 'not_started',
+        'venue' => 'Gedung Serbaguna',
+        'address' => 'Jl. Mawar No. 1',
+        'city' => 'Jakarta',
+    ]))->toThrow(QueryException::class);
+    expect(fn () => DB::table('budget_categories')->insert([
         'name' => null,
     ]))->toThrow(QueryException::class);
-    expect(fn() => DB::table('wedding_members')->insert([
+    expect(fn () => DB::table('wedding_members')->insert([
         'user_id' => $user->id,
         'wedding_id' => $weddingId,
     ]))->toThrow(QueryException::class);
@@ -167,23 +180,23 @@ test('enforces membership uniqueness and foreign keys', function () {
         'role' => 'owner',
     ]);
 
-    expect(fn() => DB::table('wedding_members')->insert([
+    expect(fn () => DB::table('wedding_members')->insert([
         'user_id' => $user->id,
         'wedding_id' => $weddingId,
         'role' => 'member',
     ]))->toThrow(QueryException::class);
-    expect(fn() => DB::table('wedding_members')->insert([
+    expect(fn () => DB::table('wedding_members')->insert([
         'user_id' => 999999,
         'wedding_id' => $weddingId,
         'role' => 'member',
     ]))->toThrow(QueryException::class);
-    expect(fn() => DB::table('wedding_members')->insert([
+    expect(fn () => DB::table('wedding_members')->insert([
         'user_id' => $user->id,
         'wedding_id' => 999999,
         'role' => 'member',
     ]))->toThrow(QueryException::class);
-    expect(fn() => $user->delete())->toThrow(QueryException::class);
-    expect(fn() => DB::table('weddings')->where('id', $weddingId)->delete())->toThrow(QueryException::class);
+    expect(fn () => $user->delete())->toThrow(QueryException::class);
+    expect(fn () => DB::table('weddings')->where('id', $weddingId)->delete())->toThrow(QueryException::class);
 });
 
 test('does not add remaining deferred User fields or extra BudgetCategory fields', function () {
@@ -227,13 +240,13 @@ test('does not add remaining deferred User fields or extra BudgetCategory fields
     );
     expect($budgetCategoryColumns)->toBe([
         'id',
-        'name'
+        'name',
     ]);
     expect($weddingMemberColumns)->toBe([
         'id',
         'user_id',
         'wedding_id',
-        'role'
+        'role',
     ]);
     expect($budgetCategoryUniqueIndexes)->toBe(0);
 });
@@ -246,4 +259,94 @@ test('creates the approved nullable profile photo column for users', function ()
     expect($profilePhoto->is_nullable)->toBe('YES');
     expect($profilePhoto->column_default)->toBeNull();
     expect($profilePhoto->extra)->toBe('');
+});
+
+test('removes wedding_time and maintains wedding date range and soft delete columns', function () {
+    $weddingColumns = DB::table('information_schema.columns')
+        ->selectRaw('COLUMN_NAME as column_name')
+        ->where('table_schema', DB::getDatabaseName())
+        ->where('table_name', 'weddings')
+        ->pluck('column_name')
+        ->all();
+
+    expect($weddingColumns)
+        ->toContain('wedding_date', 'wedding_end_date', 'deleted_at')
+        ->not->toContain('wedding_time');
+});
+
+test('persists single day and multi day wedding date ranges', function () {
+    $singleDayId = createWedding([
+        'wedding_date' => '2027-06-12',
+        'wedding_end_date' => '2027-06-12',
+    ]);
+    $multiDayId = createWedding([
+        'wedding_date' => '2027-06-12',
+        'wedding_end_date' => '2027-06-14',
+    ]);
+
+    $this->assertDatabaseHas('weddings', [
+        'id' => $singleDayId,
+        'wedding_date' => '2027-06-12',
+        'wedding_end_date' => '2027-06-12',
+        'deleted_at' => null,
+    ]);
+    $this->assertDatabaseHas('weddings', [
+        'id' => $multiDayId,
+        'wedding_date' => '2027-06-12',
+        'wedding_end_date' => '2027-06-14',
+        'deleted_at' => null,
+    ]);
+});
+
+test('backfills wedding_end_date from wedding_date and handles date migration cycle', function () {
+    $dateMigration = require database_path('migrations/2026_09_21_153624_update_wedding_date_columns_on_weddings_table.php');
+
+    try {
+        $dateMigration->down();
+
+        expect(Schema::hasColumn('weddings', 'wedding_time'))->toBeTrue();
+        expect(Schema::hasColumn('weddings', 'wedding_end_date'))->toBeFalse();
+
+        $legacyWeddingId = (int) DB::table('weddings')->insertGetId([
+            'wedding_name' => 'Legacy Wedding',
+            'bride_name' => 'Legacy Bride',
+            'groom_name' => 'Legacy Groom',
+            'wedding_date' => '2027-08-20',
+            'wedding_time' => '14:00:00',
+            'rsvp_deadline_days_before' => 10,
+            'onboarding_status' => 'not_started',
+            'venue' => 'Legacy Venue',
+            'address' => 'Legacy Address',
+            'city' => 'Bandung',
+        ]);
+
+        $dateMigration->up();
+
+        expect(Schema::hasColumn('weddings', 'wedding_end_date'))->toBeTrue();
+        expect(Schema::hasColumn('weddings', 'wedding_time'))->toBeFalse();
+
+        $migratedRow = DB::table('weddings')->where('id', $legacyWeddingId)->first();
+        expect($migratedRow->wedding_date)->toBe('2027-08-20');
+        expect($migratedRow->wedding_end_date)->toBe('2027-08-20');
+    } finally {
+        if (! Schema::hasColumn('weddings', 'wedding_end_date')) {
+            $dateMigration->up();
+        }
+    }
+});
+
+test('handles wedding soft delete migration cycle', function () {
+    $softDeleteMigration = require database_path('migrations/2026_09_21_153633_add_deleted_at_to_weddings_table.php');
+
+    try {
+        $softDeleteMigration->down();
+        expect(Schema::hasColumn('weddings', 'deleted_at'))->toBeFalse();
+
+        $softDeleteMigration->up();
+        expect(Schema::hasColumn('weddings', 'deleted_at'))->toBeTrue();
+    } finally {
+        if (! Schema::hasColumn('weddings', 'deleted_at')) {
+            $softDeleteMigration->up();
+        }
+    }
 });
