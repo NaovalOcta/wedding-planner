@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'bride_name',
     'groom_name',
     'wedding_date',
-    'wedding_time',
+    'wedding_end_date',
     'description',
     'status',
     'rsvp_deadline_days_before',
@@ -57,6 +57,7 @@ class Wedding extends Model
     {
         return [
             'wedding_date' => 'date',
+            'wedding_end_date' => 'date',
             'rsvp_deadline_days_before' => 'integer',
             'initial_guest_count' => 'integer',
         ];
