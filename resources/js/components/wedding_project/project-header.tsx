@@ -26,7 +26,7 @@ export default function ProjectHeader({ title, description, variant = "start" }:
               Manage Wedding Project
             </span>
           </Link>
-          <div className={`${variant === 'start' ? 'items-start' : 'mx-auto mt-20'} flex flex-col items-center`}>
+          <div className={`${variant === 'start' ? 'items-start' : 'mx-auto mt-20 items-center'} flex flex-col`}>
             <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
               {title}
             </h1>

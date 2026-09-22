@@ -31,16 +31,28 @@ export default function ProjectCard({ project }: WeddingProjectProps) {
     }
   };
 
-  const handleDelete = (id: number) => {
-    if (window.confirm("Apakah kamu yakin ingin menghapus data ini?")) {
+  const handleAction = (id: number, action: string) => {
+    if (action == 'canceled' && window.confirm("Apakah kamu yakin ingin membatalkan proyek ini?")) {
+      // Panggil fungsi leave/Inertia router di sini
+    }
+    else if (action == 'leave' && window.confirm("Apakah kamu yakin ingin keluar dari proyek ini?")) {
+      // Panggil fungsi leave/Inertia router di sini
+    }
+    else if (action == 'delete' && window.confirm("Apakah kamu yakin ingin menghapus data ini?")) {
       // Panggil fungsi delete/Inertia router di sini
     }
+  }
+
+  const handleCanceled = (id: number) => {
+
   };
 
   const handleLeave = (id: number) => {
-    if (window.confirm("Apakah kamu yakin ingin keluar dari proyek ini?")) {
-      // Panggil fungsi leave/Inertia router di sini
-    }
+
+  };
+
+  const handleDelete = (id: number) => {
+
   };
 
   return (
@@ -48,7 +60,7 @@ export default function ProjectCard({ project }: WeddingProjectProps) {
       {/* Wedding Project Card */}
       <div className="flex flex-col border-2 border-border shadow-sm bg-card dark:border-sidebar-border rounded-2xl">
         {/* Wedding Status */}
-        <div className={`p-3 ${getStatusBannerColor(project.status)} text-white`}>
+        <div className={`p-3 ${getStatusBannerColor(project.status)} text-white rounded-t-lg`}>
           <p className={`px-3 max-w-fit rounded-full ${getStatusTextColor(project.status)} text-sm capitalize font-medium truncate`}>
             {project.status}
           </p>
@@ -93,21 +105,31 @@ export default function ProjectCard({ project }: WeddingProjectProps) {
             {/* Edit Button */}
             <Button
               variant="action"
-              className="group h-8 p-1 sm:px-2 flex items-center gap-1.5 text-sm text-muted-foreground hover:text-orange-400 transition-all duration-300 shrink-0"
+              className={`group h-8 p-1 sm:px-2 flex items-center gap-1.5 text-sm text-muted-foreground ${project.status == 'canceled' ? 'hover:text-emerald-500' : 'hover:text-orange-400'}  transition-all duration-300 shrink-0`}
               asChild
             >
               {isAdmin ? (
-                <Link href={admin_manage_project_edit({ id: project.id })}>
-                  <i className="fa-solid fa-pen-clip fa-fw"></i>
-                  <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 group-hover:max-w-20 group-hover:opacity-100 text-xs sm:text-sm font-medium">
-                    Edit
-                  </span>
-                </Link>
+                project.status == 'canceled' ? (
+                  <Link href={""}>
+                    <i className="fa-solid fa-rotate-left fa-fw"></i>
+                    <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 group-hover:max-w-20 group-hover:opacity-100 text-xs sm:text-sm font-medium">
+                      Restore
+                    </span>
+                  </Link>
+                ) : (
+                  <Link href={admin_manage_project_edit({ id: project.id })}>
+                    <i className="fa-solid fa-pen-clip fa-fw"></i>
+                    <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 group-hover:max-w-20 group-hover:opacity-100 text-xs sm:text-sm font-medium">
+                      Edit
+                    </span>
+                  </Link>
+                )
+
               ) : (
                 <Button
                   variant="action"
                   className="group h-8 p-1 sm:px-2 flex items-center gap-1.5 text-sm text-muted-foreground hover:text-red-400 transition-all duration-300 shrink-0"
-                  onClick={() => handleLeave(project.id)}
+                  onClick={() => handleAction(project.id, 'leave')}
                   asChild
                 >
                   <div className="flex items-center gap-1.5 cursor-pointer">
@@ -124,7 +146,7 @@ export default function ProjectCard({ project }: WeddingProjectProps) {
               <Button
                 variant="action"
                 className="group h-8 p-1 sm:px-2 flex items-center gap-1.5 text-sm text-muted-foreground hover:text-red-400 transition-all duration-300 shrink-0"
-                onClick={() => handleDelete(project.id)}
+                onClick={() => project.status == 'canceled' ? handleAction(project.id, 'delete') : handleAction(project.id, 'canceled')}
                 asChild
               >
                 <div className="flex items-center gap-1.5 cursor-pointer">
