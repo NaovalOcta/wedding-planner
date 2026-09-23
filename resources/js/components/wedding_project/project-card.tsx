@@ -2,6 +2,7 @@ import { edit as admin_manage_project_edit } from "@/routes/admin/manage_project
 import { Link, usePage } from '@inertiajs/react';
 import { Button } from "../ui/button";
 import { WeddingProjectProps } from "@/types/wedding-projects";
+import { dashboard as project_dashboard } from "@/routes/project";
 
 export default function ProjectCard({ project }: WeddingProjectProps) {
   const { url } = usePage();
@@ -95,7 +96,9 @@ export default function ProjectCard({ project }: WeddingProjectProps) {
               className="group h-8 p-1 sm:px-2 flex items-center gap-1.5 text-sm text-muted-foreground hover:text-blue-500 transition-all duration-300 shrink-0"
               asChild
             >
-              <Link href={isAdmin ? "" : ""}>
+              <Link href={isAdmin ? project_dashboard({ role: "admin", id: project.id })
+                : project_dashboard({ role: "member", id: project.id })}
+              >
                 <i className="fa-solid fa-arrow-up-right-from-square fa-fw"></i>
                 <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 group-hover:max-w-20 group-hover:opacity-100 text-xs sm:text-sm font-medium">
                   Open

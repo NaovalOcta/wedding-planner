@@ -83,7 +83,7 @@ export default function ProjectBasicInfoSection({ processing, errors }: ProjectB
           </div>
 
           {/* Date and Time */}
-          <div className="grid gap-5 grid-cols-1 lg:grid-cols-2 overflow-hidden">
+          <div className="grid gap-5 grid-cols-1 lg:grid-cols-2 overflow-hidden ">
             <div className="grid gap-2">
               <Label htmlFor="wedding_date">
                 Wedding Start Date <span className="text-red-500">*</span>

@@ -1,8 +1,8 @@
 <?php
 
-use App\Http\Controllers\Settings\ProfileController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\WeddingProjects\WeddingProjectsController;
+use App\Http\Controllers\ProjectDashboard\DashboardController;
 
 /**
  * AUTHENTICATION FEATURE
@@ -27,8 +27,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
   Route::delete('/member/manage-project/delete/{id}', [WeddingProjectsController::class, 'delete'])->name('member.manage_project.Zdelete');
 
   // DASHBOARD WEDDING PROJECT
-  Route::inertia('/admin/dashboard', 'admin/dashboard')->name('dashboard');
-  Route::inertia('/profile', 'settings/profile')->name('profile');
+  // Route::inertia('/admin/project/dashboard', 'projects/dashboard')->name('dashboard');
+  Route::get('/{role}/project/{id}/dashboard/', [DashboardController::class, 'show'])->name('project.dashboard');
 });
 
 require __DIR__.'/settings.php';

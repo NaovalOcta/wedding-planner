@@ -11,7 +11,17 @@ const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 void createInertiaApp({
   title: (title) => (title ? `${title} - ${appName}` : appName),
-  // Choose a main layout based of current route.tsx
+  /**
+   * @Description
+   * - Choose a main layout based on current route.tsx
+   * - Can't Receive Custom Props (Data from controller)
+   * - Receive Automatic Props from Inertia:
+   *   - Component File - (Examp: /auth/register)
+   *   - Page - (Examp: <Register />)
+   * 
+   * @param name get current route name.
+   * @returns return layout component based of current route name.
+   */
   layout: (name) => {
     switch (true) {
       case name.startsWith('auth/'):

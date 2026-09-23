@@ -11,6 +11,7 @@ import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { logout } from '@/routes';
 import { edit as profile_edit } from '@/routes/settings/profile';
 import type { User } from '@/types';
+import { manage_project } from '@/routes/admin';
 
 type Props = {
   user: User;
@@ -38,7 +39,7 @@ export function UserMenuContent({ user }: Props) {
         <DropdownMenuItem asChild>
           <Link
             className="block w-full cursor-pointer"
-            href={profile_edit({ page: isManageProject ? "manage-project" : "dashboard" })}
+            href={profile_edit({ page: isManageProject ? "manage-project" : "project" })}
             prefetch
             onClick={cleanup}
           >
@@ -48,7 +49,7 @@ export function UserMenuContent({ user }: Props) {
         </DropdownMenuItem>
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
-      <DropdownMenuItem asChild>
+      <DropdownMenuItem className="hover:bg-red-100 hover:text-red-600" asChild>
         <Link
           className="block w-full cursor-pointer "
           href={logout()}

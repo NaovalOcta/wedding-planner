@@ -1,6 +1,6 @@
 import { Head } from '@inertiajs/react';
 import { PlaceholderPattern } from '@/components/ui/placeholder-pattern';
-import { dashboard } from '@/routes';
+import { dashboard as project_dashboard } from "@/routes/project";
 
 export default function Dashboard() {
   return (
@@ -30,7 +30,7 @@ Dashboard.layout = {
   breadcrumbs: [
     {
       title: 'Dashboard',
-      href: dashboard(),
+      href: project_dashboard({ role: window.location.pathname.includes('/admin') ? 'admin' : 'member', id: "1" }),
     },
   ],
 };

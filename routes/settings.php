@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth'])->group(function () {
   Route::redirect('settings', '/settings/profile');
   Route::get('{page}/settings/profile', [ProfileController::class, 'edit'])
-    ->where('page', 'manage-project|dashboard')
+    ->where('page', 'manage-project|project')
     ->name('settings.profile.edit');
   Route::patch('settings/profile', [ProfileController::class, 'update'])
     ->name('settings.profile.update');
@@ -25,6 +25,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     ->middleware('throttle:6,1')
     ->name('settings.user-password.update');
   Route::get('{page}/settings/appearance', [AppearanceController::class, 'edit'])
-    ->where('page', 'manage-project|dashboard')
+    ->where('page', 'manage-project|project')
     ->name('settings.appearance.edit');
 });
