@@ -1,13 +1,16 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import AppLogoIcon from '@/components/app-logo-icon';
-import { auth_login } from '@/routes';
+import { member_login as auth_member_login, login as auth_login } from '@/routes/auth';
 import type { AuthLayoutProps } from '@/types';
+import TextLink from '@/components/text-link';
 
 export default function AuthSimpleLayout({
   children,
   title,
   description,
 }: AuthLayoutProps) {
+  const { url } = usePage();
+
   return (
     <div className="bg-background flex min-h-svh flex-col items-center justify-center gap-6 p-6 md:p-10">
       <div className={`w-full ${window.location.href.endsWith('/register') ? 'max-w-lg' : 'max-w-md'}`}>
@@ -18,7 +21,7 @@ export default function AuthSimpleLayout({
               className="flex flex-col items-center gap-2 font-medium"
             >
               <div className="mt-2 mb-8 flex h-9 w-9 items-center justify-center rounded-md">
-                <AppLogoIcon size="md" className="size-9 fill-current text-[var(--foreground)] dark:text-white" />
+                <AppLogoIcon size="md" className="size-9 fill-current text-foreground dark:text-white" />
               </div>
               <span className="sr-only">{title}</span>
             </Link>
@@ -32,6 +35,14 @@ export default function AuthSimpleLayout({
           </div>
           {children}
         </div>
+        {url.endsWith('/login') &&
+          <div className="mt-3 text-muted-foreground text-center text-sm">
+            Invited as a Member? {' '}
+            <TextLink href={auth_member_login()} tabIndex={6}>
+              Sign In as Member
+            </TextLink>
+          </div>
+        }
       </div>
     </div>
   );

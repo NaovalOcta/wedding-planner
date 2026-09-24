@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { update } from '@/routes/password';
 import TextLink from '@/components/text-link';
-import { auth_login } from '@/routes';
+import { login as auth_login } from '@/routes/auth';
 
 type Props = {
   token: string;

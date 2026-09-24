@@ -6,7 +6,7 @@ import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { auth_reset_pass, auth_login } from '@/routes';
+import { reset_pass as auth_reset_pass, login as auth_login } from '@/routes/auth';
 import { email } from '@/routes/password';
 import { ButtonLink } from '@/components/debug_ui/button-link';
 

@@ -7,7 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { auth_register, auth_forgot_pass } from '@/routes';
+import { register as auth_register, forgot_pass as auth_forgot_pass } from '@/routes/auth';
 import { store } from '@/routes/login';
 
 type Props = {
@@ -87,7 +87,7 @@ export default function Login({ status, canResetPassword }: Props) {
                   data-test="login-button"
                 >
                   {processing && <Spinner />}
-                  Log in
+                  Sign In as Couple
                 </Button>
               </div>
             </>
@@ -139,6 +139,6 @@ export default function Login({ status, canResetPassword }: Props) {
 }
 
 Login.layout = {
-  title: 'Log in to your account',
-  description: 'Enter your email and password below to log in',
+  title: 'Sign in as Couple',
+  description: 'Enter your email and password below to sign in',
 };

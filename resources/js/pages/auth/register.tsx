@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { auth_login } from '@/routes';
+import { login as auth_login } from '@/routes/auth';
 import { store } from '@/routes/register';
 
 type Props = {
@@ -124,7 +124,7 @@ export default function Register({ passwordRules }: Props) {
           <span className="text-muted-foreground text-sm">Or</span>
           <div className="w-full border border-border rounded-full" />
         </div>
-        <Button variant="outline" className="flex flex-row items-center gap-2 w-full bg-white hover:bg-slate-100 hover:text-black" tabIndex={5} asChild>
+        <Button variant="outline" className="flex flex-row items-center gap-2 w-full bg-white hover:bg-slate-100 text-black hover:text-black" tabIndex={5} asChild>
           <div>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path
