@@ -19,11 +19,11 @@ type SettingsLayoutProps = PropsWithChildren & {
 
 export default function MainSettingsLayout({ children }: SettingsLayoutProps) {
   const { url } = usePage();
-  const isManageProject = url.includes('manage-project');
+  const isManageInvitedProject = url.includes('invited-projects');
   // Choose Layout (AppLayout / WeddingProjectLayout)
-  const MainLayout = isManageProject ? WeddingProjectLayout : AppLayout;
+  const MainLayout = isManageInvitedProject ? WeddingProjectLayout : AppLayout;
   // Choose Page Navigation (manage-project / dashboard)
-  const pageParam = isManageProject ? 'manage-project' : 'project';
+  const pageParam = isManageInvitedProject ? 'invited-projects' : 'dashboard';
   // Nav Items for setting sidebar
   const sidebarNavItems: NavItem[] = [
     {

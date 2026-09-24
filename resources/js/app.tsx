@@ -26,9 +26,9 @@ void createInertiaApp({
     switch (true) {
       case name.startsWith('auth/'):
         return AuthLayout;
-      case name.startsWith('settings/'):
+      case name.includes('settings/'):
         return MainSettingsLayout;
-      case name.includes('wedding_projects/'):
+      case name.includes('invited_projects/'):
         return WeddingProjectLayout;
       default:
         return AppLayout;

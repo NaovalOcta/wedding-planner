@@ -18,11 +18,11 @@ class ProfileController extends Controller
   /**
    * Show the user's profile settings page.
    */
-  public function edit(Request $request, string $page = 'manage-project'): Response
+  public function edit(Request $request, string $page = 'invited-projects'): Response
   {
     return Inertia::render('settings/profile', [
-      'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
-      'status' => $request->session()->get('status'),
+      // 'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
+      // 'status' => $request->session()->get('status'),
     ]);
   }
 
