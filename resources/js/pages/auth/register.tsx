@@ -150,7 +150,7 @@ export default function Register({ passwordRules }: Props) {
         <div className="mt-3 text-muted-foreground text-center text-sm">
           Already have an account?{' '}
           <TextLink href={auth_login()} tabIndex={6}>
-            Log in
+            Sign in
           </TextLink>
         </div>
       </div>

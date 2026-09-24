@@ -18,7 +18,7 @@ type Props = {
 
 export function UserMenuContent({ user }: Props) {
   const { url } = usePage();
-  const isManageProject = url.includes('manage-project');
+  const isManageInvitedProject = url.includes('invited-projects');
   const cleanup = useMobileNavigation();
 
   const handleLogout = () => {
@@ -38,7 +38,7 @@ export function UserMenuContent({ user }: Props) {
         <DropdownMenuItem asChild>
           <Link
             className="block w-full cursor-pointer"
-            href={profile_edit({ page: isManageProject ? "manage-project" : "dashboard" })}
+            href={profile_edit({ page: isManageInvitedProject ? "invited-projects" : "dashboard" })}
             prefetch
             onClick={cleanup}
           >

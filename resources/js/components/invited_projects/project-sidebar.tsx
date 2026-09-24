@@ -14,28 +14,20 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { manage_project as admin_manage_project } from "@/routes/admin";
-import { manage_project as member_manage_project } from "@/routes/member";
+import { invited_projects as member_invited_projects } from "@/routes/member";
 import type { NavItem } from '@/types';
 
 export function ProjectSidebar() {
   {/* Membuat AppLogo hanya muncul ketika sidebar sedang terbuka. */ }
   const { open } = useSidebar();
   const { url } = usePage();
-  const isAdmin = url.startsWith('/admin');
 
   const mainNavItems: NavItem[] = [
     {
-      title: 'My Project',
-      href: admin_manage_project(),
-      icon: FolderClosed,
-      isActive: url.startsWith('/admin/manage-project'),
-    },
-    {
       title: 'Invited Project',
-      href: member_manage_project(),
+      href: member_invited_projects(),
       icon: LucLink,
-      isActive: url.startsWith('/member/manage-project'),
+      isActive: url.startsWith('/member/invited-projects'),
     },
   ];
 
@@ -47,8 +39,8 @@ export function ProjectSidebar() {
           <SidebarHeader className="overflow-hidden">
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton variant="muted" size="lg" asChild>
-                  <Link href={isAdmin ? admin_manage_project() : member_manage_project()} prefetch>
+                <SidebarMenuButton variant="muted" size="lg" className="hidden md:flex" asChild>
+                  <Link href={member_invited_projects()} prefetch>
                     <AppLogo />
                   </Link>
                 </SidebarMenuButton>

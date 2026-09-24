@@ -1,8 +1,8 @@
 import { Form, Head } from '@inertiajs/react';
-import { create as member_manage_project_create } from '@/routes/member/manage_project';
+import { create as invited_project_create } from '@/routes/member/invited_projects';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import ProjectHeader from '@/components/wedding_project/project-header';
+import ProjectHeader from '@/components/invited_projects/project-header';
 import InputError from '@/components/input-error';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -74,7 +74,7 @@ CreateForm.layout = {
   breadcrumbs: [
     {
       title: 'Create Project',
-      href: member_manage_project_create(),
+      href: invited_project_create(),
     },
   ],
 };
