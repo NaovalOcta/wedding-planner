@@ -6,25 +6,35 @@ use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
+/**
+ * - These Route are supposed to be inside
+ *   "middleware(['auth'])"
+ */
+Route::redirect('settings', '/settings/profile');
+Route::get('{page}/settings/profile', [ProfileController::class, 'edit'])
+  ->where('page', 'invited-projects|dashboard')
+  ->name('settings.profile.edit');
+Route::patch('settings/profile', [ProfileController::class, 'update'])
+  ->name('settings.profile.update');
+
 Route::middleware(['auth'])->group(function () {
-  Route::redirect('settings', '/settings/profile');
-  Route::get('{page}/settings/profile', [ProfileController::class, 'edit'])
-    ->where('page', 'manage-project|project')
-    ->name('settings.profile.edit');
-  Route::patch('settings/profile', [ProfileController::class, 'update'])
-    ->name('settings.profile.update');
 });
 
+/**
+ * - These Route are supposed to be inside
+ *   "middleware(['auth'])"
+ */
+Route::delete('settings/profile', [ProfileController::class, 'destroy'])
+  ->name('settings.profile.destroy');
+Route::get('settings/security', [SecurityController::class, 'edit'])
+  ->middleware(RequirePassword::class)
+  ->name('settings.security.edit');
+Route::put('settings/password', [SecurityController::class, 'update'])
+  ->middleware('throttle:6,1')
+  ->name('settings.user-password.update');
+Route::get('{page}/settings/appearance', [AppearanceController::class, 'edit'])
+  ->where('page', 'invited-projects|dashboard')
+  ->name('settings.appearance.edit');
+
 Route::middleware(['auth', 'verified'])->group(function () {
-  Route::delete('settings/profile', [ProfileController::class, 'destroy'])
-    ->name('settings.profile.destroy');
-  Route::get('settings/security', [SecurityController::class, 'edit'])
-    ->middleware(RequirePassword::class)
-    ->name('settings.security.edit');
-  Route::put('settings/password', [SecurityController::class, 'update'])
-    ->middleware('throttle:6,1')
-    ->name('settings.user-password.update');
-  Route::get('{page}/settings/appearance', [AppearanceController::class, 'edit'])
-    ->where('page', 'manage-project|project')
-    ->name('settings.appearance.edit');
 });
