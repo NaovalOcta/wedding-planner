@@ -3,6 +3,7 @@
 namespace App\Actions\Weddings;
 
 use App\Models\Wedding;
+use Illuminate\Validation\ValidationException;
 
 class UpdateWedding
 {
@@ -17,6 +18,12 @@ class UpdateWedding
      */
     public function handle(Wedding $wedding, array $validatedData): Wedding
     {
+        if ($wedding->onboarding_status !== 'completed') {
+            throw ValidationException::withMessages([
+                'wedding' => __('Wedding onboarding must be completed before normal updates.'),
+            ]);
+        }
+
         $status = $this->determineWeddingLifecycleStatus->handle(
             $validatedData['wedding_date'],
             $validatedData['wedding_end_date']

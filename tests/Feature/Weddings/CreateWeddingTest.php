@@ -4,7 +4,7 @@ use App\Actions\Weddings\CreateWedding;
 use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingMember;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function weddingCreationPayload(array $overrides = []): array
@@ -48,7 +48,7 @@ test('creates a Wedding with server-owned values and creator ownership', functio
         'city' => $payload['city'],
         'status' => 'Planning',
         'rsvp_deadline_days_before' => 15,
-        'onboarding_status' => null,
+        'onboarding_status' => 'completed',
     ]);
     $this->assertDatabaseHas('wedding_members', [
         'user_id' => $user->id,
@@ -160,7 +160,7 @@ test('ignores client attempts to override system and ownership values', function
         'id' => $wedding->id,
         'status' => 'Planning',
         'rsvp_deadline_days_before' => 15,
-        'onboarding_status' => null,
+        'onboarding_status' => 'completed',
     ]);
     $this->assertDatabaseHas('wedding_members', [
         'user_id' => $user->id,
@@ -177,7 +177,7 @@ test('rolls back Wedding creation when creator membership cannot be persisted', 
     $user = User::factory()->make(['id' => 999_999]);
     $payload = weddingCreationPayload(['wedding_name' => 'Atomic Wedding']);
 
-    expect(fn () => app(CreateWedding::class)->handle($user, $payload))->toThrow(QueryException::class);
+    expect(fn () => app(CreateWedding::class)->handle($user, $payload))->toThrow(ModelNotFoundException::class);
 
     $this->assertDatabaseMissing('weddings', ['wedding_name' => $payload['wedding_name']]);
 });
@@ -200,3 +200,15 @@ test('returns 403 for a non-member visiting a Wedding Project route', function (
         ->get(route('weddings.show', $wedding))
         ->assertForbidden();
 });
+
+test('rejects a second Wedding even when the existing root needs re-onboarding', function (string $readiness) {
+    $owner = User::factory()->create();
+    $existingWedding = Wedding::factory()->create(['onboarding_status' => $readiness]);
+    WeddingMember::factory()->owner()->for($owner)->for($existingWedding)->create();
+
+    $this->actingAs($owner)->post(route('weddings.store'), weddingCreationPayload())
+        ->assertSessionHasErrors('wedding');
+
+    expect(Wedding::query()->count())->toBe(1);
+    expect(WeddingMember::query()->where('user_id', $owner->id)->where('role', 'owner')->count())->toBe(1);
+})->with(['completed', 'incomplete']);

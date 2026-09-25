@@ -180,16 +180,18 @@ test('grants delete ability only to owner when wedding is cancelled', function (
 });
 
 test('denies delete ability to owner when wedding is not cancelled', function () {
-    $owner = User::factory()->create();
+    $planningOwner = User::factory()->create();
+    $inProgressOwner = User::factory()->create();
+    $completedOwner = User::factory()->create();
     $planningWedding = Wedding::factory()->create(['status' => 'Planning']);
     $inProgressWedding = Wedding::factory()->create(['status' => 'In Progress']);
     $completedWedding = Wedding::factory()->create(['status' => 'Completed']);
 
-    WeddingMember::factory()->owner()->for($owner)->for($planningWedding)->create();
-    WeddingMember::factory()->owner()->for($owner)->for($inProgressWedding)->create();
-    WeddingMember::factory()->owner()->for($owner)->for($completedWedding)->create();
+    WeddingMember::factory()->owner()->for($planningOwner)->for($planningWedding)->create();
+    WeddingMember::factory()->owner()->for($inProgressOwner)->for($inProgressWedding)->create();
+    WeddingMember::factory()->owner()->for($completedOwner)->for($completedWedding)->create();
 
-    expect(Gate::forUser($owner)->denies('delete', $planningWedding))->toBeTrue();
-    expect(Gate::forUser($owner)->denies('delete', $inProgressWedding))->toBeTrue();
-    expect(Gate::forUser($owner)->denies('delete', $completedWedding))->toBeTrue();
+    expect(Gate::forUser($planningOwner)->denies('delete', $planningWedding))->toBeTrue();
+    expect(Gate::forUser($inProgressOwner)->denies('delete', $inProgressWedding))->toBeTrue();
+    expect(Gate::forUser($completedOwner)->denies('delete', $completedWedding))->toBeTrue();
 });

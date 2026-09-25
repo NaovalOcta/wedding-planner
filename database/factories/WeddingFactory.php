@@ -28,7 +28,7 @@ class WeddingFactory extends Factory
             'description' => fake()->optional()->paragraph(),
             'status' => 'Planning',
             'rsvp_deadline_days_before' => 15,
-            'onboarding_status' => null,
+            'onboarding_status' => 'completed',
             'initial_guest_count' => fake()->optional()->numberBetween(1, 1_000),
             'venue' => fake()->company(),
             'address' => fake()->streetAddress(),

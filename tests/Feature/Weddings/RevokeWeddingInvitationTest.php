@@ -64,7 +64,7 @@ test('returns 403 when a member or non-member attempts to revoke an invitation',
 test('returns 404 when an owner addresses an invitation through another Wedding', function () {
     [$owner, $wedding, $invitation] = revocableInvitation();
     $otherWedding = Wedding::factory()->create();
-    WeddingMember::factory()->owner()->for($owner)->for($otherWedding)->create();
+    WeddingMember::factory()->for($owner)->for($otherWedding)->create();
 
     $this->actingAs($owner)
         ->delete(route('weddings.invitations.destroy', [$otherWedding, $invitation]))

@@ -298,7 +298,7 @@ test('protects system fields from client mutation during update', function () {
     $otherUser = User::factory()->create();
     $wedding = Wedding::factory()->create([
         'rsvp_deadline_days_before' => 15,
-        'onboarding_status' => null,
+        'onboarding_status' => 'completed',
     ]);
     WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
 
@@ -315,7 +315,7 @@ test('protects system fields from client mutation during update', function () {
 
     $fresh = $wedding->fresh();
     expect($fresh->id)->toBe($wedding->id);
-    expect($fresh->onboarding_status)->toBeNull();
+    expect($fresh->onboarding_status)->toBe('completed');
     expect($fresh->rsvp_deadline_days_before)->toBe(15);
     expect($fresh->deleted_at)->toBeNull();
 });

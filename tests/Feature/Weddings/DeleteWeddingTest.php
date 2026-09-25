@@ -5,23 +5,18 @@ use App\Models\Wedding;
 use App\Models\WeddingMember;
 use Inertia\Testing\AssertableInertia as Assert;
 
-test('allows owner to soft delete a cancelled wedding', function () {
+test('blocks owner deletion of a cancelled wedding', function () {
     $owner = User::factory()->create();
     $wedding = Wedding::factory()->create(['status' => 'Cancelled']);
     WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
 
     $response = $this->actingAs($owner)->delete(route('weddings.destroy', $wedding));
 
-    $response
-        ->assertSessionHasNoErrors()
-        ->assertRedirect(route('dashboard'));
-
-    $this->assertSoftDeleted('weddings', [
-        'id' => $wedding->id,
-    ]);
+    $response->assertStatus(410);
 
     $this->assertDatabaseHas('weddings', [
         'id' => $wedding->id,
+        'deleted_at' => null,
     ]);
 });
 
@@ -111,17 +106,18 @@ test('redirects unauthenticated user trying to delete a wedding to login', funct
     $response->assertRedirect(route('login'));
 });
 
-test('preserves child records when a wedding is soft deleted', function () {
+test('blocked deletion preserves root and memberships', function () {
     $owner = User::factory()->create();
     $member = User::factory()->create();
     $wedding = Wedding::factory()->create(['status' => 'Cancelled']);
     $ownerMembership = WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
     $memberMembership = WeddingMember::factory()->for($member)->for($wedding)->create();
 
-    $this->actingAs($owner)->delete(route('weddings.destroy', $wedding));
+    $this->actingAs($owner)->delete(route('weddings.destroy', $wedding))->assertStatus(410);
 
-    $this->assertSoftDeleted('weddings', [
+    $this->assertDatabaseHas('weddings', [
         'id' => $wedding->id,
+        'deleted_at' => null,
     ]);
 
     $this->assertDatabaseHas('wedding_members', [
@@ -144,22 +140,22 @@ test('returns 404 on normal project route access for a soft deleted wedding', fu
     $wedding = Wedding::factory()->create(['status' => 'Cancelled']);
     WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
 
-    $this->actingAs($owner)->delete(route('weddings.destroy', $wedding));
+    $wedding->delete();
 
     $this->actingAs($owner)
         ->get(route('weddings.show', $wedding))
         ->assertNotFound();
 });
 
-test('excludes soft deleted wedding from accessible weddings list', function () {
+test('excludes historically soft deleted wedding from accessible weddings list', function () {
     $owner = User::factory()->create();
     $activeWedding = Wedding::factory()->create(['status' => 'Planning', 'wedding_name' => 'Active Wedding']);
     $deletedWedding = Wedding::factory()->create(['status' => 'Cancelled', 'wedding_name' => 'Deleted Wedding']);
 
     WeddingMember::factory()->owner()->for($owner)->for($activeWedding)->create();
-    WeddingMember::factory()->owner()->for($owner)->for($deletedWedding)->create();
+    WeddingMember::factory()->for($owner)->for($deletedWedding)->create();
 
-    $this->actingAs($owner)->delete(route('weddings.destroy', $deletedWedding));
+    $deletedWedding->delete();
 
     $this->actingAs($owner)
         ->get(route('dashboard'))

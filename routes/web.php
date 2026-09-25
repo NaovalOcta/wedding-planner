@@ -2,11 +2,11 @@
 
 use App\Http\Controllers\Auth\AccountReactivationController;
 use App\Http\Controllers\Auth\GoogleAuthenticationController;
+use App\Http\Controllers\Auth\LoginEntryController;
 use App\Http\Controllers\RedeemWeddingInvitationController;
 use App\Http\Controllers\WeddingController;
 use App\Http\Controllers\WeddingInvitationController;
 use App\Http\Controllers\WeddingMembershipController;
-use App\Http\Controllers\Auth\LoginEntryController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -18,8 +18,11 @@ Route::middleware('guest:web')->group(function () {
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', [WeddingController::class, 'dashboard'])->name('dashboard');
+    Route::get('weddings/onboarding', [WeddingController::class, 'create'])->name('weddings.onboarding.create');
     Route::post('weddings', [WeddingController::class, 'store'])->name('weddings.store');
     Route::get('weddings/{wedding}', [WeddingController::class, 'show'])->name('weddings.show');
+    Route::get('weddings/{wedding}/onboarding', [WeddingController::class, 'editOnboarding'])->name('weddings.onboarding.edit');
+    Route::post('weddings/{wedding}/onboarding', [WeddingController::class, 'completeOnboarding'])->name('weddings.onboarding.complete');
     Route::match(['put', 'patch'], 'weddings/{wedding}', [WeddingController::class, 'update'])->name('weddings.update');
     Route::post('weddings/{wedding}/cancel', [WeddingController::class, 'cancel'])->name('weddings.cancel');
     Route::post('weddings/{wedding}/restore', [WeddingController::class, 'restore'])->name('weddings.restore');

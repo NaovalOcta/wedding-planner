@@ -23,8 +23,13 @@ test('manual entry authenticates through Fortify and stores a bound handoff', fu
 
     $this->assertAuthenticatedAs($user);
     expect(app(AuthenticationEntryContext::class)->peek(app('request'), $user))->toBe($entry);
-    $this->get(route('dashboard'))->assertOk();
-    expect(app(AuthenticationEntryContext::class)->consume(app('request'), $user))->toBe($entry);
+    $dashboard = $this->get(route('dashboard'));
+    if ($entry === AuthenticationEntry::Owner) {
+        $dashboard->assertRedirect(route('weddings.onboarding.create'));
+    } else {
+        $dashboard->assertOk();
+    }
+    expect(app(AuthenticationEntryContext::class)->consume(app('request'), $user))->toBeNull();
     expect(app(AuthenticationEntryContext::class)->consume(app('request'), $user))->toBeNull();
 })->with([
     'owner' => ['login.owner', AuthenticationEntry::Owner],

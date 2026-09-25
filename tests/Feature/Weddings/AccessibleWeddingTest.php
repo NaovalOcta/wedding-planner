@@ -66,7 +66,7 @@ test('excludes soft-deleted weddings from accessible weddings list', function ()
     $softDeletedWedding = Wedding::factory()->create(['status' => 'Cancelled']);
 
     WeddingMember::factory()->owner()->for($user)->for($activeWedding)->create();
-    $deletedMembership = WeddingMember::factory()->owner()->for($user)->for($softDeletedWedding)->create();
+    $deletedMembership = WeddingMember::factory()->for($user)->for($softDeletedWedding)->create();
 
     $softDeletedWedding->delete();
 

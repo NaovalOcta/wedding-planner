@@ -201,6 +201,32 @@ test('enforces membership uniqueness and foreign keys', function () {
     expect(fn () => DB::table('weddings')->where('id', $weddingId)->delete())->toThrow(QueryException::class);
 });
 
+test('enforces one owned Wedding per user while allowing multiple member relationships', function () {
+    $user = User::factory()->create();
+    $firstWedding = createWedding();
+    $secondWedding = createWedding(['wedding_name' => 'Second Wedding']);
+    $thirdWedding = createWedding(['wedding_name' => 'Third Wedding']);
+
+    DB::table('wedding_members')->insert([
+        'user_id' => $user->id,
+        'wedding_id' => $firstWedding,
+        'role' => 'owner',
+    ]);
+
+    expect(fn () => DB::table('wedding_members')->insert([
+        'user_id' => $user->id,
+        'wedding_id' => $secondWedding,
+        'role' => 'owner',
+    ]))->toThrow(QueryException::class);
+
+    DB::table('wedding_members')->insert([
+        ['user_id' => $user->id, 'wedding_id' => $secondWedding, 'role' => 'member'],
+        ['user_id' => $user->id, 'wedding_id' => $thirdWedding, 'role' => 'member'],
+    ]);
+
+    expect(DB::table('wedding_members')->where('user_id', $user->id)->count())->toBe(3);
+});
+
 test('does not add remaining deferred User fields or extra BudgetCategory fields', function () {
     $userColumns = DB::table('information_schema.columns')
         ->selectRaw('COLUMN_NAME as column_name')
@@ -249,6 +275,7 @@ test('does not add remaining deferred User fields or extra BudgetCategory fields
         'user_id',
         'wedding_id',
         'role',
+        'owner_user_id',
     ]);
     expect($budgetCategoryUniqueIndexes)->toBe(0);
 });

@@ -5,7 +5,7 @@ use App\Models\Wedding;
 use App\Models\WeddingMember;
 use Illuminate\Support\Carbon;
 
-test('allows owner to restore cancelled wedding to Planning when current date is before wedding start date', function () {
+test('blocks restore before wedding start date without changing cancelled root', function () {
     Carbon::setTestNow('2026-09-22');
 
     $owner = User::factory()->create();
@@ -18,18 +18,16 @@ test('allows owner to restore cancelled wedding to Planning when current date is
 
     $response = $this->actingAs($owner)->post(route('weddings.restore', $wedding));
 
-    $response
-        ->assertSessionHasNoErrors()
-        ->assertRedirect(route('weddings.show', $wedding));
+    $response->assertStatus(410);
 
     $this->assertDatabaseHas('weddings', [
         'id' => $wedding->id,
-        'status' => 'Planning',
+        'status' => 'Cancelled',
         'deleted_at' => null,
     ]);
 });
 
-test('allows owner to restore cancelled wedding to In Progress on wedding start date boundary', function () {
+test('blocks restore on wedding start date boundary', function () {
     Carbon::setTestNow('2026-12-20');
 
     $owner = User::factory()->create();
@@ -40,16 +38,16 @@ test('allows owner to restore cancelled wedding to In Progress on wedding start 
     ]);
     WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
 
-    $this->actingAs($owner)->post(route('weddings.restore', $wedding));
+    $this->actingAs($owner)->post(route('weddings.restore', $wedding))->assertStatus(410);
 
     $this->assertDatabaseHas('weddings', [
         'id' => $wedding->id,
-        'status' => 'In Progress',
+        'status' => 'Cancelled',
         'deleted_at' => null,
     ]);
 });
 
-test('allows owner to restore cancelled wedding to In Progress during wedding date range', function () {
+test('blocks restore during wedding date range', function () {
     Carbon::setTestNow('2026-12-21');
 
     $owner = User::factory()->create();
@@ -60,16 +58,16 @@ test('allows owner to restore cancelled wedding to In Progress during wedding da
     ]);
     WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
 
-    $this->actingAs($owner)->post(route('weddings.restore', $wedding));
+    $this->actingAs($owner)->post(route('weddings.restore', $wedding))->assertStatus(410);
 
     $this->assertDatabaseHas('weddings', [
         'id' => $wedding->id,
-        'status' => 'In Progress',
+        'status' => 'Cancelled',
         'deleted_at' => null,
     ]);
 });
 
-test('allows owner to restore cancelled wedding to In Progress on wedding end date boundary', function () {
+test('blocks restore on wedding end date boundary', function () {
     Carbon::setTestNow('2026-12-22');
 
     $owner = User::factory()->create();
@@ -80,16 +78,16 @@ test('allows owner to restore cancelled wedding to In Progress on wedding end da
     ]);
     WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
 
-    $this->actingAs($owner)->post(route('weddings.restore', $wedding));
+    $this->actingAs($owner)->post(route('weddings.restore', $wedding))->assertStatus(410);
 
     $this->assertDatabaseHas('weddings', [
         'id' => $wedding->id,
-        'status' => 'In Progress',
+        'status' => 'Cancelled',
         'deleted_at' => null,
     ]);
 });
 
-test('allows owner to restore cancelled wedding to Completed when current date is past wedding end date', function () {
+test('blocks restore after wedding end date', function () {
     Carbon::setTestNow('2026-12-23');
 
     $owner = User::factory()->create();
@@ -100,11 +98,11 @@ test('allows owner to restore cancelled wedding to Completed when current date i
     ]);
     WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
 
-    $this->actingAs($owner)->post(route('weddings.restore', $wedding));
+    $this->actingAs($owner)->post(route('weddings.restore', $wedding))->assertStatus(410);
 
     $this->assertDatabaseHas('weddings', [
         'id' => $wedding->id,
-        'status' => 'Completed',
+        'status' => 'Cancelled',
         'deleted_at' => null,
     ]);
 });
@@ -165,7 +163,7 @@ test('denies owner from restoring a non-cancelled wedding', function () {
     ]);
 });
 
-test('reactivates member project access after owner restores wedding without new membership', function () {
+test('blocked restore leaves member project access denied and membership intact', function () {
     Carbon::setTestNow('2026-09-22');
 
     $owner = User::factory()->create();
@@ -178,16 +176,12 @@ test('reactivates member project access after owner restores wedding without new
     WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
     $membership = WeddingMember::factory()->for($member)->for($wedding)->create();
 
-    // Member cannot view cancelled wedding
     $this->actingAs($member)->get(route('weddings.show', $wedding))->assertForbidden();
 
-    // Owner restores wedding
-    $this->actingAs($owner)->post(route('weddings.restore', $wedding))->assertRedirect();
+    $this->actingAs($owner)->post(route('weddings.restore', $wedding))->assertStatus(410);
 
-    // Member can now view restored wedding
-    $this->actingAs($member)->get(route('weddings.show', $wedding))->assertOk();
+    $this->actingAs($member)->get(route('weddings.show', $wedding))->assertForbidden();
 
-    // Existing membership remains the same
     $this->assertDatabaseHas('wedding_members', [
         'id' => $membership->id,
         'user_id' => $member->id,

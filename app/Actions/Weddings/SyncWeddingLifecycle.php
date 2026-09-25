@@ -23,6 +23,7 @@ class SyncWeddingLifecycle
 
         Wedding::query()
             ->whereIn('status', ['Planning', 'In Progress', 'Completed'])
+            ->where('onboarding_status', 'completed')
             ->chunkById(100, function ($weddings) use ($currentDate, &$updatedCount): void {
                 /** @var Wedding $wedding */
                 foreach ($weddings as $wedding) {

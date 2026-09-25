@@ -27,7 +27,7 @@ test('uses approved wedding factory defaults', function () {
 
     expect($wedding->status)->toBe('Planning');
     expect($wedding->rsvp_deadline_days_before)->toBe(15);
-    expect($wedding->onboarding_status)->toBeNull();
+    expect($wedding->onboarding_status)->toBe('completed');
 });
 
 test('casts wedding attributes and date range values', function () {

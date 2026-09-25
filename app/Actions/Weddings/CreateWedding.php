@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingMember;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class CreateWedding
 {
@@ -17,6 +18,14 @@ class CreateWedding
     public function handle(User $user, array $validatedData): Wedding
     {
         return DB::transaction(function () use ($user, $validatedData): Wedding {
+            User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+
+            if ($user->weddingMemberships()->where('role', 'owner')->exists()) {
+                throw ValidationException::withMessages([
+                    'wedding' => __('This account already owns a Wedding.'),
+                ]);
+            }
+
             $wedding = Wedding::query()->create([
                 'wedding_name' => $validatedData['wedding_name'],
                 'bride_name' => $validatedData['bride_name'],
@@ -26,7 +35,7 @@ class CreateWedding
                 'description' => $validatedData['description'] ?? null,
                 'status' => 'Planning',
                 'rsvp_deadline_days_before' => 15,
-                'onboarding_status' => null,
+                'onboarding_status' => 'completed',
                 'initial_guest_count' => $validatedData['initial_guest_count'] ?? null,
                 'venue' => $validatedData['venue'],
                 'address' => $validatedData['address'],

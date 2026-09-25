@@ -4,36 +4,34 @@ use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingMember;
 
-test('allows owner to cancel an active wedding and updates status to Cancelled', function () {
+test('blocks owner cancellation without changing an active wedding', function () {
     $owner = User::factory()->create();
     $wedding = Wedding::factory()->create(['status' => 'Planning']);
     WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
 
     $response = $this->actingAs($owner)->post(route('weddings.cancel', $wedding));
 
-    $response
-        ->assertSessionHasNoErrors()
-        ->assertRedirect(route('weddings.show', $wedding));
+    $response->assertStatus(410);
 
     $this->assertDatabaseHas('weddings', [
         'id' => $wedding->id,
-        'status' => 'Cancelled',
+        'status' => 'Planning',
         'deleted_at' => null,
     ]);
 });
 
-test('preserves membership and child records when a wedding is cancelled', function () {
+test('preserves membership and root when cancellation is blocked', function () {
     $owner = User::factory()->create();
     $member = User::factory()->create();
     $wedding = Wedding::factory()->create(['status' => 'In Progress']);
     $ownerMembership = WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
     $memberMembership = WeddingMember::factory()->for($member)->for($wedding)->create();
 
-    $this->actingAs($owner)->post(route('weddings.cancel', $wedding));
+    $this->actingAs($owner)->post(route('weddings.cancel', $wedding))->assertStatus(410);
 
     $this->assertDatabaseHas('weddings', [
         'id' => $wedding->id,
-        'status' => 'Cancelled',
+        'status' => 'In Progress',
         'deleted_at' => null,
     ]);
 
