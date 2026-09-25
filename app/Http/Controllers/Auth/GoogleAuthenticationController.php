@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Actions\Auth\AuthenticationEntryContext;
 use App\Actions\Auth\DetermineAuthenticatedDestination;
 use App\Actions\Auth\ResolveGoogleUser;
+use App\Enums\AuthenticationEntry;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,8 +15,9 @@ use Throwable;
 
 class GoogleAuthenticationController extends Controller
 {
-    public function redirect(Request $request): RedirectResponse
+    public function redirect(Request $request, AuthenticationEntryContext $context): RedirectResponse
     {
+        $context->select($request, AuthenticationEntry::Owner);
         $request->session()->put('google_auth_intent', 'login');
 
         return Socialite::driver('google')->redirect();
@@ -32,10 +35,14 @@ class GoogleAuthenticationController extends Controller
         Request $request,
         ResolveGoogleUser $resolveGoogleUser,
         DetermineAuthenticatedDestination $destination,
+        AuthenticationEntryContext $context,
     ): RedirectResponse {
         try {
             $user = $resolveGoogleUser->handle(Socialite::driver('google')->user());
         } catch (Throwable) {
+            if ($request->session()->get('google_auth_intent') !== 'sensitive') {
+                $context->clear($request);
+            }
             $request->session()->forget([
                 'google_auth_intent',
                 'google_sensitive_pending_user_id',
@@ -52,6 +59,7 @@ class GoogleAuthenticationController extends Controller
             $pendingUserId = $request->session()->pull('google_sensitive_pending_user_id');
 
             if ($request->user()?->id !== $user->id || $pendingUserId !== $user->id) {
+                $context->clear($request);
                 $request->session()->forget('google_sensitive_confirmation_user_id');
 
                 return redirect()->route('account.reactivate.show')->withErrors([
@@ -66,6 +74,7 @@ class GoogleAuthenticationController extends Controller
 
         Auth::login($user, true);
         $request->session()->regenerate();
+        $context->bindAndPromote($request, $user);
 
         return redirect()->to($destination->for($user));
     }

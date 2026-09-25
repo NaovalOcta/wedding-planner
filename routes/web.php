@@ -6,9 +6,15 @@ use App\Http\Controllers\RedeemWeddingInvitationController;
 use App\Http\Controllers\WeddingController;
 use App\Http\Controllers\WeddingInvitationController;
 use App\Http\Controllers\WeddingMembershipController;
+use App\Http\Controllers\Auth\LoginEntryController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
+
+Route::middleware('guest:web')->group(function () {
+    Route::get('login/owner', [LoginEntryController::class, 'owner'])->name('login.owner');
+    Route::get('login/member', [LoginEntryController::class, 'member'])->name('login.member');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', [WeddingController::class, 'dashboard'])->name('dashboard');
