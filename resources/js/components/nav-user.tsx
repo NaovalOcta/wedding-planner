@@ -15,6 +15,7 @@ import { UserInfo } from '@/components/user-info';
 import { UserMenuContent } from '@/components/user-menu-content';
 import { useIsMobile } from '@/hooks/use-mobile';
 import type { Auth } from '@/types';
+import { dummyUser } from '@/dummy_data/user';
 
 type PageProps = {
   auth: Auth;
@@ -25,9 +26,12 @@ export function NavUser() {
   const { state } = useSidebar();
   const isMobile = useIsMobile();
 
-  if (!auth.user) {
-    return null;
-  }
+  /**
+   * TEST ONLY: UNCOMMENT IF BACKEND READY
+   */
+  // if (!auth.user) {
+  //   return null;
+  // }
 
   return (
     <SidebarMenu>
@@ -39,7 +43,7 @@ export function NavUser() {
               className="group p-2 shadow-xs rounded-full bg-card-secondary data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground cursor-pointer "
               data-test="sidebar-menu-button"
             >
-              <UserInfo user={auth.user} />
+              <UserInfo user={auth.user || dummyUser} />
               <ChevronsUpDown className="ml-auto size-4" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
@@ -54,7 +58,7 @@ export function NavUser() {
                   : 'bottom'
             }
           >
-            <UserMenuContent user={auth.user} />
+            <UserMenuContent user={auth.user || dummyUser} />
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

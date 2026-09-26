@@ -14,6 +14,7 @@ import { useState, ChangeEvent } from 'react';
 import PasswordInput from '@/components/password-input';
 import { Separator } from '@radix-ui/react-separator';
 import { Spinner } from '@/components/ui/spinner';
+import { dummyUser } from '@/dummy_data/user';
 
 type PageProps = {
   auth: Auth;
@@ -26,12 +27,17 @@ export default function Profile({
   mustVerifyEmail: boolean;
   status?: string;
 }) {
-  const { auth } = usePage<PageProps>().props;
+  /**
+   * TEST ONLY: UNCOMMENT WHEN BACKEND READY
+   */
+  // const { auth } = usePage<PageProps>().props;
+  const auth = {
+    user: dummyUser
+  }
 
-  // State untuk menyimpan URL blob preview foto profile baru
+  // State to preview new profile picture
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-
-  // Function handler saat file gambar dipilih
+  // Function handler when the image file is selected
   const handleAvatarChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {

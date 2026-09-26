@@ -2,12 +2,12 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { manage_project as admin_manage_project } from '@/routes/admin';
 import { create as admin_manage_project_create } from '@/routes/admin/manage_project';
 import { Button } from '@/components/ui/button';
-import ProjectCard from '@/components/wedding_project/project-card';
-import ProjectDashboardCard from '@/components/wedding_project/project-dashboard-card';
+import ProjectCard from '@/components/invited_projects/project-card';
+import ProjectDashboardCard from '@/components/invited_projects/project-dashboard-card';
 import { useEffect, useState } from 'react';
-import ProjectTable from '@/components/wedding_project/project-table';
+import ProjectTable from '@/components/invited_projects/project-table';
 import { WeddingProjectItem } from '@/types/wedding-projects';
-import ProjectLayoutToggle from '@/components/wedding_project/project-layout-toggle';
+import ProjectLayoutToggle from '@/components/invited_projects/project-layout-toggle';
 import { Input } from '@/components/ui/input';
 import { SearchBar } from '@/components/search-bar';
 
