@@ -73,7 +73,7 @@ return [
     |
     */
 
-    'home' => '/admin/manage-project',
+    'home' => '/admin/project/dashboard',
 
     /*
     |--------------------------------------------------------------------------

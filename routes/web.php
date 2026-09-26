@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\WeddingProjects\WeddingProjectsController;
+use App\Http\Controllers\WeddingProjects\InvitedProjectsController;
 use App\Http\Controllers\ProjectDashboard\DashboardController;
 
 /**
@@ -31,7 +32,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
   Route::delete('/admin/manage-project/delete/{id}', [WeddingProjectsController::class, 'delete'])->name('admin.manage_project.delete');
 
   // DASHBOARD WEDDING PROJECT
-  // Route::inertia('/admin/project/dashboard', 'projects/dashboard')->name('dashboard');
+  Route::inertia('/admin/project/dashboard', 'project/dashboard')->name('dashboard');
   Route::get('/{role}/project/{id}/dashboard/', [DashboardController::class, 'show'])->name('project.dashboard');
 });
 
