@@ -19,6 +19,10 @@ Route::patch('settings/profile', [ProfileController::class, 'update'])
 
 Route::middleware(['auth'])->group(function () {
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+<<<<<<< HEAD
+>>>>>>> e979e0a5759653b274e2a68631687c9e1fbccc67
   Route::redirect('settings', '/settings/profile');
   Route::get('{page}/settings/profile', [ProfileController::class, 'edit'])
     ->where('page', 'manage-project|project')
@@ -27,6 +31,11 @@ Route::middleware(['auth'])->group(function () {
     ->name('settings.profile.update');
 =======
 >>>>>>> ab3defc87a1f702f4df7251becd7d68aefd8d1d4
+<<<<<<< HEAD
+=======
+=======
+>>>>>>> feature/frontend/project_dashboard
+>>>>>>> e979e0a5759653b274e2a68631687c9e1fbccc67
 });
 
 /**
@@ -47,6 +56,10 @@ Route::get('{page}/settings/appearance', [AppearanceController::class, 'edit'])
 
 Route::middleware(['auth', 'verified'])->group(function () {
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+<<<<<<< HEAD
+>>>>>>> e979e0a5759653b274e2a68631687c9e1fbccc67
   Route::delete('settings/profile', [ProfileController::class, 'destroy'])
     ->name('settings.profile.destroy');
   Route::get('settings/security', [SecurityController::class, 'edit'])
@@ -60,4 +73,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     ->name('settings.appearance.edit');
 =======
 >>>>>>> ab3defc87a1f702f4df7251becd7d68aefd8d1d4
+<<<<<<< HEAD
+=======
+=======
+>>>>>>> feature/frontend/project_dashboard
+>>>>>>> e979e0a5759653b274e2a68631687c9e1fbccc67
 });

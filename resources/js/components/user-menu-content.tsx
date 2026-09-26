@@ -40,10 +40,20 @@ export function UserMenuContent({ user }: Props) {
           <Link
             className="block w-full cursor-pointer"
 <<<<<<< HEAD
+<<<<<<< HEAD
+=======
+<<<<<<< HEAD
+>>>>>>> e979e0a5759653b274e2a68631687c9e1fbccc67
             href={profile_edit({ page: isManageProject ? "manage-project" : "project" })}
 =======
             href={profile_edit({ page: isManageInvitedProject ? "invited-projects" : "dashboard" })}
 >>>>>>> ab3defc87a1f702f4df7251becd7d68aefd8d1d4
+<<<<<<< HEAD
+=======
+=======
+            href={profile_edit({ page: isManageInvitedProject ? "invited-projects" : "dashboard" })}
+>>>>>>> feature/frontend/project_dashboard
+>>>>>>> e979e0a5759653b274e2a68631687c9e1fbccc67
             prefetch
             onClick={cleanup}
           >
