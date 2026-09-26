@@ -23,21 +23,7 @@ export default function MainSettingsLayout({ children }: SettingsLayoutProps) {
   // Choose Layout (AppLayout / WeddingProjectLayout)
   const MainLayout = isManageInvitedProject ? WeddingProjectLayout : AppLayout;
   // Choose Page Navigation (manage-project / dashboard)
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-<<<<<<< HEAD
->>>>>>> e979e0a5759653b274e2a68631687c9e1fbccc67
-  const pageParam = isManageProject ? 'manage-project' : 'project';
-=======
   const pageParam = isManageInvitedProject ? 'invited-projects' : 'dashboard';
->>>>>>> ab3defc87a1f702f4df7251becd7d68aefd8d1d4
-<<<<<<< HEAD
-=======
-=======
-  const pageParam = isManageInvitedProject ? 'invited-projects' : 'dashboard';
->>>>>>> feature/frontend/project_dashboard
->>>>>>> e979e0a5759653b274e2a68631687c9e1fbccc67
   // Nav Items for setting sidebar
   const sidebarNavItems: NavItem[] = [
     {

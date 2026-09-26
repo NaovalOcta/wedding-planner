@@ -16,7 +16,6 @@ import {
 } from '@/components/ui/sidebar';
 import type { NavItem } from '@/types';
 import { dashboard as project_dashboard } from '@/routes/project';
-import { manage_project } from '@/routes/admin';
 
 export function AppSidebar() {
   {/* Membuat AppLogo hanya muncul ketika sidebar sedang terbuka. */ }
@@ -28,7 +27,7 @@ export function AppSidebar() {
       title: 'Dashboard',
       href: project_dashboard({ role: "admin", id: '1' }),
       icon: LayoutGrid,
-      isActive: url.includes('dashboard')
+      isActive: url.startsWith('/project/')
     }
   ];
 
@@ -57,20 +56,6 @@ export function AppSidebar() {
       </SidebarContent>
       {/* TODO: Implement Footer Navigation */}
       <SidebarFooter>
-        <SidebarMenuButton
-          variant="default"
-          size="lg"
-          tooltip={{ children: "Leave Projects" }}
-          asChild
-          className="flex items-center text-center text-red-500 hover:text-red-600 hover:bg-red-200/80 overflow-hidden"
-        >
-          <Link href={manage_project()} prefetch>
-            <LogOut className="focus:text-white" />
-            {open && (
-              <span>Leave Projects</span>
-            )}
-          </Link>
-        </SidebarMenuButton>
         <NavUser />
       </SidebarFooter>
     </Sidebar>

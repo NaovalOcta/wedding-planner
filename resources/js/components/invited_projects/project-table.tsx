@@ -1,9 +1,9 @@
-import { edit as admin_manage_project_edit } from "@/routes/admin/manage_project";
 import { Link, usePage } from '@inertiajs/react';
 import { Button } from "../ui/button";
-import { WeddingProjectArrayProps } from "@/types/wedding-projects";
+import { ProjectArrayProps } from "@/types/wedding-projects";
+import { dashboard as project_dashboard } from "@/routes/project";
 
-export default function ProjectTable({ projects }: WeddingProjectArrayProps) {
+export default function ProjectTable({ projects }: ProjectArrayProps) {
   const { url } = usePage();
   const isAdmin = url.startsWith('/admin');
 
@@ -19,17 +19,20 @@ export default function ProjectTable({ projects }: WeddingProjectArrayProps) {
     }
   };
 
-  const handleDelete = (id: number) => {
-    if (window.confirm("Apakah kamu yakin ingin menghapus data ini?")) {
-      // Panggil fungsi delete/Inertia router di sini
-    }
-  };
-
-  const handleLeave = (id: number) => {
-    if (window.confirm("Apakah kamu yakin ingin keluar dari proyek ini?")) {
+  const handleAction = (id: number, action: string) => {
+    if (action == 'canceled' && window.confirm("Apakah kamu yakin ingin membatalkan proyek ini?")) {
       // Panggil fungsi leave/Inertia router di sini
     }
-  };
+    else if (action == 'leave' && window.confirm("Apakah kamu yakin ingin keluar dari proyek ini?")) {
+      // Panggil fungsi leave/Inertia router di sini
+    }
+    else if (action == 'delete' && window.confirm("Apakah kamu yakin ingin menghapus data ini?")) {
+      // Panggil fungsi delete/Inertia router di sini
+    }
+    else if (action == 'restore' && window.confirm("Apakah kamu yakin ingin mengembalikan proyek ini?")) {
+      // Panggil fungsi restore/Inertia router di sini
+    }
+  }
 
   return (
     <div className="w-full overflow-hidden rounded-2xl border-2 border-border bg-card shadow-sm dark:border-sidebar-border">
@@ -102,46 +105,36 @@ export default function ProjectTable({ projects }: WeddingProjectArrayProps) {
                         title="Open Project"
                         asChild
                       >
-                        <Link href={""}>
+                        <Link href={isAdmin ? project_dashboard({ role: "admin", id: project.id })
+                          : project_dashboard({ role: "member", id: project.id })}
+                        >
                           <i className="fa-solid fa-arrow-up-right-from-square fa-fw"></i>
                         </Link>
                       </Button>
 
-                      {/* Edit (Admin) / Leave (Member) */}
-                      {isAdmin ? (
+                      {/* Restore (Cancelled) / Leave (In Progress or Completed) */}
+                      {project.status == 'canceled' ? (
                         <Button
                           variant="action"
                           size="sm"
-                          className="h-8 px-2 text-muted-foreground hover:text-orange-400 transition-colors"
-                          title="Edit Project"
-                          asChild
+                          className="h-8 px-2 text-muted-foreground hover:text-emerald-500 transition-colors"
+                          title="Restore Project"
+                          onClick={() => handleAction(project.id, project.status == 'canceled' ? "restore" : "leave")}
                         >
-                          <Link href={admin_manage_project_edit({ id: Number(project.id) })}>
-                            <i className="fa-solid fa-pen-clip fa-fw"></i>
-                          </Link>
+                          <i className="fa-solid fa-rotate-left fa-fw"></i>
                         </Button>
                       ) : (
                         <Button
                           variant="action"
                           size="sm"
-                          className="h-8 px-2 text-muted-foreground hover:text-red-400 transition-colors"
                           title="Leave Project"
-                          onClick={() => handleLeave(project.id)}
+                          className="h-8 px-2 text-muted-foreground hover:text-red-500 transition-colors"
+                          onClick={() => handleAction(project.id, 'leave')}
+                          asChild
                         >
-                          <i className="fa-solid fa-right-from-bracket fa-fw"></i>
-                        </Button>
-                      )}
-
-                      {/* Delete Button (Admin Only) */}
-                      {isAdmin && (
-                        <Button
-                          variant="action"
-                          size="sm"
-                          className="h-8 px-2 text-muted-foreground hover:text-red-400 transition-colors"
-                          title="Delete Project"
-                          onClick={() => handleDelete(project.id)}
-                        >
-                          <i className="fa-solid fa-trash-can fa-fw"></i>
+                          <div className="flex items-center gap-1.5 cursor-pointer">
+                            <i className="fa-solid fa-right-from-bracket fa-fw"></i>
+                          </div>
                         </Button>
                       )}
                     </div>

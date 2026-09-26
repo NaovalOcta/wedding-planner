@@ -1,10 +1,9 @@
-import { edit as admin_manage_project_edit } from "@/routes/admin/manage_project";
 import { Link, usePage } from '@inertiajs/react';
 import { Button } from "../ui/button";
-import { WeddingProjectProps } from "@/types/wedding-projects";
+import { ProjectProps } from "@/types/wedding-projects";
 import { dashboard as project_dashboard } from "@/routes/project";
 
-export default function ProjectCard({ project }: WeddingProjectProps) {
+export default function ProjectCard({ project }: ProjectProps) {
   const { url } = usePage();
   const isAdmin = url.startsWith('/admin');
 
@@ -42,19 +41,10 @@ export default function ProjectCard({ project }: WeddingProjectProps) {
     else if (action == 'delete' && window.confirm("Apakah kamu yakin ingin menghapus data ini?")) {
       // Panggil fungsi delete/Inertia router di sini
     }
+    else if (action == 'restore' && window.confirm("Apakah kamu yakin ingin mengembalikan proyek ini?")) {
+      // Panggil fungsi restore/Inertia router di sini
+    }
   }
-
-  const handleCanceled = (id: number) => {
-
-  };
-
-  const handleLeave = (id: number) => {
-
-  };
-
-  const handleDelete = (id: number) => {
-
-  };
 
   return (
     <>
@@ -111,23 +101,13 @@ export default function ProjectCard({ project }: WeddingProjectProps) {
               className={`group h-8 p-1 sm:px-2 flex items-center gap-1.5 text-sm text-muted-foreground ${project.status == 'canceled' ? 'hover:text-emerald-500' : 'hover:text-orange-400'}  transition-all duration-300 shrink-0`}
               asChild
             >
-              {isAdmin ? (
-                project.status == 'canceled' ? (
-                  <Link href={""}>
-                    <i className="fa-solid fa-rotate-left fa-fw"></i>
-                    <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 group-hover:max-w-20 group-hover:opacity-100 text-xs sm:text-sm font-medium">
-                      Restore
-                    </span>
-                  </Link>
-                ) : (
-                  <Link href={admin_manage_project_edit({ id: project.id })}>
-                    <i className="fa-solid fa-pen-clip fa-fw"></i>
-                    <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 group-hover:max-w-20 group-hover:opacity-100 text-xs sm:text-sm font-medium">
-                      Edit
-                    </span>
-                  </Link>
-                )
-
+              {project.status == 'canceled' ? (
+                <Link href={""}>
+                  <i className="fa-solid fa-rotate-left fa-fw"></i>
+                  <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 group-hover:max-w-20 group-hover:opacity-100 text-xs sm:text-sm font-medium">
+                    Restore
+                  </span>
+                </Link>
               ) : (
                 <Button
                   variant="action"

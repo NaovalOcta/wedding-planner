@@ -1,6 +1,7 @@
 import { Link, usePage } from "@inertiajs/react";
-import { manage_project as admin_manage_project } from "@/routes/admin";
-import { manage_project as member_manage_project } from "@/routes/member";
+import { dashboard } from "@/routes/project";
+import { invited_projects as member_manage_project } from "@/routes/member";
+import { dashboardNavDataDummy } from "@/dummy_data/dashboardNav";
 
 interface ProjectHeaderProps {
   title: string,
@@ -18,7 +19,11 @@ export default function ProjectHeader({ title, description, variant = "start" }:
       <div className={`w-full mb-6 flex justify-between gap-4 ${variant === 'start' ? 'items-center sm:items-start' : 'items-center'} text-center break-all sm:break-normal`}>
         <div className={`w-full gap-5 flex flex-col items-start`}>
           <Link
-            href={isAdmin ? admin_manage_project() : member_manage_project()}
+            href={isAdmin ? dashboard({
+              id: dashboardNavDataDummy.projectData.id,
+              role: dashboardNavDataDummy.role
+            }) : member_manage_project()
+            }
             className="gap-5 flex items-center justify-start rounded-lg text-muted-foreground hover:text-accent"
           >
             <i className="fa-solid fa-arrow-left" />

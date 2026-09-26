@@ -1,4 +1,4 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
@@ -9,6 +9,8 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { register as auth_register, forgot_pass as auth_forgot_pass } from '@/routes/auth';
 import { store } from '@/routes/login';
+import { dashboard } from '@/routes/project';
+import { dashboardNavDataDummy } from '@/dummy_data/dashboardNav';
 
 type Props = {
   status?: string;
@@ -34,7 +36,6 @@ export default function Login({ status, canResetPassword }: Props) {
                     id="email"
                     type="email"
                     name="email"
-                    required
                     autoFocus
                     tabIndex={1}
                     autoComplete="email"
@@ -48,7 +49,6 @@ export default function Login({ status, canResetPassword }: Props) {
                   <PasswordInput
                     id="password"
                     name="password"
-                    required
                     tabIndex={2}
                     autoComplete="current-password"
                     placeholder="Password"
@@ -79,7 +79,7 @@ export default function Login({ status, canResetPassword }: Props) {
                   </div>
                 </div>
 
-                <Button
+                {/* <Button
                   type="submit"
                   className="w-full"
                   tabIndex={4}
@@ -88,6 +88,21 @@ export default function Login({ status, canResetPassword }: Props) {
                 >
                   {processing && <Spinner />}
                   Log in
+                </Button> */}
+                {/** TEST ONLY */}
+                <Button
+                  type="button"
+                  className="w-full"
+                  disabled={processing}
+                  data-test="login-button"
+                  asChild
+                >
+                  <Link href={dashboard({
+                    id: dashboardNavDataDummy.projectData.id,
+                    role: dashboardNavDataDummy.role
+                  })}>
+                    Log in
+                  </Link>
                 </Button>
               </div>
             </>

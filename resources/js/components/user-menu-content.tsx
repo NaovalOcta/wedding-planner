@@ -11,7 +11,6 @@ import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { logout } from '@/routes';
 import { edit as profile_edit } from '@/routes/settings/profile';
 import type { User } from '@/types';
-import { manage_project } from '@/routes/admin';
 
 type Props = {
   user: User;
@@ -39,21 +38,7 @@ export function UserMenuContent({ user }: Props) {
         <DropdownMenuItem asChild>
           <Link
             className="block w-full cursor-pointer"
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-<<<<<<< HEAD
->>>>>>> e979e0a5759653b274e2a68631687c9e1fbccc67
-            href={profile_edit({ page: isManageProject ? "manage-project" : "project" })}
-=======
             href={profile_edit({ page: isManageInvitedProject ? "invited-projects" : "dashboard" })}
->>>>>>> ab3defc87a1f702f4df7251becd7d68aefd8d1d4
-<<<<<<< HEAD
-=======
-=======
-            href={profile_edit({ page: isManageInvitedProject ? "invited-projects" : "dashboard" })}
->>>>>>> feature/frontend/project_dashboard
->>>>>>> e979e0a5759653b274e2a68631687c9e1fbccc67
             prefetch
             onClick={cleanup}
           >

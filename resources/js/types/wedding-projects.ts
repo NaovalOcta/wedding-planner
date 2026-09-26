@@ -1,4 +1,4 @@
-export type WeddingProjectItem = {
+export type ProjectItem = {
   id: number;
   status: 'completed' | 'in progress' | 'canceled';
   weddingName: string;
@@ -14,10 +14,10 @@ export type WeddingProjectItem = {
   weddingAddress?: string,
 };
 
-export type WeddingProjectArrayProps = {
-  projects: WeddingProjectItem[];
+export type ProjectArrayProps = {
+  projects: ProjectItem[];
 };
 
-export type WeddingProjectProps = {
-  project: WeddingProjectItem;
+export type ProjectProps = {
+  project: ProjectItem;
 };
