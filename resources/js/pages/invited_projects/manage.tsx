@@ -1,13 +1,13 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { manage_project as member_manage_project } from '@/routes/member';
-import { create as member_manage_project_create } from '@/routes/member/manage_project';
+import { invited_projects as member_invited_projects } from '@/routes/member';
+import { create as invited_projects_create } from '@/routes/member/invited_projects';
 import { Button } from '@/components/ui/button';
-import ProjectCard from '@/components/wedding_project/project-card';
-import ProjectDashboardCard from '@/components/wedding_project/project-dashboard-card';
+import ProjectCard from '@/components/invited_projects/project-card';
+import ProjectDashboardCard from '@/components/invited_projects/project-dashboard-card';
 import { useEffect, useState } from 'react';
 import { WeddingProjectItem } from '@/types/wedding-projects';
-import ProjectTable from '@/components/wedding_project/project-table';
-import ProjectLayoutToggle from '@/components/wedding_project/project-layout-toggle';
+import ProjectTable from '@/components/invited_projects/project-table';
+import ProjectLayoutToggle from '@/components/invited_projects/project-layout-toggle';
 import { SearchBar } from '@/components/search-bar';
 
 const projectDummyData: WeddingProjectItem[] = [
@@ -65,7 +65,7 @@ export default function ManageProject() {
     setLayoutView(newLayout);
 
     router.get(
-      member_manage_project(),
+      member_invited_projects(),
       {
         layout: newLayout
       }
@@ -82,7 +82,7 @@ export default function ManageProject() {
             <p className="text-muted-foreground">Kelola projek pernikahan yang telah diundang disini</p>
           </div>
           <Button className="hover:text-white">
-            <Link href={member_manage_project_create()} className="flex flex-row items-center">
+            <Link href={invited_projects_create()} className="flex flex-row items-center">
               <i className="fa-solid fa-plus mr-2 hover:text-white"></i>
               <p>Gabung Proyek</p>
             </Link>
@@ -146,7 +146,7 @@ ManageProject.layout = {
   breadcrumbs: [
     {
       title: 'Manage Invited Project',
-      href: member_manage_project(),
+      href: member_invited_projects(),
     },
   ],
 };

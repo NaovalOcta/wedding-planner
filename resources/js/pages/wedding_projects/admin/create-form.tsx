@@ -3,10 +3,10 @@ import { manage_project as admin_manage_project } from '@/routes/admin';
 import { create as admin_manage_project_create } from '@/routes/admin/manage_project';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import WeddingFormInfoPanel from '@/components/wedding_project/project-information-panel';
-import ProjectHeader from '@/components/wedding_project/project-header';
-import ProjectBasicInfoSection from '@/components/wedding_project/project-basic-info';
-import ProjectAddressSection from '@/components/wedding_project/project-address-info';
+import WeddingFormInfoPanel from '@/components/invited_projects/project-information-panel';
+import ProjectHeader from '@/components/invited_projects/project-header';
+import ProjectBasicInfoSection from '@/components/invited_projects/project-basic-info';
+import ProjectAddressSection from '@/components/invited_projects/project-address-info';
 
 export default function CreateForm() {
   return (

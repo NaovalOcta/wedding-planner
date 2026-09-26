@@ -1,7 +1,7 @@
 import { AppContent } from '@/components/app-content';
 import { AppShell } from '@/components/app-shell';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
-import { ProjectSidebar } from '@/components/wedding_project/project-sidebar';
+import { ProjectSidebar } from '@/components/invited_projects/project-sidebar';
 import type { AppLayoutProps } from '@/types';
 
 export default function ProjectSidebarLayout({
