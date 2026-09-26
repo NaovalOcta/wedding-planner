@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\AccountReactivationController;
 use App\Http\Controllers\Auth\GoogleAuthenticationController;
 use App\Http\Controllers\Auth\LoginEntryController;
+use App\Http\Controllers\WeddingController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -13,7 +14,10 @@ Route::middleware('guest:web')->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    Route::get('dashboard', [WeddingController::class, 'dashboard'])->name('dashboard');
+    Route::get('weddings/{wedding}', [WeddingController::class, 'show'])->name('weddings.show');
+    Route::get('invited-projects', [WeddingController::class, 'invitedIndex'])->name('invited-projects.index');
+    Route::get('invited-projects/{wedding}', [WeddingController::class, 'invitedShow'])->name('invited-projects.show');
 });
 
 Route::get('auth/google', [GoogleAuthenticationController::class, 'redirect'])->name('auth.google.redirect');

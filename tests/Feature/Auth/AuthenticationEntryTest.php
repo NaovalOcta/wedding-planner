@@ -23,8 +23,16 @@ test('manual entry authenticates through Fortify and stores a bound handoff', fu
 
     $this->assertAuthenticatedAs($user);
     expect(app(AuthenticationEntryContext::class)->peek(app('request'), $user))->toBe($entry);
-    $this->get(route('dashboard'))->assertOk();
-    expect(app(AuthenticationEntryContext::class)->consume(app('request'), $user))->toBe($entry);
+    if ($entry === AuthenticationEntry::Member) {
+        $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'))
+            ->assertSessionMissing('authentication_entry.handoff');
+        $this->get(route('invited-projects.index'))->assertOk();
+        $this->get(route('dashboard'))->assertOk();
+    } else {
+        $this->get(route('dashboard'))->assertOk()
+            ->assertSessionHas('authentication_entry.handoff.entry', 'owner');
+        expect(app(AuthenticationEntryContext::class)->consume(app('request'), $user))->toBe($entry);
+    }
     expect(app(AuthenticationEntryContext::class)->consume(app('request'), $user))->toBeNull();
 })->with([
     'owner' => ['login.owner', AuthenticationEntry::Owner],
@@ -70,6 +78,11 @@ test('verification promotes only the matching authenticated entry', function (st
         ->assertSessionMissing('authentication_entry.pending');
 
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
+    if ($entry === AuthenticationEntry::Member) {
+        $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'))
+            ->assertSessionMissing('authentication_entry.handoff');
+        $this->get(route('dashboard'))->assertOk();
+    }
 })->with([
     'owner' => ['login.owner', AuthenticationEntry::Owner],
     'member' => ['login.member', AuthenticationEntry::Member],
@@ -155,6 +168,9 @@ test('reactivated unverified account waits for verification before handoff', fun
     Auth::forgetGuards();
     $this->get($url)->assertSessionHas('authentication_entry.handoff.entry', 'member');
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
+    $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'))
+        ->assertSessionMissing('authentication_entry.handoff');
+    $this->get(route('dashboard'))->assertOk();
 });
 
 test('handoff rejects another authenticated identity', function () {
