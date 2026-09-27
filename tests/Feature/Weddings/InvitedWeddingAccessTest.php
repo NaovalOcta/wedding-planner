@@ -1,10 +1,46 @@
 <?php
 
+use App\Enums\AuthenticationEntry;
 use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingMember;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Testing\AssertableInertia as Assert;
+
+test('member login handoff navigates to invited weddings while selection authorizes the current relationship', function () {
+    $user = User::factory()->create();
+    $wedding = Wedding::factory()->create(['status' => 'Planning']);
+    $membership = WeddingMember::factory()->for($user)->for($wedding)->create();
+
+    $this->get(route('login.member'))->assertOk()
+        ->assertSessionHas('authentication_entry.pending.entry', AuthenticationEntry::Member->value);
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+        ->assertRedirect(route('dashboard'))
+        ->assertSessionHas('authentication_entry.handoff.entry', AuthenticationEntry::Member->value)
+        ->assertSessionHas('authentication_entry.handoff.user_id', $user->id);
+    $this->assertAuthenticatedAs($user);
+
+    $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'))
+        ->assertSessionMissing('authentication_entry.handoff');
+    $listing = $this->get(route('invited-projects.index'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('dashboard')
+            ->has('invitedWeddings', 1)
+            ->where('invitedWeddings.0.membershipId', $membership->id)
+            ->where('invitedWeddings.0.wedding.id', $wedding->id));
+    $selectedId = $listing->inertiaProps('invitedWeddings.0.wedding.id');
+
+    $this->get(route('invited-projects.show', $selectedId))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('dashboard')->missing('invitedWeddings'));
+    $this->assertDatabaseHas('wedding_members', [
+        'id' => $membership->id, 'user_id' => $user->id, 'wedding_id' => $wedding->id, 'role' => 'member',
+    ]);
+    $this->assertDatabaseCount('wedding_members', 1);
+
+    $membership->delete();
+
+    $this->get(route('invited-projects.show', $selectedId))->assertForbidden();
+    $this->get(route('weddings.show', $selectedId))->assertForbidden();
+});
 
 test('direct invited index returns zero to many member summaries without automatic selection', function (int $count) {
     $user = User::factory()->create();
@@ -107,9 +143,9 @@ test('membership removal or role change is enforced on the next request', functi
         $membership->update(['role' => 'owner']);
     }
 
-    $this->get(route('invited-projects.index'))->assertInertia(fn (Assert $page) => $page->where('invitedWeddings', []));
     $this->get(route('invited-projects.show', $wedding))->assertForbidden();
     $this->get(route('weddings.show', $wedding))->assertStatus($change === 'removed' ? 403 : 200);
+    $this->get(route('invited-projects.index'))->assertInertia(fn (Assert $page) => $page->where('invitedWeddings', []));
 })->with(['removed', 'owner']);
 
 test('cancelled weddings are excluded and denied after an earlier valid list', function () {
@@ -117,11 +153,13 @@ test('cancelled weddings are excluded and denied after an earlier valid list', f
     $wedding = Wedding::factory()->create(['status' => 'Planning']);
     WeddingMember::factory()->for($user)->for($wedding)->create();
     $this->actingAs($user)->get(route('invited-projects.index'))->assertInertia(fn (Assert $page) => $page->has('invitedWeddings', 1));
+    $this->get(route('invited-projects.show', $wedding))->assertOk();
+    $this->get(route('weddings.show', $wedding))->assertOk();
     $wedding->update(['status' => 'Cancelled']);
 
-    $this->get(route('invited-projects.index'))->assertInertia(fn (Assert $page) => $page->where('invitedWeddings', []));
     $this->get(route('invited-projects.show', $wedding))->assertForbidden();
     $this->get(route('weddings.show', $wedding))->assertForbidden();
+    $this->get(route('invited-projects.index'))->assertInertia(fn (Assert $page) => $page->where('invitedWeddings', []));
 });
 
 test('soft deleted weddings are excluded and unavailable through member binding', function () {
@@ -135,7 +173,7 @@ test('soft deleted weddings are excluded and unavailable through member binding'
     $this->get(route('invited-projects.show', $wedding->id + 1))->assertNotFound();
 });
 
-test('invited endpoints preserve authentication verification and account active gates', function (string $account, string $destination) {
+test('wedding endpoints preserve authentication verification and account active gates', function (string $account, string $destination) {
     $wedding = Wedding::factory()->create(['status' => 'Planning']);
     if ($account !== 'guest') {
         $factory = User::factory();
@@ -149,6 +187,7 @@ test('invited endpoints preserve authentication verification and account active 
 
     $this->get(route('invited-projects.index'))->assertRedirect(route($destination));
     $this->get(route('invited-projects.show', $wedding))->assertRedirect(route($destination));
+    $this->get(route('weddings.show', $wedding))->assertRedirect(route($destination));
 })->with([
     'guest' => ['guest', 'login'],
     'unverified' => ['unverified', 'verification.notice'],
