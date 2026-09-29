@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Auth\AuthenticationEntryContext;
+use App\Actions\Auth\DetermineAuthenticatedDestination;
 use App\Actions\Weddings\CompleteWeddingOnboarding;
 use App\Actions\Weddings\CreateWedding;
 use App\Actions\Weddings\ListAccessibleWeddings;
@@ -24,10 +25,12 @@ class WeddingController extends Controller
     /**
      * Render the dashboard with every Wedding accessible through an active contextual membership.
      */
-    public function dashboard(Request $request, ListAccessibleWeddings $listAccessibleWeddings, AuthenticationEntryContext $context, ResolveOwnedWedding $resolveOwnedWedding): Response|RedirectResponse
+    public function dashboard(Request $request, ListAccessibleWeddings $listAccessibleWeddings, AuthenticationEntryContext $context, ResolveOwnedWedding $resolveOwnedWedding, DetermineAuthenticatedDestination $destination): Response|RedirectResponse
     {
-        if ($context->consume($request, $request->user()) === AuthenticationEntry::Owner) {
-            return $this->ownerDestination($resolveOwnedWedding->handle($request->user()));
+        if ($context->peek($request, $request->user()) === AuthenticationEntry::Owner) {
+            $context->consume($request, $request->user());
+
+            return redirect()->to($destination->ownerDestination($resolveOwnedWedding->handle($request->user())));
         }
 
         return Inertia::render('dashboard', [
@@ -35,12 +38,12 @@ class WeddingController extends Controller
         ]);
     }
 
-    public function create(Request $request, ResolveOwnedWedding $resolveOwnedWedding): Response|RedirectResponse
+    public function create(Request $request, ResolveOwnedWedding $resolveOwnedWedding, DetermineAuthenticatedDestination $destination): Response|RedirectResponse
     {
         $owned = $resolveOwnedWedding->handle($request->user());
 
         if ($owned['state'] !== 'none') {
-            return $this->ownerDestination($owned);
+            return redirect()->to($destination->ownerDestination($owned));
         }
 
         return Inertia::render('weddings/onboarding', [
@@ -130,25 +133,5 @@ class WeddingController extends Controller
     {
         Gate::authorize('delete', $wedding);
         abort(410, 'Wedding deletion is no longer available.');
-    }
-
-    /**
-     * @param  array{state: 'none'|'active'|'trashed'|'multiple', wedding: Wedding|null}  $owned
-     */
-    private function ownerDestination(array $owned): RedirectResponse
-    {
-        if ($owned['state'] === 'none') {
-            return to_route('weddings.onboarding.create');
-        }
-
-        abort_unless($owned['state'] === 'active', 409, 'Owned Wedding requires integrity review or recovery.');
-
-        if ($owned['wedding']->onboarding_status === 'incomplete') {
-            return to_route('weddings.onboarding.edit', $owned['wedding']);
-        }
-
-        abort_unless($owned['wedding']->onboarding_status === 'completed', 409, 'Wedding onboarding status requires reconciliation.');
-
-        return to_route('weddings.show', $owned['wedding']);
     }
 }

@@ -14,3 +14,11 @@ test('authenticated users can visit the dashboard', function () {
     $response = $this->get(route('dashboard'));
     $response->assertOk();
 });
+
+test('member authentication keeps its dashboard destination and handoff', function () {
+    $user = User::factory()->create();
+    $this->get(route('login.member'));
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+        ->assertRedirect(route('dashboard'))->assertSessionHas('authentication_entry.handoff.entry', 'member');
+    $this->get(route('dashboard'))->assertOk()->assertSessionHas('authentication_entry.handoff.entry', 'member');
+});

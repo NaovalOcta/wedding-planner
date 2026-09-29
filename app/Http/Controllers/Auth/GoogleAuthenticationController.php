@@ -76,6 +76,6 @@ class GoogleAuthenticationController extends Controller
         $request->session()->regenerate();
         $context->bindAndPromote($request, $user);
 
-        return redirect()->to($destination->for($user));
+        return redirect()->to($destination->for($user, $request));
     }
 }

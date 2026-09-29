@@ -28,7 +28,7 @@ class WeddingPolicy
             return true;
         }
 
-        return $wedding->status !== 'Cancelled';
+        return $membership->role === 'member' && $wedding->status !== 'Cancelled';
     }
 
     /**

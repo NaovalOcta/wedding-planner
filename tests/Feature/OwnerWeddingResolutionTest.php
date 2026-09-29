@@ -27,8 +27,8 @@ test('owner handoff with no owned Wedding reaches empty first onboarding without
     WeddingMember::factory()->for($owner)->for($memberWedding)->create();
 
     $this->get(route('login.owner'));
-    $this->post(route('login.store'), ['email' => $owner->email, 'password' => 'password']);
-    $this->get(route('dashboard'))->assertRedirect(route('weddings.onboarding.create'));
+    $this->post(route('login.store'), ['email' => $owner->email, 'password' => 'password'])
+        ->assertRedirect(route('weddings.onboarding.create'))->assertSessionMissing('authentication_entry.handoff');
     $this->withHeaders([
         'X-Inertia' => 'true',
         'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(app('request')),
@@ -43,15 +43,16 @@ test('owner handoff with no owned Wedding reaches empty first onboarding without
 
 test('owner handoff resolves the actual owned Wedding while preserving member relationships', function () {
     $user = User::factory()->create();
-    $owned = Wedding::factory()->create();
     $memberWedding = Wedding::factory()->create();
+    $owned = Wedding::factory()->create();
     WeddingMember::factory()->owner()->for($user)->for($owned)->create();
     WeddingMember::factory()->for($user)->for($memberWedding)->create();
 
     $this->get(route('login.owner'));
-    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
-
-    $this->get(route('dashboard'))->assertRedirect(route('weddings.show', $owned));
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+        ->assertRedirect(route('weddings.show', $owned))->assertSessionMissing('authentication_entry.handoff');
+    $this->get(route('weddings.show', $owned))->assertOk();
+    $this->get(route('weddings.show', $memberWedding))->assertOk();
     $this->get(route('dashboard'))->assertOk();
 });
 
@@ -66,8 +67,8 @@ test('post wipe owner handoff routes to re-onboarding without exposing stale inp
     WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
 
     $this->get(route('login.owner'));
-    $this->post(route('login.store'), ['email' => $owner->email, 'password' => 'password']);
-    $this->get(route('dashboard'))->assertRedirect(route('weddings.onboarding.edit', $wedding));
+    $this->post(route('login.store'), ['email' => $owner->email, 'password' => 'password'])
+        ->assertRedirect(route('weddings.onboarding.edit', $wedding));
     $this->get(route('weddings.show', $wedding))->assertRedirect(route('weddings.onboarding.edit', $wedding));
     $this->withHeaders([
         'X-Inertia' => 'true',
@@ -217,13 +218,11 @@ test('resolver classifies two owned relationships as integrity failure without s
 test('owner handoff returns integrity response for multiple owned relationships', function () {
     $owner = User::factory()->create();
     $this->get(route('login.owner'));
-    $this->post(route('login.store'), ['email' => $owner->email, 'password' => 'password']);
-
     $resolver = Mockery::mock(ResolveOwnedWedding::class);
     $resolver->shouldReceive('handle')->once()->andReturn(['state' => 'multiple', 'wedding' => null]);
     app()->instance(ResolveOwnedWedding::class, $resolver);
 
-    $this->get(route('dashboard'))->assertStatus(409);
+    $this->post(route('login.store'), ['email' => $owner->email, 'password' => 'password'])->assertStatus(409);
 });
 
 test('unknown historical readiness returns an explicit integrity result on owner handoff', function () {
@@ -232,8 +231,33 @@ test('unknown historical readiness returns an explicit integrity result on owner
     WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
 
     $this->get(route('login.owner'));
-    $this->post(route('login.store'), ['email' => $owner->email, 'password' => 'password']);
-
-    $this->get(route('dashboard'))->assertStatus(409);
+    $this->post(route('login.store'), ['email' => $owner->email, 'password' => 'password'])->assertStatus(409);
     expect($wedding->fresh()->onboarding_status)->toBe('in_progress');
+});
+
+test('initial owner authentication creates one root and reaches its project', function () {
+    $owner = User::factory()->create();
+    $this->get(route('login.owner'));
+    $this->post(route('login.store'), ['email' => $owner->email, 'password' => 'password'])
+        ->assertRedirect(route('weddings.onboarding.create'));
+    $this->withHeaders([
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(app('request')),
+    ])->get(route('weddings.onboarding.create'))->assertOk()->assertJsonPath('props.weddingId', null);
+    $response = $this->post(route('weddings.store'), ownerOnboardingPayload())->assertSessionHasNoErrors();
+    $wedding = Wedding::query()->sole();
+    $response->assertRedirect(route('weddings.show', $wedding));
+    $this->get(route('weddings.show', $wedding))->assertOk();
+    expect($owner->weddingMemberships()->sole()->role)->toBe('owner');
+    expect($owner->weddingMemberships()->sole()->wedding_id)->toBe($wedding->id);
+});
+
+test('owner authentication preserves the trashed root integrity failure', function () {
+    $owner = User::factory()->create();
+    $wedding = Wedding::factory()->create();
+    WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
+    $wedding->delete();
+    $this->get(route('login.owner'));
+    $this->post(route('login.store'), ['email' => $owner->email, 'password' => 'password'])->assertStatus(409);
+    expect(Wedding::withTrashed()->count())->toBe(1);
 });

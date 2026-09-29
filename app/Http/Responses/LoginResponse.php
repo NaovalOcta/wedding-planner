@@ -23,6 +23,6 @@ class LoginResponse implements LoginResponseContract
     {
         $this->context->bindAndPromote($request, $request->user());
 
-        return redirect()->to($this->destination->for($request->user()));
+        return redirect()->to($this->destination->for($request->user(), $request));
     }
 }

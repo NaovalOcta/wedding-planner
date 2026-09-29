@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Auth\AuthenticationEntryContext;
+use App\Actions\Auth\DetermineAuthenticatedDestination;
 use App\Enums\AuthenticationEntry;
 use App\Models\User;
 use App\Models\Wedding;
@@ -10,26 +11,17 @@ use Illuminate\Support\Facades\URL;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as GoogleUser;
 
-test('manual entry authenticates through Fortify and stores a bound handoff', function (string $route, AuthenticationEntry $entry) {
+test('manual entry authenticates through Fortify with contextual navigation', function (string $route, AuthenticationEntry $entry) {
     $user = User::factory()->create();
-
-    $this->get(route($route))->assertOk()
-        ->assertSessionHas('authentication_entry.pending.entry', $entry->value);
-
-    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
-        ->assertRedirect(route('dashboard'))
-        ->assertSessionHas('authentication_entry.handoff.user_id', $user->id)
-        ->assertSessionHas('authentication_entry.handoff.entry', $entry->value);
-
-    $this->assertAuthenticatedAs($user);
-    expect(app(AuthenticationEntryContext::class)->peek(app('request'), $user))->toBe($entry);
-    $dashboard = $this->get(route('dashboard'));
+    $this->get(route($route))->assertOk()->assertSessionHas('authentication_entry.pending.entry', $entry->value);
+    $response = $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
     if ($entry === AuthenticationEntry::Owner) {
-        $dashboard->assertRedirect(route('weddings.onboarding.create'));
+        $response->assertRedirect(route('weddings.onboarding.create'))->assertSessionMissing('authentication_entry.handoff');
     } else {
-        $dashboard->assertOk();
+        $response->assertRedirect(route('dashboard'))->assertSessionHas('authentication_entry.handoff.user_id', $user->id);
+        expect(app(AuthenticationEntryContext::class)->consume(app('request'), $user))->toBe($entry);
     }
-    expect(app(AuthenticationEntryContext::class)->consume(app('request'), $user))->toBeNull();
+    $this->assertAuthenticatedAs($user);
     expect(app(AuthenticationEntryContext::class)->consume(app('request'), $user))->toBeNull();
 })->with([
     'owner' => ['login.owner', AuthenticationEntry::Owner],
@@ -45,8 +37,15 @@ test('invalid credentials retain pending entry for retry without handoff', funct
         ->assertSessionMissing('authentication_entry.handoff');
 
     $this->assertGuest();
-    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
-        ->assertSessionHas('authentication_entry.handoff.entry', $entry->value);
+    $response = $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+    if ($entry === AuthenticationEntry::Owner) {
+        $response->assertRedirect(route('weddings.onboarding.create'));
+        expect(app('request')->session()->has('authentication_entry.handoff'))->toBeFalse();
+    } else {
+        $response->assertRedirect(route('dashboard'));
+        expect(app('request')->session()->get('authentication_entry.handoff.entry'))->toBe('member');
+    }
+    $this->assertAuthenticatedAs($user);
 })->with([
     'owner' => ['login.owner', AuthenticationEntry::Owner],
     'member' => ['login.member', AuthenticationEntry::Member],
@@ -70,9 +69,12 @@ test('verification promotes only the matching authenticated entry', function (st
         'hash' => sha1($user->email),
     ]);
 
-    $this->get($url)->assertRedirect(route('dashboard').'?verified=1')
-        ->assertSessionHas('authentication_entry.handoff.entry', $entry->value)
-        ->assertSessionMissing('authentication_entry.pending');
+    $response = $this->get($url)->assertSessionMissing('authentication_entry.pending');
+    if ($entry === AuthenticationEntry::Owner) {
+        $response->assertRedirect(route('weddings.onboarding.create').'?verified=1')->assertSessionMissing('authentication_entry.handoff');
+    } else {
+        $response->assertRedirect(route('dashboard').'?verified=1')->assertSessionHas('authentication_entry.handoff.entry', 'member');
+    }
 
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
 })->with([
@@ -89,16 +91,16 @@ test('selecting another entry replaces pending', function () {
 
 test('selecting a new entry clears an existing handoff in the lifecycle service', function () {
     $user = User::factory()->create();
-    $this->get(route('login.owner'));
+    $this->get(route('login.member'));
     $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
-        ->assertSessionHas('authentication_entry.handoff.entry', 'owner');
+        ->assertSessionHas('authentication_entry.handoff.entry', 'member');
 
     $request = app('request');
-    app(AuthenticationEntryContext::class)->select($request, AuthenticationEntry::Member);
+    app(AuthenticationEntryContext::class)->select($request, AuthenticationEntry::Owner);
 
     expect($request->session()->has('authentication_entry.handoff'))->toBeFalse();
     expect($request->session()->get('authentication_entry.pending'))->toBe([
-        'entry' => 'member',
+        'entry' => 'owner',
         'user_id' => null,
     ]);
 });
@@ -108,7 +110,7 @@ test('the same account can enter through Owner then Member without another user'
 
     $this->get(route('login.owner'));
     $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
-        ->assertSessionHas('authentication_entry.handoff.entry', 'owner');
+        ->assertSessionMissing('authentication_entry.handoff');
     $this->post(route('logout'));
     $this->get(route('login.member'));
     $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
@@ -136,8 +138,8 @@ test('deactivated account retains entry until reactivation', function () {
         ->assertSessionHas('authentication_entry.pending.user_id', $user->id)
         ->assertSessionMissing('authentication_entry.handoff');
 
-    $this->post(route('account.reactivate.store'))->assertRedirect(route('dashboard'))
-        ->assertSessionHas('authentication_entry.handoff.entry', 'owner');
+    $this->post(route('account.reactivate.store'))->assertRedirect(route('weddings.onboarding.create'))
+        ->assertSessionMissing('authentication_entry.handoff');
 });
 
 test('reactivated unverified account waits for verification before handoff', function () {
@@ -165,7 +167,7 @@ test('reactivated unverified account waits for verification before handoff', fun
 test('handoff rejects another authenticated identity', function () {
     $user = User::factory()->create();
     $other = User::factory()->create();
-    $this->get(route('login.owner'));
+    $this->get(route('login.member'));
     $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
 
     expect(app(AuthenticationEntryContext::class)->consume(app('request'), $other))->toBeNull();
@@ -210,7 +212,7 @@ test('verification without an entry preserves the JSON response', function () {
     expect(app(AuthenticationEntryContext::class)->peek(app('request'), $user))->toBeNull();
 });
 
-test('verification redirects to an intended URL and promotes the pending entry', function () {
+test('verification preserves a shared intended URL and consumes owner navigation', function () {
     $user = User::factory()->unverified()->create();
     $this->get(route('login.owner'));
     $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
@@ -223,7 +225,7 @@ test('verification redirects to an intended URL and promotes the pending entry',
 
     $this->withSession(['url.intended' => route('home')])->get($url)
         ->assertRedirect(route('home'))
-        ->assertSessionHas('authentication_entry.handoff.entry', 'owner');
+        ->assertSessionMissing('authentication_entry.handoff');
 });
 
 test('pending identity mismatch cannot create handoff', function () {
@@ -237,7 +239,7 @@ test('pending identity mismatch cannot create handoff', function () {
         ->assertSessionMissing('authentication_entry.handoff');
 });
 
-test('Google login produces Owner handoff for an existing identity', function () {
+test('Google login directly reaches initial owner onboarding for an existing identity', function () {
     $user = User::factory()->withGoogleIdentity()->create();
     $identity = $user->authenticationIdentities()->firstOrFail();
     $googleUser = GoogleUser::fake(['id' => $identity->provider_user_id, 'email' => $user->email, 'email_verified' => true]);
@@ -247,8 +249,8 @@ test('Google login produces Owner handoff for an existing identity', function ()
     Socialite::shouldReceive('driver')->with('google')->twice()->andReturn($provider);
 
     $this->get(route('auth.google.redirect'))->assertRedirect();
-    $this->get(route('auth.google.callback'))->assertRedirect(route('dashboard'))
-        ->assertSessionHas('authentication_entry.handoff.entry', 'owner');
+    $this->get(route('auth.google.callback'))->assertRedirect(route('weddings.onboarding.create'))
+        ->assertSessionMissing('authentication_entry.handoff');
 
     $this->assertAuthenticatedAs($user);
     expect(User::query()->count())->toBe(1);
@@ -272,7 +274,7 @@ test('Google login with an unverified local identity waits for verification', fu
         'id' => $user->id,
         'hash' => sha1($user->email),
     ]);
-    $this->get($url)->assertSessionHas('authentication_entry.handoff.entry', 'owner');
+    $this->get($url)->assertSessionMissing('authentication_entry.handoff');
     $this->assertAuthenticatedAs($user);
 });
 
@@ -326,4 +328,223 @@ test('sensitive Google identity mismatch clears stale entry without Owner handof
         ->assertSessionMissing('authentication_entry.handoff');
 
     $this->assertAuthenticatedAs($user);
+});
+
+test('verification preserves only compatible destinations with current access', function (string $entry, string $target, bool $accepted) {
+    $user = User::factory()->unverified()->create();
+    $owned = Wedding::factory()->create();
+    $member = Wedding::factory()->create();
+    $other = Wedding::factory()->create();
+    WeddingMember::factory()->owner()->for($user)->for($owned)->create();
+    $membership = WeddingMember::factory()->for($user)->for($member)->create();
+    $intended = match ($target) {
+        'owned' => route('weddings.show', $owned),
+        'member', 'removed', 'cancelled', 'deleted' => route('weddings.show', $member),
+        'other' => route('weddings.show', $other),
+        'missing' => route('weddings.show', 999999),
+        'owner-edit', 'ready-edit' => route('weddings.onboarding.edit', $owned),
+        'incomplete-show', 'unknown-show' => route('weddings.show', $owned),
+        'create' => route('weddings.onboarding.create'),
+        'dashboard' => route('dashboard'),
+        'profile' => route('profile.edit'),
+        'mutation' => route('weddings.cancel', $owned),
+        'external' => 'https://example.com/dashboard',
+        'protocol-relative' => '//example.com/dashboard',
+        'unknown' => '/missing-destination',
+        'unverifiable' => route('auth.google.callback'),
+        'malformed' => 'http://[invalid',
+        'relative' => '/settings/profile?source=verification',
+    };
+    if (in_array($target, ['owner-edit', 'incomplete-show'], true)) {
+        $owned->update(['onboarding_status' => 'incomplete']);
+    }
+    if ($target === 'unknown-show') {
+        $owned->update(['onboarding_status' => 'unknown']);
+    }
+    if ($target === 'removed') {
+        $membership->delete();
+    }
+    if ($target === 'cancelled') {
+        $member->update(['status' => 'Cancelled']);
+    }
+    if ($target === 'deleted') {
+        $member->delete();
+    }
+    $this->get(route('login.'.$entry));
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])->assertRedirect(route('verification.notice'));
+    $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => $user->id, 'hash' => sha1($user->email)]);
+    $response = $this->withSession(['url.intended' => $intended])->get($url);
+    expect(app('request')->route()->getName())->toBe('verification.verify');
+    expect((string) app('request')->route('id'))->toBe((string) $user->id);
+    if ($accepted) {
+        $response->assertRedirect($intended);
+    } elseif ($entry === 'owner') {
+        $fallback = $owned->onboarding_status === 'incomplete' ? route('weddings.onboarding.edit', $owned) : route('weddings.show', $owned);
+        $response->assertRedirect($fallback.'?verified=1');
+    } else {
+        $response->assertRedirect(route('dashboard').'?verified=1');
+    }
+    $response->assertSessionMissing('url.intended')->assertSessionMissing('authentication_entry.pending');
+    if ($entry === 'owner') {
+        $response->assertSessionMissing('authentication_entry.handoff');
+    } else {
+        $response->assertSessionHas('authentication_entry.handoff.entry', 'member');
+    }
+    expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
+})->with([
+    'owner own project' => ['owner', 'owned', true],
+    'owner shared member resource' => ['owner', 'member', true],
+    'owner onboarding' => ['owner', 'owner-edit', true],
+    'owner shared profile' => ['owner', 'profile', true],
+    'owner dashboard rejected' => ['owner', 'dashboard', false],
+    'owner unauthorized' => ['owner', 'other', false],
+    'owner missing' => ['owner', 'missing', false],
+    'owner removed membership' => ['owner', 'removed', false],
+    'owner cancelled member resource' => ['owner', 'cancelled', false],
+    'owner deleted resource' => ['owner', 'deleted', false],
+    'owner incomplete show' => ['owner', 'incomplete-show', false],
+    'owner completed onboarding rejected' => ['owner', 'ready-edit', false],
+    'owner mutation rejected' => ['owner', 'mutation', false],
+    'owner external' => ['owner', 'external', false],
+    'owner protocol relative' => ['owner', 'protocol-relative', false],
+    'owner unknown route' => ['owner', 'unknown', false],
+    'owner unverifiable handler' => ['owner', 'unverifiable', false],
+    'owner malformed' => ['owner', 'malformed', false],
+    'member shared wedding' => ['member', 'member', true],
+    'member dashboard' => ['member', 'dashboard', true],
+    'member shared profile' => ['member', 'profile', true],
+    'member owner onboarding' => ['member', 'owner-edit', false],
+    'member initial create' => ['member', 'create', false],
+    'member unknown readiness' => ['member', 'unknown-show', false],
+    'member unauthorized' => ['member', 'other', false],
+    'member invalid' => ['member', 'unknown', false],
+    'member relative shared' => ['member', 'relative', true],
+]);
+
+test('JSON owner verification retains a consume once delayed dashboard destination', function () {
+    $user = User::factory()->unverified()->create();
+    $wedding = Wedding::factory()->create();
+    WeddingMember::factory()->owner()->for($user)->for($wedding)->create();
+    $this->get(route('login.owner'));
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+    $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => $user->id, 'hash' => sha1($user->email)]);
+    $this->getJson($url)->assertNoContent()->assertSessionHas('authentication_entry.handoff.user_id', $user->id);
+    Auth::forgetGuards();
+    $this->get(route('dashboard'))->assertRedirect(route('weddings.show', $wedding))->assertSessionMissing('authentication_entry.handoff');
+    $this->get(route('dashboard'))->assertOk();
+});
+
+test('intended matching leaves the verification route and resolver intact', function () {
+    $user = User::factory()->create();
+    $wedding = Wedding::factory()->create();
+    WeddingMember::factory()->owner()->for($user)->for($wedding)->create();
+    $this->actingAs($user)->get(route('dashboard'));
+    $request = app('request');
+    $currentRoute = $request->route();
+    $parameters = $currentRoute->parameters();
+    expect(app(DetermineAuthenticatedDestination::class)->acceptsIntended($user, $request, route('weddings.show', $wedding)))->toBeTrue();
+    expect($request->route())->toBe($currentRoute);
+    expect($currentRoute->parameters())->toBe($parameters);
+    expect($request->user()->is($user))->toBeTrue();
+});
+
+test('normal Google and reactivation resolve current owner readiness directly', function (string $caller, string $readiness) {
+    $user = $caller === 'google'
+        ? User::factory()->withGoogleIdentity()->create()
+        : User::factory()->deactivatedAt()->create();
+    $wedding = Wedding::factory()->create(['onboarding_status' => $readiness]);
+    WeddingMember::factory()->owner()->for($user)->for($wedding)->create();
+    if ($caller === 'google') {
+        $identity = $user->authenticationIdentities()->firstOrFail();
+        $provider = Mockery::mock();
+        $provider->shouldReceive('redirect')->once()->andReturn(redirect('https://accounts.google.com/'));
+        $provider->shouldReceive('user')->once()->andReturn(GoogleUser::fake([
+            'id' => $identity->provider_user_id, 'email' => $user->email, 'email_verified' => true,
+        ]));
+        Socialite::shouldReceive('driver')->with('google')->twice()->andReturn($provider);
+        $this->get(route('auth.google.redirect'));
+        $response = $this->get(route('auth.google.callback'));
+    } else {
+        $this->get(route('login.owner'));
+        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+            ->assertRedirect(route('account.reactivate.show'));
+        $response = $this->post(route('account.reactivate.store'));
+    }
+    $response->assertRedirect(route($readiness === 'completed' ? 'weddings.show' : 'weddings.onboarding.edit', $wedding))
+        ->assertSessionMissing('authentication_entry.handoff');
+})->with([
+    'google ready' => ['google', 'completed'],
+    'google incomplete' => ['google', 'incomplete'],
+    'reactivation ready' => ['reactivation', 'completed'],
+    'reactivation incomplete' => ['reactivation', 'incomplete'],
+]);
+
+test('invalid and expired signatures retain pending owner navigation without verifying', function (bool $expired) {
+    $user = User::factory()->unverified()->create();
+    $this->get(route('login.owner'));
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+    $url = URL::temporarySignedRoute('verification.verify', $expired ? now()->subMinute() : now()->addHour(), [
+        'id' => $user->id, 'hash' => sha1($user->email),
+    ]);
+    $this->get($expired ? $url : $url.'&tampered=1')->assertForbidden()
+        ->assertSessionHas('authentication_entry.pending.user_id', $user->id)->assertSessionMissing('authentication_entry.handoff');
+    expect($user->fresh()->hasVerifiedEmail())->toBeFalse();
+})->with([false, true]);
+
+test('generic and member login bypass owner integrity resolution', function (?string $entry) {
+    $user = User::factory()->create();
+    $wedding = Wedding::factory()->create(['onboarding_status' => 'unknown']);
+    WeddingMember::factory()->owner()->for($user)->for($wedding)->create();
+    $wedding->delete();
+
+    $this->get(route($entry === null ? 'login' : 'login.member'));
+    $response = $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+
+    $response->assertRedirect(route('dashboard'));
+    if ($entry === null) {
+        $response->assertSessionMissing('authentication_entry.handoff');
+    } else {
+        $response->assertSessionHas('authentication_entry.handoff.entry', 'member');
+    }
+    $this->get(route('dashboard'))->assertOk();
+})->with(['generic' => [null], 'member' => ['member']]);
+
+test('verification rejects an onboarding intended after owner demotion', function () {
+    $user = User::factory()->unverified()->create();
+    $wedding = Wedding::factory()->create(['onboarding_status' => 'incomplete']);
+    $membership = WeddingMember::factory()->owner()->for($user)->for($wedding)->create();
+    $this->get(route('login.owner'));
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+        ->assertRedirect(route('verification.notice'));
+    $membership->update(['role' => 'member']);
+    $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
+        'id' => $user->id, 'hash' => sha1($user->email),
+    ]);
+
+    $this->withSession(['url.intended' => route('weddings.onboarding.edit', $wedding)])->get($url)
+        ->assertRedirect(route('weddings.onboarding.create').'?verified=1')
+        ->assertSessionMissing('url.intended')
+        ->assertSessionMissing('authentication_entry.handoff');
+
+    $this->get(route('weddings.show', $wedding))->assertOk();
+    $this->get(route('weddings.onboarding.edit', $wedding))->assertForbidden();
+    expect($membership->fresh()->role)->toBe('member');
+});
+
+test('verification discards navigation bound to another identity', function () {
+    $user = User::factory()->unverified()->create();
+    $other = User::factory()->create();
+    $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
+        'id' => $user->id, 'hash' => sha1($user->email),
+    ]);
+
+    $this->actingAs($user)->withSession([
+        'authentication_entry.pending' => ['entry' => 'owner', 'user_id' => $other->id],
+        'url.intended' => '/unknown-destination',
+    ])->get($url)->assertRedirect(route('dashboard').'?verified=1')
+        ->assertSessionMissing('authentication_entry.pending')
+        ->assertSessionMissing('authentication_entry.handoff')
+        ->assertSessionMissing('url.intended');
+
+    expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
 });
