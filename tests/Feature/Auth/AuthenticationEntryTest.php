@@ -8,6 +8,7 @@ use App\Models\Wedding;
 use App\Models\WeddingMember;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\URL;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as GoogleUser;
 
@@ -382,7 +383,13 @@ test('verification preserves compatible invited destinations only with current m
 
     if ($accepted) {
         $response->assertRedirect($intended);
-        $this->get($intended)->assertOk();
+        $targetResponse = $this->get($intended)->assertOk();
+        $this->assertDatabaseHas('wedding_members', [
+            'id' => $membership->id, 'user_id' => $user->id, 'wedding_id' => $joined->id, 'role' => 'member',
+        ]);
+        if ($entry === 'member') {
+            $targetResponse->assertSessionHas('authentication_entry.handoff', ['entry' => 'member', 'user_id' => $user->id]);
+        }
     } elseif ($entry === 'owner') {
         $response->assertRedirect(route('weddings.show', $owned).'?verified=1');
     } else {
@@ -390,9 +397,11 @@ test('verification preserves compatible invited destinations only with current m
     }
     $response->assertSessionMissing('url.intended')->assertSessionMissing('authentication_entry.pending');
     if ($entry === 'member') {
-        $response->assertSessionHas('authentication_entry.handoff.entry', 'member');
+        $response->assertSessionHas('authentication_entry.handoff', ['entry' => 'member', 'user_id' => $user->id]);
         $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'))
             ->assertSessionMissing('authentication_entry.handoff');
+        $this->get(route('dashboard'))->assertOk()->assertSessionMissing('authentication_entry.handoff')
+            ->assertInertia(fn (Assert $page) => $page->has('accessibleWeddings')->missing('invitedWeddings'));
     } else {
         $response->assertSessionMissing('authentication_entry.handoff');
     }
@@ -552,6 +561,39 @@ test('JSON owner verification retains a consume once delayed dashboard destinati
     Auth::forgetGuards();
     $this->get(route('dashboard'))->assertRedirect(route('weddings.show', $wedding))->assertSessionMissing('authentication_entry.handoff');
     $this->get(route('dashboard'))->assertOk();
+});
+
+test('JSON member verification returns 204 and retains its handoff until the dashboard consumes it once', function () {
+    $user = User::factory()->unverified()->create();
+    $wedding = Wedding::factory()->create(['status' => 'Planning', 'onboarding_status' => 'incomplete']);
+    $membership = WeddingMember::factory()->for($user)->for($wedding)->create();
+    $this->get(route('login.member'))->assertOk();
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+        ->assertRedirect(route('verification.notice'))
+        ->assertSessionHas('authentication_entry.pending', ['entry' => 'member', 'user_id' => $user->id])
+        ->assertSessionMissing('authentication_entry.handoff');
+    $this->assertAuthenticatedAs($user);
+    $this->get(route('verification.notice'))->assertOk();
+    $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
+        'id' => $user->id, 'hash' => sha1($user->email),
+    ]);
+
+    $this->getJson($url)->assertNoContent()
+        ->assertSessionMissing('authentication_entry.pending')
+        ->assertSessionHas('authentication_entry.handoff', ['entry' => 'member', 'user_id' => $user->id]);
+
+    expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
+    Auth::forgetGuards();
+    $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'))
+        ->assertSessionMissing('authentication_entry.handoff');
+    $this->assertAuthenticatedAs($user->fresh());
+    $this->get(route('invited-projects.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('invitedWeddings', 1)
+        ->where('invitedWeddings.0.membershipId', $membership->id)
+        ->where('invitedWeddings.0.wedding.id', $wedding->id));
+    $this->get(route('invited-projects.show', $wedding))->assertOk();
+    $this->get(route('dashboard'))->assertOk()->assertSessionMissing('authentication_entry.handoff')
+        ->assertInertia(fn (Assert $page) => $page->has('accessibleWeddings', 1)->missing('invitedWeddings'));
 });
 
 test('intended matching leaves the verification route and resolver intact', function () {

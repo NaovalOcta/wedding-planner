@@ -3,8 +3,85 @@
 use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingMember;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Testing\AssertableInertia as Assert;
+
+test('the same owner and member switches authentication entries through logout without changing identity or relationships', function (string $firstEntry, string $secondEntry) {
+    $user = User::factory()->create();
+    $owned = Wedding::factory()->create(['status' => 'Planning', 'onboarding_status' => 'completed']);
+    $joined = Wedding::factory()->create(['status' => 'Planning', 'onboarding_status' => 'completed']);
+    $unrelated = Wedding::factory()->create(['status' => 'Planning', 'onboarding_status' => 'completed']);
+    $ownership = WeddingMember::factory()->owner()->for($user)->for($owned)->create();
+    $membership = WeddingMember::factory()->for($user)->for($joined)->create();
+    $userId = $user->id;
+    $userCount = User::query()->count();
+    $passwordHash = $user->getRawOriginal('password');
+    $relationships = $user->weddingMemberships()->orderBy('id')->get()
+        ->map(fn (WeddingMember $row): array => $row->getAttributes())->all();
+
+    foreach ([$firstEntry, $secondEntry] as $index => $entry) {
+        $this->assertGuest();
+        $this->get(route('login.'.$entry))->assertOk()
+            ->assertSessionHas('authentication_entry.pending', ['entry' => $entry, 'user_id' => null])
+            ->assertSessionMissing('authentication_entry.handoff');
+        $response = $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+            ->assertSessionHasNoErrors()
+            ->assertSessionMissing('authentication_entry.pending');
+        Auth::forgetGuards();
+        $this->assertAuthenticatedAs($user);
+
+        if ($entry === 'owner') {
+            $response->assertRedirect(route('weddings.show', $owned))
+                ->assertSessionMissing('authentication_entry.handoff');
+            $this->get(route('weddings.show', $owned))->assertOk();
+        } else {
+            $response->assertRedirect(route('dashboard'))
+                ->assertSessionHas('authentication_entry.handoff.entry', 'member')
+                ->assertSessionHas('authentication_entry.handoff.user_id', $userId);
+            $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'))
+                ->assertSessionMissing('authentication_entry.handoff');
+        }
+
+        $this->get(route('invited-projects.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('invitedWeddings', 1)
+            ->where('invitedWeddings.0.membershipId', $membership->id)
+            ->where('invitedWeddings.0.role', 'member')
+            ->where('invitedWeddings.0.wedding.id', $joined->id));
+        $this->get(route('invited-projects.show', $joined))->assertOk();
+        $this->get(route('invited-projects.show', $owned))->assertForbidden();
+        $this->get(route('weddings.show', $unrelated))->assertForbidden();
+        $this->get(route('dashboard'))->assertOk()->assertSessionMissing('authentication_entry.handoff')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('accessibleWeddings', 2)
+                ->where('accessibleWeddings.0.wedding.id', $owned->id)
+                ->where('accessibleWeddings.0.role', 'owner')
+                ->where('accessibleWeddings.1.wedding.id', $joined->id)
+                ->where('accessibleWeddings.1.role', 'member')
+                ->missing('invitedWeddings'));
+
+        if ($index === 0) {
+            $this->post(route('logout'))->assertRedirect(route('login'))
+                ->assertSessionMissing('authentication_entry.pending')
+                ->assertSessionMissing('authentication_entry.handoff');
+            Auth::forgetGuards();
+            $this->assertGuest();
+        }
+    }
+
+    $this->assertAuthenticatedAs($user->fresh());
+    $this->assertDatabaseCount('users', $userCount);
+    $this->assertDatabaseCount('wedding_members', count($relationships));
+    expect($user->fresh()->id)->toBe($userId);
+    expect($user->fresh()->getRawOriginal('password'))->toBe($passwordHash);
+    expect($user->weddingMemberships()->orderBy('id')->get()
+        ->map(fn (WeddingMember $row): array => $row->getAttributes())->all())->toBe($relationships);
+    $this->assertDatabaseHas('wedding_members', ['id' => $ownership->id, 'user_id' => $userId, 'wedding_id' => $owned->id, 'role' => 'owner']);
+    $this->assertDatabaseHas('wedding_members', ['id' => $membership->id, 'user_id' => $userId, 'wedding_id' => $joined->id, 'role' => 'member']);
+})->with([
+    'owner then member' => ['owner', 'member'],
+    'member then owner' => ['member', 'owner'],
+]);
 
 test('the same account enters its owned project or its two invited projects according to entry', function (string $entry) {
     $user = User::factory()->create();
