@@ -21,6 +21,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('weddings/onboarding', [WeddingController::class, 'create'])->name('weddings.onboarding.create');
     Route::post('weddings', [WeddingController::class, 'store'])->name('weddings.store');
     Route::get('weddings/{wedding}', [WeddingController::class, 'show'])->name('weddings.show');
+    Route::get('invited-projects', [WeddingController::class, 'invitedIndex'])->name('invited-projects.index');
+    Route::get('invited-projects/{wedding}', [WeddingController::class, 'invitedShow'])->name('invited-projects.show');
     Route::get('weddings/{wedding}/onboarding', [WeddingController::class, 'editOnboarding'])->name('weddings.onboarding.edit');
     Route::post('weddings/{wedding}/onboarding', [WeddingController::class, 'completeOnboarding'])->name('weddings.onboarding.complete');
     Route::match(['put', 'patch'], 'weddings/{wedding}', [WeddingController::class, 'update'])->name('weddings.update');

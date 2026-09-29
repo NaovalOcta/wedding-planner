@@ -3,6 +3,7 @@
 namespace App\Actions\Auth;
 
 use App\Actions\Weddings\ResolveOwnedWedding;
+use App\Actions\Weddings\ResolveWeddingMembership;
 use App\Enums\AccountStatus;
 use App\Enums\AuthenticationEntry;
 use App\Models\User;
@@ -15,7 +16,11 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class DetermineAuthenticatedDestination
 {
-    public function __construct(private AuthenticationEntryContext $context, private ResolveOwnedWedding $resolveOwnedWedding) {}
+    public function __construct(
+        private AuthenticationEntryContext $context,
+        private ResolveOwnedWedding $resolveOwnedWedding,
+        private ResolveWeddingMembership $resolveWeddingMembership,
+    ) {}
 
     /**
      * Determine the route for an authenticated account state.
@@ -61,6 +66,12 @@ class DetermineAuthenticatedDestination
 
     public function acceptsIntended(User $user, Request $request, mixed $intended): bool
     {
+        if ($request->user()?->id !== $user->id
+            || $user->account_status !== AccountStatus::Active
+            || ! $user->hasVerifiedEmail()) {
+            return false;
+        }
+
         if (! is_string($intended) || preg_match('/[\x00-\x20\\\\]/', $intended)) {
             return false;
         }
@@ -99,17 +110,27 @@ class DetermineAuthenticatedDestination
             return $entry !== AuthenticationEntry::Owner;
         }
 
+        if ($name === 'invited-projects.index') {
+            return $entry !== AuthenticationEntry::Owner;
+        }
+
         if ($name === 'weddings.onboarding.create') {
             return $entry !== AuthenticationEntry::Member && $this->resolveOwnedWedding->handle($user)['state'] === 'none';
         }
 
-        if (! in_array($name, ['weddings.show', 'weddings.onboarding.edit'], true)) {
+        if (! in_array($name, ['weddings.show', 'weddings.onboarding.edit', 'invited-projects.show'], true)) {
             return false;
         }
 
         $wedding = (new Wedding)->resolveRouteBinding($route->parameter('wedding'), $route->bindingFieldFor('wedding'));
         if ($wedding === null) {
             return false;
+        }
+
+        if ($name === 'invited-projects.show') {
+            return $entry !== AuthenticationEntry::Owner
+                && $this->resolveWeddingMembership->handle($user, $wedding)?->role === 'member'
+                && $user->can('view', $wedding);
         }
 
         if ($name === 'weddings.onboarding.edit') {

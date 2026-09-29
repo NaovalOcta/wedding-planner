@@ -7,7 +7,9 @@ use App\Actions\Auth\DetermineAuthenticatedDestination;
 use App\Actions\Weddings\CompleteWeddingOnboarding;
 use App\Actions\Weddings\CreateWedding;
 use App\Actions\Weddings\ListAccessibleWeddings;
+use App\Actions\Weddings\ListInvitedWeddings;
 use App\Actions\Weddings\ResolveOwnedWedding;
+use App\Actions\Weddings\ResolveWeddingMembership;
 use App\Actions\Weddings\UpdateWedding;
 use App\Enums\AuthenticationEntry;
 use App\Http\Requests\Weddings\CompleteWeddingOnboardingRequest;
@@ -27,10 +29,18 @@ class WeddingController extends Controller
      */
     public function dashboard(Request $request, ListAccessibleWeddings $listAccessibleWeddings, AuthenticationEntryContext $context, ResolveOwnedWedding $resolveOwnedWedding, DetermineAuthenticatedDestination $destination): Response|RedirectResponse
     {
-        if ($context->peek($request, $request->user()) === AuthenticationEntry::Owner) {
+        $entry = $context->peek($request, $request->user());
+
+        if ($entry === AuthenticationEntry::Owner) {
             $context->consume($request, $request->user());
 
             return redirect()->to($destination->ownerDestination($resolveOwnedWedding->handle($request->user())));
+        }
+
+        if ($entry === AuthenticationEntry::Member) {
+            $context->consume($request, $request->user());
+
+            return to_route('invited-projects.index');
         }
 
         return Inertia::render('dashboard', [
@@ -133,5 +143,19 @@ class WeddingController extends Controller
     {
         Gate::authorize('delete', $wedding);
         abort(410, 'Wedding deletion is no longer available.');
+    }
+
+    public function invitedIndex(Request $request, ListInvitedWeddings $listInvitedWeddings): Response
+    {
+        return Inertia::render('dashboard', [
+            'invitedWeddings' => $listInvitedWeddings->handle($request->user()),
+        ]);
+    }
+
+    public function invitedShow(Request $request, Wedding $wedding, ResolveWeddingMembership $resolveWeddingMembership): Response|RedirectResponse
+    {
+        abort_unless($resolveWeddingMembership->handle($request->user(), $wedding)?->role === 'member', 403);
+
+        return $this->show($request, $wedding);
     }
 }

@@ -19,9 +19,14 @@ test('manual entry authenticates through Fortify with contextual navigation', fu
         $response->assertRedirect(route('weddings.onboarding.create'))->assertSessionMissing('authentication_entry.handoff');
     } else {
         $response->assertRedirect(route('dashboard'))->assertSessionHas('authentication_entry.handoff.user_id', $user->id);
-        expect(app(AuthenticationEntryContext::class)->consume(app('request'), $user))->toBe($entry);
+        expect(app(AuthenticationEntryContext::class)->peek(app('request'), $user))->toBe($entry);
+        $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'))
+            ->assertSessionMissing('authentication_entry.handoff');
+        $this->get(route('invited-projects.index'))->assertOk();
+        $this->get(route('dashboard'))->assertOk();
     }
     $this->assertAuthenticatedAs($user);
+    expect(app(AuthenticationEntryContext::class)->peek(app('request'), $user))->toBeNull();
     expect(app(AuthenticationEntryContext::class)->consume(app('request'), $user))->toBeNull();
 })->with([
     'owner' => ['login.owner', AuthenticationEntry::Owner],
@@ -77,6 +82,11 @@ test('verification promotes only the matching authenticated entry', function (st
     }
 
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
+    if ($entry === AuthenticationEntry::Member) {
+        $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'))
+            ->assertSessionMissing('authentication_entry.handoff');
+        $this->get(route('dashboard'))->assertOk();
+    }
 })->with([
     'owner' => ['login.owner', AuthenticationEntry::Owner],
     'member' => ['login.member', AuthenticationEntry::Member],
@@ -162,6 +172,9 @@ test('reactivated unverified account waits for verification before handoff', fun
     Auth::forgetGuards();
     $this->get($url)->assertSessionHas('authentication_entry.handoff.entry', 'member');
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
+    $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'))
+        ->assertSessionMissing('authentication_entry.handoff');
+    $this->get(route('dashboard'))->assertOk();
 });
 
 test('handoff rejects another authenticated identity', function () {
@@ -329,6 +342,113 @@ test('sensitive Google identity mismatch clears stale entry without Owner handof
 
     $this->assertAuthenticatedAs($user);
 });
+
+test('verification preserves compatible invited destinations only with current member access', function (?string $entry, string $target, bool $accepted) {
+    $user = User::factory()->unverified()->create();
+    $owned = Wedding::factory()->create(['status' => 'Planning', 'onboarding_status' => 'completed']);
+    $joined = Wedding::factory()->create(['status' => 'Planning', 'onboarding_status' => 'incomplete']);
+    $unrelated = Wedding::factory()->create(['status' => 'Planning', 'onboarding_status' => 'completed']);
+    $ownership = WeddingMember::factory()->owner()->for($user)->for($owned)->create();
+    $membership = WeddingMember::factory()->for($user)->for($joined)->create();
+    $intended = match ($target) {
+        'index' => route('invited-projects.index'),
+        'show', 'removed', 'promoted', 'cancelled', 'deleted' => route('invited-projects.show', $joined),
+        'owned' => route('invited-projects.show', $owned),
+        'unrelated' => route('invited-projects.show', $unrelated),
+        'missing' => route('invited-projects.show', 999999),
+        'external' => 'https://example.com/invited-projects',
+        'protocol-relative' => '//example.com/invited-projects',
+        'unknown' => '/invited-projects/missing/extra',
+        'mutation' => route('weddings.invitations.store', $joined),
+    };
+    if ($target === 'removed') {
+        $membership->delete();
+    } elseif ($target === 'promoted') {
+        $ownership->update(['role' => 'member']);
+        $membership->update(['role' => 'owner']);
+    } elseif ($target === 'cancelled') {
+        $joined->update(['status' => 'Cancelled']);
+    } elseif ($target === 'deleted') {
+        $joined->delete();
+    }
+    $this->get(route($entry === null ? 'login' : 'login.'.$entry));
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+        ->assertRedirect(route('verification.notice'));
+    $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
+        'id' => $user->id, 'hash' => sha1($user->email),
+    ]);
+
+    $response = $this->withSession(['url.intended' => $intended])->get($url);
+
+    if ($accepted) {
+        $response->assertRedirect($intended);
+        $this->get($intended)->assertOk();
+    } elseif ($entry === 'owner') {
+        $response->assertRedirect(route('weddings.show', $owned).'?verified=1');
+    } else {
+        $response->assertRedirect(route('dashboard').'?verified=1');
+    }
+    $response->assertSessionMissing('url.intended')->assertSessionMissing('authentication_entry.pending');
+    if ($entry === 'member') {
+        $response->assertSessionHas('authentication_entry.handoff.entry', 'member');
+        $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'))
+            ->assertSessionMissing('authentication_entry.handoff');
+    } else {
+        $response->assertSessionMissing('authentication_entry.handoff');
+    }
+    expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
+})->with([
+    'member index' => ['member', 'index', true],
+    'member selected incomplete project' => ['member', 'show', true],
+    'generic index' => [null, 'index', true],
+    'generic selected project' => [null, 'show', true],
+    'member removed relationship' => ['member', 'removed', false],
+    'member promoted relationship' => ['member', 'promoted', false],
+    'member owner-only target' => ['member', 'owned', false],
+    'member unrelated target' => ['member', 'unrelated', false],
+    'member missing target' => ['member', 'missing', false],
+    'member cancelled target' => ['member', 'cancelled', false],
+    'member deleted target' => ['member', 'deleted', false],
+    'member external target' => ['member', 'external', false],
+    'member protocol-relative target' => ['member', 'protocol-relative', false],
+    'member unknown target' => ['member', 'unknown', false],
+    'member mutation target' => ['member', 'mutation', false],
+    'owner index compatibility unchanged' => ['owner', 'index', false],
+    'owner invited compatibility unchanged' => ['owner', 'show', false],
+    'generic removed relationship' => [null, 'removed', false],
+]);
+
+test('an accepted verification intended does not retain permission after membership removal', function () {
+    $user = User::factory()->unverified()->create();
+    $wedding = Wedding::factory()->create(['status' => 'Planning', 'onboarding_status' => 'incomplete']);
+    $membership = WeddingMember::factory()->for($user)->for($wedding)->create();
+    $this->get(route('login.member'));
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+    $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
+        'id' => $user->id, 'hash' => sha1($user->email),
+    ]);
+    $intended = route('invited-projects.show', $wedding);
+    $this->withSession(['url.intended' => $intended])->get($url)->assertRedirect($intended);
+
+    $membership->delete();
+
+    $this->get($intended)->assertForbidden();
+    $this->get(route('weddings.show', $wedding))->assertForbidden();
+});
+
+test('intended destinations require the matching active verified account', function (string $account) {
+    $user = match ($account) {
+        'unverified' => User::factory()->unverified()->create(),
+        'deactivated' => User::factory()->deactivatedAt()->create(),
+        default => User::factory()->create(),
+    };
+    $this->actingAs($user)->get(route('dashboard'));
+    $candidateUser = $account === 'different' ? User::factory()->create() : $user;
+
+    expect(app(DetermineAuthenticatedDestination::class)->acceptsIntended(
+        $candidateUser, app('request'), route('invited-projects.index'),
+    ))->toBe($account === 'active');
+})->with(['active', 'unverified', 'deactivated', 'different']);
 
 test('verification preserves only compatible destinations with current access', function (string $entry, string $target, bool $accepted) {
     $user = User::factory()->unverified()->create();
@@ -506,7 +626,12 @@ test('generic and member login bypass owner integrity resolution', function (?st
     } else {
         $response->assertSessionHas('authentication_entry.handoff.entry', 'member');
     }
-    $this->get(route('dashboard'))->assertOk();
+    if ($entry === null) {
+        $this->get(route('dashboard'))->assertOk();
+    } else {
+        $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'))
+            ->assertSessionMissing('authentication_entry.handoff');
+    }
 })->with(['generic' => [null], 'member' => ['member']]);
 
 test('verification rejects an onboarding intended after owner demotion', function () {
