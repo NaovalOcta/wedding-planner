@@ -2,15 +2,15 @@ import AppLayoutTemplate from '@/layouts/app/app-sidebar-layout';
 import type { BreadcrumbItem } from '@/types';
 
 export default function AppLayout({
-    breadcrumbs = [],
-    children,
+  breadcrumbs = [], // Automatic from system
+  children,         // Automatic from system
 }: {
-    breadcrumbs?: BreadcrumbItem[];
-    children: React.ReactNode;
+  breadcrumbs?: BreadcrumbItem[];
+  children: React.ReactNode;
 }) {
-    return (
-        <AppLayoutTemplate breadcrumbs={breadcrumbs}>
-            {children}
-        </AppLayoutTemplate>
-    );
+  return (
+    <AppLayoutTemplate breadcrumbs={breadcrumbs}>
+      {children}
+    </AppLayoutTemplate>
+  );
 }
