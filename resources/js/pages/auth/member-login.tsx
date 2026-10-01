@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { login as auth_login } from '@/routes/auth';
 import { store } from '@/routes/login';
+import PasswordInput from '@/components/password-input';
 
 type Props = {
   status?: string;
@@ -42,19 +43,17 @@ export default function MemberLogin({ status, canResetPassword }: Props) {
                   <InputError message={errors.email} />
                 </div>
 
-                <div className="grid gap-2">
-                  <Label htmlFor="invitation_code">Invitation Code</Label>
-                  <Input
-                    id="invitation_code"
-                    type="text"
-                    name="invitation_code"
+                <div className="grid gap-2 w-full">
+                  <Label htmlFor="password">Password</Label>
+                  <PasswordInput
+                    id="password"
                     required
-                    autoFocus
-                    tabIndex={1}
-                    autoComplete="email"
-                    placeholder="email@example.com"
+                    tabIndex={4}
+                    autoComplete="new-password"
+                    name="password"
+                    placeholder="Password"
                   />
-                  <InputError message={errors.email} />
+                  <InputError message={errors.password} />
                 </div>
 
                 <div className="flex items-center space-x-3 cursor-pointer">
