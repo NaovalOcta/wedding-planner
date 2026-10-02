@@ -174,7 +174,7 @@ test('creates approved primary keys, foreign keys, and referential actions', fun
     ])->all())->toBe([
         ['checklists', 'wedding_id', 'weddings', 'id', 'RESTRICT'],
         ['events', 'wedding_id', 'weddings', 'id', 'RESTRICT'],
-        ['tasks', 'checklist_id', 'checklists', 'id', 'SET NULL'],
+        ['tasks', 'checklist_id', 'checklists', 'id', 'CASCADE'],
         ['tasks', 'event_id', 'events', 'id', 'SET NULL'],
         ['tasks', 'wedding_id', 'weddings', 'id', 'RESTRICT'],
     ]);
@@ -248,20 +248,25 @@ test('allows nullable planning fields and task links to be empty', function () {
     ]);
 });
 
-test('clears optional task links when a checklist or event is deleted', function () {
+test('checklist deletion cascades only grouped tasks and event deletion preserves tasks', function () {
     $weddingId = createPlanningWedding();
     $checklistId = createPlanningChecklist($weddingId);
+    $otherChecklistId = createPlanningChecklist($weddingId);
+    $otherWeddingId = createPlanningWedding();
+    $grouped = createPlanningTask($weddingId, $checklistId);
+    $standalone = createPlanningTask($weddingId);
+    $sibling = createPlanningTask($weddingId, $otherChecklistId);
+    $foreign = createPlanningTask($otherWeddingId);
     $eventId = createPlanningEvent($weddingId);
-    $taskId = createPlanningTask($weddingId, $checklistId, $eventId);
+    $eventTask = createPlanningTask($weddingId, null, $eventId);
 
     DB::table('checklists')->where('id', $checklistId)->delete();
+    $this->assertDatabaseMissing('tasks', ['id' => $grouped]);
+    foreach ([$standalone, $sibling, $foreign, $eventTask] as $id) {
+        $this->assertDatabaseHas('tasks', ['id' => $id]);
+    }
     DB::table('events')->where('id', $eventId)->delete();
-
-    $this->assertDatabaseHas('tasks', [
-        'id' => $taskId,
-        'checklist_id' => null,
-        'event_id' => null,
-    ]);
+    $this->assertDatabaseHas('tasks', ['id' => $eventTask, 'event_id' => null]);
 });
 
 test('does not add unapproved planning columns', function () {
@@ -281,5 +286,40 @@ test('does not add unapproved planning columns', function () {
             ->all();
 
         expect($actualColumns)->toBe($columns);
+    }
+});
+
+test('upgrades legacy checklist set null to cascade and restores rollback structure', function () {
+    $migration = require database_path('migrations/2026_10_02_132801_update_task_checklist_delete_behavior.php');
+    $deleteRule = fn (string $name): string => DB::table('information_schema.referential_constraints')
+        ->where('constraint_schema', DB::getDatabaseName())
+        ->where('constraint_name', $name)->value('DELETE_RULE');
+    $indexes = Schema::getIndexes('tasks');
+
+    try {
+        $migration->down();
+        expect($deleteRule('tasks_checklist_id_foreign'))->toBe('SET NULL');
+        $weddingId = createPlanningWedding();
+        $checklistId = createPlanningChecklist($weddingId);
+        $taskId = createPlanningTask($weddingId, $checklistId);
+        $migration->up();
+        expect($deleteRule('tasks_checklist_id_foreign'))->toBe('CASCADE');
+        expect($deleteRule('tasks_event_id_foreign'))->toBe('SET NULL');
+        expect(planningColumn('tasks', 'checklist_id')->is_nullable)->toBe('YES');
+        expect(Schema::getIndexes('tasks'))->toBe($indexes);
+        $this->assertDatabaseHas('tasks', ['id' => $taskId, 'checklist_id' => $checklistId]);
+        DB::table('checklists')->where('id', $checklistId)->delete();
+        $this->assertDatabaseMissing('tasks', ['id' => $taskId]);
+        $migration->down();
+        expect($deleteRule('tasks_checklist_id_foreign'))->toBe('SET NULL');
+        $this->assertDatabaseMissing('tasks', ['id' => $taskId]);
+        $rollbackChecklist = createPlanningChecklist($weddingId);
+        $rollbackTask = createPlanningTask($weddingId, $rollbackChecklist);
+        DB::table('checklists')->where('id', $rollbackChecklist)->delete();
+        $this->assertDatabaseHas('tasks', ['id' => $rollbackTask, 'checklist_id' => null]);
+        DB::table('tasks')->where('wedding_id', $weddingId)->delete();
+        DB::table('weddings')->where('id', $weddingId)->delete();
+    } finally {
+        $migration->up();
     }
 });

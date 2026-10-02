@@ -3,7 +3,9 @@
 use App\Http\Controllers\Auth\AccountReactivationController;
 use App\Http\Controllers\Auth\GoogleAuthenticationController;
 use App\Http\Controllers\Auth\LoginEntryController;
+use App\Http\Controllers\ChecklistController;
 use App\Http\Controllers\RedeemWeddingInvitationController;
+use App\Http\Controllers\TaskController;
 use App\Http\Controllers\WeddingController;
 use App\Http\Controllers\WeddingInvitationController;
 use App\Http\Controllers\WeddingMembershipController;
@@ -17,6 +19,8 @@ Route::middleware('guest:web')->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::resource('weddings.checklists', ChecklistController::class)->only(['index', 'show', 'store', 'update', 'destroy'])->scoped();
+    Route::resource('weddings.tasks', TaskController::class)->only(['index', 'show', 'store', 'update', 'destroy'])->scoped();
     Route::get('dashboard', [WeddingController::class, 'dashboard'])->name('dashboard');
     Route::get('weddings/onboarding', [WeddingController::class, 'create'])->name('weddings.onboarding.create');
     Route::post('weddings', [WeddingController::class, 'store'])->name('weddings.store');

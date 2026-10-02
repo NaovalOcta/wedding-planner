@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Weddings\SyncWeddingLifecycle;
+use App\Models\Task;
 use App\Models\Wedding;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Carbon;
@@ -251,4 +252,20 @@ test('scheduler registers lifecycle synchronization daily at 00:01', function ()
 
 test('application timezone is configured as Asia/Jakarta', function () {
     expect(config('app.timezone'))->toBe('Asia/Jakarta');
+});
+
+test('wedding scheduler preserves manual task status priority and completion timestamp', function () {
+    $this->travelTo('2026-10-02');
+    $wedding = Wedding::factory()->create(['status' => 'Planning', 'wedding_date' => '2026-09-01', 'wedding_end_date' => '2026-09-02']);
+    $tasks = Task::factory()->for($wedding)->count(4)->sequence(
+        ['status' => 'todo', 'priority' => 'low', 'completed_at' => null],
+        ['status' => 'in_progress', 'priority' => 'medium', 'completed_at' => '2026-09-01 12:00:00'],
+        ['status' => 'completed', 'priority' => 'high', 'completed_at' => null],
+        ['status' => 'cancelled', 'priority' => 'low', 'completed_at' => '2026-09-01 12:00:00'],
+    )->create();
+    $original = $tasks->map(fn (Task $task): array => $task->fresh()->getAttributes())->all();
+
+    $this->artisan('weddings:sync-lifecycle')->assertSuccessful();
+    expect($wedding->fresh()->status)->toBe('Completed');
+    expect($tasks->map(fn (Task $task): array => $task->fresh()->getAttributes())->all())->toBe($original);
 });
