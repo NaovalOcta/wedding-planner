@@ -20,11 +20,11 @@ export default function Appearance() {
   );
 }
 
-Appearance.layout = {
-  breadcrumbs: [
-    {
-      title: 'Appearance settings',
-      href: appearance_edit({ page: window.location.href.includes("manage-project") ? 'manage-project' : 'dashboard' }),
-    },
-  ],
-};
+// Appearance.layout = {
+//   breadcrumbs: [
+//     {
+//       title: 'Appearance settings',
+//       href: appearance_edit({ page: window.location.href.includes("manage-project") ? 'manage-project' : 'dashboard' }),
+//     },
+//   ],
+// };

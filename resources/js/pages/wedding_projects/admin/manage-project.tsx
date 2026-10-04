@@ -8,7 +8,6 @@ import { useEffect, useState } from 'react';
 import ProjectTable from '@/components/invited_projects/project-table';
 import { WeddingProjectItem } from '@/types/wedding-projects';
 import ProjectLayoutToggle from '@/components/invited_projects/project-layout-toggle';
-import { Input } from '@/components/ui/input';
 import { SearchBar } from '@/components/search-bar';
 
 const projectDummyData: WeddingProjectItem[] = [
@@ -104,6 +103,7 @@ export default function ManageProject() {
             id="search_bar"
             name="search_bar"
             placeholder="Cari project yang anda inginkan..."
+            className="md:max-w-md"
           />
           {/* Toggle Switcher View */}
           <ProjectLayoutToggle
@@ -130,11 +130,11 @@ export default function ManageProject() {
   );
 }
 
-ManageProject.layout = {
-  breadcrumbs: [
-    {
-      title: 'Manage My Project',
-      href: admin_manage_project(),
-    },
-  ],
-};
+// ManageProject.layout = {
+//   breadcrumbs: [
+//     {
+//       title: 'Manage My Project',
+//       href: admin_manage_project(),
+//     },
+//   ],
+// };

@@ -1,0 +1,169 @@
+import { Button } from "@/components/ui/button";
+import TaskForm from "@/pages/project/checklist/task-form";
+import { TaskItem } from "@/types/project/checklist-task";
+import { TableContentProps } from "@/types/project/table-content";
+import { usePage } from "@inertiajs/react";
+import { PanelLeftOpen } from "lucide-react";
+import { useDrawerForm } from "@/hooks/use-drawer-form";
+import { Input } from "@/components/ui/input";
+
+export default function DropdownTask({
+  checklist,
+  isExpanded,
+  selectedIds,
+  toggleSelect,
+  tasks
+}: TableContentProps) {
+  // Check if User is Admin
+  const { url } = usePage();
+  const isAdmin = url.startsWith("/admin");
+  // Used as global state to open drawer for all components
+  const { open } = useDrawerForm();
+
+  const getPriorityColor = (status: string) => {
+    switch (status) {
+      case 'high':
+        return <i className="fa-solid fa-angles-up fa-fw text-red-500"></i>
+      case 'medium':
+        return <i className="fa-solid fa-chevron-up fa-fw text-blue-500"></i>
+      case 'low':
+      default:
+        return <i className="fa-solid fa-chevron-down fa-fw text-green-500"></i>
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'todo':
+        return 'bg-card-tag-todo'
+      case 'completed':
+        return 'bg-card-tag-completed';
+      case 'canceled':
+        return 'bg-card-tag-canceled';
+      case 'in progress':
+      default:
+        return 'bg-card-tag-in-progress';
+    }
+  };
+
+  const handleDelete = (id: number) => {
+    if (window.confirm("Apakah kamu yakin ingin menghapus data ini?")) {
+      // TODO: Panggil router.delete() Inertia
+    }
+  };
+
+  // Handle Open Task Form with Drawer
+  const handleOpenTaskForm = (task: TaskItem): void => {
+    open<TaskItem>({
+      title: task.title,
+      description: task.description ?? '━',
+      render: ({ close }) => (
+        <TaskForm
+          close={close}
+          task={task}
+        />
+      )
+    })
+  }
+
+  return <>
+    {/* Dropdown Task */}
+    {isExpanded && (
+      tasks.length > 0 ? (
+        <>
+          {tasks.map((task, index) => (
+            <>
+              {/* Baris Checklist */}
+              <tr key={index} className="border-l-2 border-primary/40 bg-muted">
+                {/* Checkbox Kosong */}
+                <td className="w-15 px-5 py-3.5 font-semibold">
+                  <Input
+                    type="checkbox"
+                    className="max-w-4 h-4 accent-primary cursor-pointer"
+                    checked={selectedIds.includes(Number(checklist.checklist_id))}
+                    onChange={() => toggleSelect(Number(checklist.checklist_id))}
+                  />
+                </td>
+                {/* Judul */}
+                <td className="group pl-15 max-w-45 truncate whitespace-nowrap px-5 py-4 text-black font-semibold cursor-pointer">
+                  <div className="gap-5 flex flex-row justify-between items-center">
+                    <span className="">
+                      {task.title || '━'}
+                    </span>
+                    {/* Tombol Open */}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="invisible group-hover:visible hover:text-accent text-muted-foreground cursor-pointer"
+                      onClick={() => handleOpenTaskForm(task)}
+                      asChild
+                    >
+                      <span>
+                        <PanelLeftOpen className="size-5" />
+                      </span>
+                    </Button>
+                  </div>
+                </td>
+                {/* Deskripsi */}
+                <td
+                  className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground"
+                  title={task.description ?? ""}
+                >
+                  {task.description || "━"}
+                </td>
+                {/* Status */}
+                <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground ">
+                  <div className={`py-0.5 gap-2 flex items-center justify-center text-white rounded-sm capitalize ${getStatusColor(task.status || "todo")}`}>
+                    {task.status}
+                  </div>
+                </td>
+
+                {/* Priority */}
+                <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground">
+                  <span className={`py-0.5 gap-2 flex items-center justify-start text-foreground capitalize`}>
+                    {getPriorityColor(task.priority || "low")}
+                    {task.priority || '━'}
+                  </span>
+                </td>
+
+                {/* Tanggal Dibuat */}
+                <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
+                  <div className="flex items-center gap-2">
+                    <i className="fa-regular fa-calendar-days fa-fw text-xs" />
+                    <span>{task.created_at.toDateString() || '━'}</span>
+                  </div>
+                </td>
+
+                {/* Tanggal Deadline */}
+                <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
+                  <div className="flex items-center gap-2">
+                    <i className="fa-regular fa-calendar-days fa-fw text-xs" />
+                    <span>{task.due_date?.toDateString() || '━'}</span>
+                  </div>
+                </td>
+
+                {/* Tanggal Diselesaikan */}
+                <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
+                  <div className="flex items-center gap-2">
+                    <i className="fa-regular fa-calendar-days fa-fw text-xs" />
+                    <span>{task.completed_at?.toDateString() || '━'}</span>
+                  </div>
+                </td>
+              </tr>
+            </>
+          ))}
+        </>
+      ) : (
+        <div className="rounded-lg border border-dashed border-border py-8 text-center">
+          <p className="text-sm text-muted-foreground">
+            Belum ada task pada checklist ini.
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Tambahkan task untuk mulai menyusun
+            pekerjaan.
+          </p>
+        </div>
+      )
+    )}
+  </>
+}

@@ -69,12 +69,12 @@ export default function EditForm() {
   );
 }
 
-EditForm.layout = {
-  breadcrumbs: [
-    {
-      title: 'Edit Project',
-      href: admin_manage_project_edit({ id: 1 }),
-    },
-  ],
-};
+// EditForm.layout = {
+//   breadcrumbs: [
+//     {
+//       title: 'Edit Project',
+//       href: admin_manage_project_edit({ id: 1 }),
+//     },
+//   ],
+// };
 

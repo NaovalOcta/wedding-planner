@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
-import { LayoutGrid, LogOut } from 'lucide-react';
-import AppLogo from '@/components/app-logo';
+import { LayoutGrid, ListCheck, DollarSignIcon } from 'lucide-react';
+import AppLogo from '@/components/project/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import {
@@ -14,14 +14,23 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
-import type { NavItem } from '@/types';
-import { dashboard as project_dashboard } from '@/routes/project';
-import { manage_project } from '@/routes/admin';
+import type { Auth, NavItem } from '@/types';
+import {
+  dashboard as project_dashboard,
+  checklist as manage_checklist,
+  budget as manage_budget
+} from '@/routes/project';
+
+type PageProps = {
+  auth: Auth;
+};
 
 export function AppSidebar() {
   {/* Membuat AppLogo hanya muncul ketika sidebar sedang terbuka. */ }
   const { open } = useSidebar();
+  const { auth } = usePage<PageProps>().props;
   const { url } = usePage();
+  const role = url.includes('member') ? 'member' : 'admin';
 
   const mainNavItems: NavItem[] = [
     {
@@ -29,6 +38,24 @@ export function AppSidebar() {
       href: project_dashboard({ role: "admin", id: '1' }),
       icon: LayoutGrid,
       isActive: url.includes('dashboard')
+    },
+    {
+      title: 'Checklist',
+      href: manage_checklist({
+        role: role,
+        id: auth.user.id
+      }),
+      icon: ListCheck,
+      isActive: url.includes('checklist')
+    },
+    {
+      title: 'Budget',
+      href: manage_budget({
+        role: role,
+        id: auth.user.id
+      }),
+      icon: DollarSignIcon,
+      isActive: url.includes('budget')
     }
   ];
 

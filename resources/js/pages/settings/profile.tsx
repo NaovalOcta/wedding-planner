@@ -267,11 +267,11 @@ export default function Profile({
   );
 }
 
-Profile.layout = {
-  breadcrumbs: [
-    {
-      title: 'Profile settings',
-      href: profile_edit({ page: typeof window !== 'undefined' && window.location.href.includes("manage-project") ? 'manage-project' : 'dashboard' }),
-    },
-  ],
-};
+// Profile.layout = {
+//   breadcrumbs: [
+//     {
+//       title: 'Profile settings',
+//       href: profile_edit({ page: typeof window !== 'undefined' && window.location.href.includes("manage-project") ? 'manage-project' : 'dashboard' }),
+//     },
+//   ],
+// };

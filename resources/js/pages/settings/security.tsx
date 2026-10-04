@@ -122,11 +122,11 @@ export default function Security(props: Props) {
   );
 }
 
-Security.layout = {
-  breadcrumbs: [
-    {
-      title: 'Security settings',
-      href: security_edit(),
-    },
-  ],
-};
+// Security.layout = {
+//   breadcrumbs: [
+//     {
+//       title: 'Security settings',
+//       href: security_edit(),
+//     },
+//   ],
+// };

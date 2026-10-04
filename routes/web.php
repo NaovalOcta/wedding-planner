@@ -2,8 +2,9 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\WeddingProjects\WeddingProjectsController;
-use App\Http\Controllers\WeddingProjects\InvitedProjectsController;
+use App\Http\Controllers\ProjectDashboard\BudgetController;
 use App\Http\Controllers\ProjectDashboard\DashboardController;
+use App\Http\Controllers\ProjectDashboard\ChecklistController;
 
 /**
  * AUTHENTICATION FEATURE
@@ -25,15 +26,21 @@ Route::get('/member/invited-projects/manage/create', [WeddingProjectsController:
 Route::delete('/member/invited-projects/manage/delete/{id}', [WeddingProjectsController::class, 'delete'])->name('member.invited_projects.delete');
 
 Route::middleware(['auth', 'verified'])->group(function () {  
-  // ADMIN
-  Route::inertia('/admin/manage-project', 'wedding_projects/admin/manage-project')->name('admin.manage_project');
-  Route::get('/admin/manage-project/create', [WeddingProjectsController::class, 'create'])->name('admin.manage_project.create');
-  Route::get('/admin/manage-project/edit/{id}', [WeddingProjectsController::class, 'edit'])->name('admin.manage_project.edit');
-  Route::delete('/admin/manage-project/delete/{id}', [WeddingProjectsController::class, 'delete'])->name('admin.manage_project.delete');
+  // // ADMIN
+  // Route::inertia('/admin/manage-project', 'wedding_projects/admin/manage-project')->name('admin.manage_project');
+  // Route::get('/admin/manage-project/create', [WeddingProjectsController::class, 'create'])->name('admin.manage_project.create');
+  // Route::get('/admin/manage-project/edit/{id}', [WeddingProjectsController::class, 'edit'])->name('admin.manage_project.edit');
+  // Route::delete('/admin/manage-project/delete/{id}', [WeddingProjectsController::class, 'delete'])->name('admin.manage_project.delete');
 
-  // DASHBOARD WEDDING PROJECT
-  Route::inertia('/admin/project/dashboard', 'project/dashboard')->name('dashboard');
+  // DASHBOARD PROJECT
+  Route::inertia('/admin/project/1/dashboard', 'project/dashboard')->name('dashboard');
   Route::get('/{role}/project/{id}/dashboard/', [DashboardController::class, 'show'])->name('project.dashboard');
+
+  // CHECKLIST
+  Route::get('/{role}/project/{id}/checklist', [ChecklistController::class, 'show'])->name('project.checklist');
+  Route::delete('/{role}/project/{ids}/checklist/tasks/delete', [ChecklistController::class, 'delete'])->name('checklist.tasks.delete');
+  // BUDGET
+  Route::get('/{role}/project/{id}/budget', [BudgetController::class, 'show'])->name('project.budget');
 });
 
 require __DIR__.'/settings.php';

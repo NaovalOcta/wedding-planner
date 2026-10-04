@@ -13,11 +13,11 @@ import { edit as profile_edit } from '@/routes/settings/profile';
 import type { User } from '@/types';
 import { manage_project } from '@/routes/admin';
 
-type Props = {
+type PageProps = {
   user: User;
 };
 
-export function UserMenuContent({ user }: Props) {
+export function UserMenuContent({ user }: PageProps) {
   const { url } = usePage();
   const isManageInvitedProject = url.includes('invited-projects');
   const cleanup = useMobileNavigation();

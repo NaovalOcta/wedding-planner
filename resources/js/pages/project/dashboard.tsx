@@ -26,11 +26,11 @@ export default function Dashboard() {
   );
 }
 
-Dashboard.layout = {
-  breadcrumbs: [
-    {
-      title: 'Dashboard',
-      href: project_dashboard({ role: window.location.pathname.includes('/admin') ? 'admin' : 'member', id: "1" }),
-    },
-  ],
-};
+// Dashboard.layout = {
+//   breadcrumbs: [
+//     {
+//       title: 'Dashboard',
+//       href: project_dashboard({ role: window.location.pathname.includes('/admin') ? 'admin' : 'member', id: "1" }),
+//     },
+//   ],
+// };

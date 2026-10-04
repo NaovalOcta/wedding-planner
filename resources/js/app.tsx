@@ -2,7 +2,7 @@ import { createInertiaApp, usePage } from '@inertiajs/react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
-import AppLayout from '@/layouts/app-layout';
+import ProjectLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import WeddingProjectLayout from './layouts/wedding-project-layout';
 import MainSettingsLayout from '@/layouts/settings/layout';
@@ -31,7 +31,7 @@ void createInertiaApp({
       case name.includes('invited_projects/'):
         return WeddingProjectLayout;
       default:
-        return AppLayout;
+        return ProjectLayout;
     }
   },
   strictMode: true,

@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import { Link as LucLink, FolderClosed } from 'lucide-react';
-import AppLogo from '@/components/app-logo';
+import AppLogo from '@/components/project/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import {

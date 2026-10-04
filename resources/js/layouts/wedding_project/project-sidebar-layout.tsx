@@ -1,6 +1,6 @@
-import { AppContent } from '@/components/app-content';
-import { AppShell } from '@/components/app-shell';
-import { AppSidebarHeader } from '@/components/app-sidebar-header';
+import { AppContent } from '@/components/project/app-content';
+import { AppShell } from '@/components/project/app-shell';
+import { AppSidebarHeader } from '@/components/project/app-sidebar-header';
 import { ProjectSidebar } from '@/components/invited_projects/project-sidebar';
 import type { AppLayoutProps } from '@/types';
 

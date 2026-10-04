@@ -1,0 +1,159 @@
+import { useState, useEffect, FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TaskItem } from "@/types/project/checklist-task";
+import { Form } from "@inertiajs/react";
+
+type TaskFormProps = {
+  close: () => void;
+  task?: TaskItem
+}
+
+export default function TaskForm({
+  close,
+  task
+}: TaskFormProps) {
+  // gunakan data yang datang dari hook sebagai nilai awal
+  const [form, setForm] = useState<
+    Omit<
+      TaskItem,
+      "task_id" | "checklist_id" | "completed_at" | "created_at" | "updated_at"
+    >
+  >({
+    title: task?.title ?? "",
+    description: task?.description ?? "",
+    status: task?.status ?? "",
+    priority: task?.priority ?? "",
+    due_date: task?.due_date,
+  });
+
+  return (
+    <Form className="p-4 space-y-4" onSubmit={(e) => e.preventDefault()}>
+      {/* Title */}
+      <div>
+        <label htmlFor="title" className="block text-sm font-medium mb-1">
+          Title
+        </label>
+        <Input
+          id="title"
+          name="title"
+          value={form.title}
+          onChange={
+            (e) => setForm({
+              ...form,
+              title: e.target.value
+            })
+          }
+          placeholder="Masukkan judul task"
+        />
+      </div>
+      {/* Description */}
+      <div>
+        <label htmlFor="description" className="block text-sm font-medium mb-1">
+          Description
+        </label>
+        <Input
+          id="description"
+          name="description"
+          value={form.description ?? ""}
+          onChange={(e) =>
+            setForm({
+              ...form,
+              description: e.target.value || undefined
+            })
+          }
+          placeholder="Masukkan deskripsi singkat untuk checklist"
+        />
+      </div>
+      {/* Status */}
+      <div>
+        <label htmlFor="status" className="block text-sm font-medium mb-1">
+          Status
+        </label>
+        <Select
+          name="status"
+          value={form.status}
+          onValueChange={
+            (value) => setForm({
+              ...form,
+              status: value as TaskItem["status"]
+            })
+          }
+        >
+          <SelectTrigger className="w-full hover:border-accent cursor-pointer">
+            <SelectValue placeholder="Pilih status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todo">Todo</SelectItem>
+            <SelectItem value="in progress">In Progress</SelectItem>
+            <SelectItem value="completed">Completed</SelectItem>
+            <SelectItem value="canceled">Canceled</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      {/* Priority */}
+      <div>
+        <label htmlFor="priority" className="block text-sm font-medium mb-1">
+          Priority
+        </label>
+        <Select
+          name="priority"
+          value={form.priority}
+          onValueChange={
+            (value) => setForm({
+              ...form,
+              priority: value as TaskItem["priority"]
+            })
+          }
+        >
+          <SelectTrigger className="w-full hover:border-accent cursor-pointer">
+            <SelectValue placeholder="Pilih prioritas" />
+          </SelectTrigger>
+          <SelectContent className="capitalize">
+            <SelectItem value="high">High</SelectItem>
+            <SelectItem value="medium">Medium</SelectItem>
+            <SelectItem value="low">Low</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      {/* Due date */}
+      <div>
+        <label htmlFor="due_date" className="block text-sm font-medium mb-1">
+          Due Date
+        </label>
+        <Input
+          id="due_date"
+          name="due_date"
+          type="date"
+          value={
+            form.due_date
+              ? form.due_date.toISOString().split("T")[0]
+              : ""
+          }
+          onChange={(e) =>
+            setForm({
+              ...form,
+              due_date: e.target.value
+                ? new Date(e.target.value)
+                : undefined,
+            })
+          }
+          className="cursor-pointer"
+        />
+      </div>
+      {/* Action buttons */}
+      <div className="gap-3 flex flex-col sm:flex-row justify-start pt-2">
+        <Button
+          variant="outline"
+          type="button"
+          onClick={close}
+          className="hover:text-accent"
+        >
+          Cancel
+        </Button>
+        <Button type="submit">Submit</Button>
+      </div>
+    </Form>
+  );
+}

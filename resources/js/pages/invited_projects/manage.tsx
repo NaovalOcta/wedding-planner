@@ -116,6 +116,7 @@ export default function ManageProject() {
             id="search_bar"
             name="search_bar"
             placeholder="Cari project yang anda inginkan..."
+            className="md:max-w-md"
           />
           {/* Toggle Switcher View */}
           <ProjectLayoutToggle
