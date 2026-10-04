@@ -60,6 +60,7 @@ test('runs financial migrations in dependency order', function () {
         '2026_09_11_025418_create_budget_categories_table',
         '2026_09_11_071457_create_budgets_table',
         '2026_09_11_071458_create_expenses_table',
+        '2026_10_03_142609_update_expense_fields_for_budget_management',
     ];
 
     $executedMigrations = DB::table('migrations')
@@ -87,10 +88,12 @@ test('creates the approved financial column types and nullability', function () 
         'expenses' => [
             'id' => ['bigint', 'bigint unsigned', 'NO', 'auto_increment'],
             'budget_id' => ['bigint', 'bigint unsigned', 'NO', ''],
-            'description' => ['text', 'text', 'NO', ''],
+            'vendor_name' => ['varchar', 'varchar(255)', 'NO', ''],
+            'description' => ['text', 'text', 'YES', ''],
+            'notes' => ['text', 'text', 'YES', ''],
             'amount' => ['decimal', 'decimal(15,0)', 'NO', ''],
             'expense_date' => ['date', 'date', 'NO', ''],
-            'payment_status' => ['varchar', 'varchar(255)', 'NO', ''],
+            'payment_status' => ['varchar', 'varchar(255)', 'YES', ''],
         ],
     ];
 
@@ -169,6 +172,7 @@ test('rejects invalid foreign keys and missing required financial values', funct
     ]))->toThrow(QueryException::class);
     expect(fn () => DB::table('expenses')->insert([
         'budget_id' => 999999,
+        'vendor_name' => 'Vendor A',
         'description' => 'Uang muka gedung',
         'amount' => 5000000,
         'expense_date' => '2027-01-15',
@@ -206,6 +210,7 @@ test('rejects deletion of referenced financial parents', function () {
 
     DB::table('expenses')->insert([
         'budget_id' => $budgetId,
+        'vendor_name' => 'Vendor A',
         'description' => 'Uang muka gedung',
         'amount' => 5000000,
         'expense_date' => '2027-01-15',
@@ -221,7 +226,7 @@ test('does not add unapproved financial columns', function () {
     $expectedColumns = [
         'budget_categories' => ['id', 'name'],
         'budgets' => ['id', 'wedding_id', 'budget_category_id', 'estimated_amount', 'currency', 'name', 'notes'],
-        'expenses' => ['id', 'budget_id', 'description', 'amount', 'expense_date', 'payment_status'],
+        'expenses' => ['id', 'budget_id', 'vendor_name', 'description', 'notes', 'amount', 'expense_date', 'payment_status'],
     ];
 
     foreach ($expectedColumns as $table => $columns) {
@@ -234,5 +239,106 @@ test('does not add unapproved financial columns', function () {
             ->all();
 
         expect($actualColumns)->toBe($columns);
+    }
+});
+
+test('allows plain text vendors and nullable expense fields without a vendor record', function () {
+    $weddingId = createFinancialWedding();
+    $budgetCategoryId = createFinancialBudgetCategory();
+    $budgetId = createFinancialBudget($weddingId, $budgetCategoryId);
+
+    $expenseId = DB::table('expenses')->insertGetId([
+        'budget_id' => $budgetId,
+        'vendor_name' => str_repeat('A', 255),
+        'amount' => 5000000,
+        'expense_date' => '2027-01-15',
+    ]);
+
+    $this->assertDatabaseHas('expenses', [
+        'id' => $expenseId,
+        'vendor_name' => str_repeat('A', 255),
+        'description' => null,
+        'notes' => null,
+        'payment_status' => null,
+    ]);
+});
+
+test('rejects null expense vendor names', function () {
+    $weddingId = createFinancialWedding();
+    $budgetCategoryId = createFinancialBudgetCategory();
+    $budgetId = createFinancialBudget($weddingId, $budgetCategoryId);
+
+    expect(fn () => DB::table('expenses')->insert([
+        'budget_id' => $budgetId,
+        'vendor_name' => null,
+        'amount' => 5000000,
+        'expense_date' => '2027-01-15',
+    ]))->toThrow(QueryException::class);
+});
+
+test('upgrades empty expenses and refuses unsafe populated upgrades and rollbacks', function () {
+    $migration = require database_path('migrations/2026_10_03_142609_update_expense_fields_for_budget_management.php');
+
+    /** MySQL DDL commits implicitly; isolate this migration check from RefreshDatabase's transaction. */
+    DB::rollBack();
+    $weddingId = createFinancialWedding();
+    $budgetCategoryId = createFinancialBudgetCategory();
+    $budgetId = createFinancialBudget($weddingId, $budgetCategoryId);
+
+    try {
+        $migration->down();
+        $expenseId = DB::table('expenses')->insertGetId([
+            'budget_id' => $budgetId,
+            'description' => 'Legacy catering invoice',
+            'amount' => 5000000,
+            'expense_date' => '2027-01-15',
+            'payment_status' => 'legacy-value',
+        ]);
+
+        expect(fn () => $migration->up())->toThrow(RuntimeException::class, 'An approved vendor backfill decision is required.');
+        expect(Schema::hasColumn('expenses', 'vendor_name'))->toBeFalse();
+        expect(Schema::hasColumn('expenses', 'notes'))->toBeFalse();
+        expect(financialColumn('expenses', 'description')->is_nullable)->toBe('NO');
+        expect(financialColumn('expenses', 'payment_status')->is_nullable)->toBe('NO');
+        $this->assertDatabaseHas('expenses', [
+            'id' => $expenseId,
+            'description' => 'Legacy catering invoice',
+            'amount' => 5000000,
+            'payment_status' => 'legacy-value',
+        ]);
+
+        DB::table('expenses')->where('id', $expenseId)->delete();
+        $migration->up();
+        $expenseId = DB::table('expenses')->insertGetId([
+            'budget_id' => $budgetId,
+            'vendor_name' => 'Vendor A',
+            'amount' => 5000000,
+            'expense_date' => '2027-01-15',
+            'description' => null,
+            'notes' => 'Transfer tahap pertama',
+            'payment_status' => 'legacy-value',
+        ]);
+
+        expect(fn () => $migration->down())->toThrow(RuntimeException::class, 'Cannot roll back the expense contract while expenses exist.');
+        expect(financialColumn('expenses', 'description')->is_nullable)->toBe('YES');
+        expect(financialColumn('expenses', 'payment_status')->is_nullable)->toBe('YES');
+        $this->assertDatabaseHas('expenses', [
+            'id' => $expenseId,
+            'vendor_name' => 'Vendor A',
+            'description' => null,
+            'notes' => 'Transfer tahap pertama',
+            'payment_status' => 'legacy-value',
+        ]);
+    } finally {
+        DB::table('expenses')->where('budget_id', $budgetId)->delete();
+
+        if (! Schema::hasColumn('expenses', 'vendor_name')) {
+            $migration->up();
+        }
+
+        DB::table('budgets')->where('id', $budgetId)->delete();
+        DB::table('budget_categories')->where('id', $budgetCategoryId)->delete();
+        DB::table('weddings')->where('id', $weddingId)->delete();
+        DB::beginTransaction();
     }
 });
