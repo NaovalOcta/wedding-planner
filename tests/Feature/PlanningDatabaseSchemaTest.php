@@ -24,7 +24,7 @@ function createPlanningChecklist(int $weddingId): int
 {
     return (int) DB::table('checklists')->insertGetId([
         'wedding_id' => $weddingId,
-        'name' => 'Persiapan Akad',
+        'title' => 'Persiapan Akad',
         'description' => 'Daftar persiapan akad nikah.',
     ]);
 }
@@ -72,6 +72,7 @@ test('runs planning migrations in dependency order', function () {
         '2026_09_11_054129_create_checklists_table',
         '2026_09_11_054130_create_events_table',
         '2026_09_11_054131_create_tasks_table',
+        '2026_10_03_142608_rename_name_to_title_on_checklists_table',
     ];
 
     $executedMigrations = DB::table('migrations')
@@ -91,7 +92,7 @@ test('creates the approved planning column types and nullability', function () {
         'checklists' => [
             'id' => ['bigint', 'bigint unsigned', 'NO', 'auto_increment'],
             'wedding_id' => ['bigint', 'bigint unsigned', 'NO', ''],
-            'name' => ['varchar', 'varchar(255)', 'NO', ''],
+            'title' => ['varchar', 'varchar(255)', 'NO', ''],
             'description' => ['text', 'text', 'NO', ''],
             'created_at' => ['timestamp', 'timestamp', 'YES', ''],
             'updated_at' => ['timestamp', 'timestamp', 'YES', ''],
@@ -185,7 +186,7 @@ test('rejects invalid foreign keys and missing required planning values', functi
 
     expect(fn () => DB::table('checklists')->insert([
         'wedding_id' => 999999,
-        'name' => 'Persiapan Akad',
+        'title' => 'Persiapan Akad',
         'description' => 'Daftar persiapan akad nikah.',
     ]))->toThrow(QueryException::class);
     expect(fn () => DB::table('events')->insert([
@@ -211,7 +212,7 @@ test('rejects invalid foreign keys and missing required planning values', functi
     ]))->toThrow(QueryException::class);
     expect(fn () => DB::table('checklists')->insert([
         'wedding_id' => $weddingId,
-        'name' => 'Persiapan Akad',
+        'title' => 'Persiapan Akad',
         'description' => null,
     ]))->toThrow(QueryException::class);
     expect(fn () => DB::table('events')->insert([
@@ -266,7 +267,7 @@ test('clears optional task links when a checklist or event is deleted', function
 
 test('does not add unapproved planning columns', function () {
     $expectedColumns = [
-        'checklists' => ['id', 'wedding_id', 'name', 'description', 'created_at', 'updated_at'],
+        'checklists' => ['id', 'wedding_id', 'title', 'description', 'created_at', 'updated_at'],
         'events' => ['id', 'wedding_id', 'title', 'description', 'start_at', 'end_at', 'location', 'status', 'cancellation_reason'],
         'tasks' => ['id', 'wedding_id', 'checklist_id', 'event_id', 'title', 'description', 'due_date', 'status', 'priority', 'completed_at', 'created_at', 'updated_at'],
     ];
@@ -281,5 +282,47 @@ test('does not add unapproved planning columns', function () {
             ->all();
 
         expect($actualColumns)->toBe($columns);
+    }
+});
+
+test('preserves checklist data and task references through the forward rename and rollback', function () {
+    $migration = require database_path('migrations/2026_10_03_142608_rename_name_to_title_on_checklists_table.php');
+
+    /** MySQL DDL commits implicitly; isolate this migration check from RefreshDatabase's transaction. */
+    DB::rollBack();
+    $weddingId = createPlanningWedding();
+    $checklistId = createPlanningChecklist($weddingId);
+    $taskId = createPlanningTask($weddingId, $checklistId);
+
+    try {
+        $migration->down();
+
+        expect(Schema::hasColumn('checklists', 'title'))->toBeFalse();
+        $this->assertDatabaseHas('checklists', [
+            'id' => $checklistId,
+            'wedding_id' => $weddingId,
+            'name' => 'Persiapan Akad',
+            'description' => 'Daftar persiapan akad nikah.',
+        ]);
+
+        $migration->up();
+
+        expect(Schema::hasColumn('checklists', 'name'))->toBeFalse();
+        $this->assertDatabaseHas('checklists', [
+            'id' => $checklistId,
+            'wedding_id' => $weddingId,
+            'title' => 'Persiapan Akad',
+            'description' => 'Daftar persiapan akad nikah.',
+        ]);
+        $this->assertDatabaseHas('tasks', ['id' => $taskId, 'checklist_id' => $checklistId]);
+    } finally {
+        if (Schema::hasColumn('checklists', 'name')) {
+            $migration->up();
+        }
+
+        DB::table('tasks')->where('id', $taskId)->delete();
+        DB::table('checklists')->where('id', $checklistId)->delete();
+        DB::table('weddings')->where('id', $weddingId)->delete();
+        DB::beginTransaction();
     }
 });
