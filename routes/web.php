@@ -3,6 +3,9 @@
 use App\Http\Controllers\Auth\AccountReactivationController;
 use App\Http\Controllers\Auth\GoogleAuthenticationController;
 use App\Http\Controllers\Auth\LoginEntryController;
+use App\Http\Controllers\BudgetCategoryController;
+use App\Http\Controllers\BudgetController;
+use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\RedeemWeddingInvitationController;
 use App\Http\Controllers\WeddingController;
 use App\Http\Controllers\WeddingInvitationController;
@@ -17,6 +20,19 @@ Route::middleware('guest:web')->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::scopeBindings()->group(function () {
+        Route::get('weddings/{wedding}/budgets', [BudgetController::class, 'index'])->name('weddings.budgets.index');
+        Route::get('weddings/{wedding}/budgets/{budget}', [BudgetController::class, 'show'])->name('weddings.budgets.show');
+        Route::post('weddings/{wedding}/budgets', [BudgetController::class, 'store'])->name('weddings.budgets.store');
+        Route::match(['put', 'patch'], 'weddings/{wedding}/budgets/{budget}', [BudgetController::class, 'update'])->name('weddings.budgets.update');
+        Route::delete('weddings/{wedding}/budgets/{budget}', [BudgetController::class, 'destroy'])->name('weddings.budgets.destroy');
+        Route::match(['put', 'patch'], 'weddings/{wedding}/budget-categories/{budget_category}', [BudgetCategoryController::class, 'update'])->name('weddings.budget-categories.update');
+        Route::delete('weddings/{wedding}/budget-categories/{budget_category}', [BudgetCategoryController::class, 'destroy'])->name('weddings.budget-categories.destroy');
+        Route::post('weddings/{wedding}/budgets/{budget}/expenses', [ExpenseController::class, 'store'])->name('weddings.budgets.expenses.store');
+        Route::match(['put', 'patch'], 'weddings/{wedding}/budgets/{budget}/expenses/{expense}', [ExpenseController::class, 'update'])->name('weddings.budgets.expenses.update');
+        Route::delete('weddings/{wedding}/budgets/{budget}/expenses/{expense}', [ExpenseController::class, 'destroy'])->name('weddings.budgets.expenses.destroy');
+    });
+
     Route::get('dashboard', [WeddingController::class, 'dashboard'])->name('dashboard');
     Route::get('weddings/onboarding', [WeddingController::class, 'create'])->name('weddings.onboarding.create');
     Route::post('weddings', [WeddingController::class, 'store'])->name('weddings.store');

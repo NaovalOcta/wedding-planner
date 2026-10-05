@@ -37,6 +37,18 @@ class PermanentlyDeleteAccount
                 ->all();
 
             if ($ownedWeddingIds !== []) {
+                $hasForeignCategoryReference = DB::table('budgets')
+                    ->join('budget_categories', 'budget_categories.id', '=', 'budgets.budget_category_id')
+                    ->whereIn('budget_categories.wedding_id', $ownedWeddingIds)
+                    ->whereColumn('budgets.wedding_id', '!=', 'budget_categories.wedding_id')
+                    ->exists();
+
+                if ($hasForeignCategoryReference) {
+                    throw ValidationException::withMessages([
+                        'account' => __('Budget category ownership integrity could not be verified.'),
+                    ]);
+                }
+
                 $ownerCounts = DB::table('wedding_members')
                     ->selectRaw('wedding_id, count(*) as owner_count')
                     ->whereIn('wedding_id', $ownedWeddingIds)
@@ -82,6 +94,7 @@ class PermanentlyDeleteAccount
                 DB::table('checklists')->whereIn('wedding_id', $ownedWeddingIds)->delete();
                 DB::table('events')->whereIn('wedding_id', $ownedWeddingIds)->delete();
                 DB::table('budgets')->whereIn('wedding_id', $ownedWeddingIds)->delete();
+                DB::table('budget_categories')->whereIn('wedding_id', $ownedWeddingIds)->delete();
                 DB::table('guests')->whereIn('wedding_id', $ownedWeddingIds)->delete();
                 DB::table('wedding_vendors')->whereIn('wedding_id', $ownedWeddingIds)->delete();
                 DB::table('weddings')->whereIn('id', $ownedWeddingIds)->delete();

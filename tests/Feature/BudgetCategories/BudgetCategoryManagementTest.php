@@ -1,0 +1,154 @@
+<?php
+
+use App\Actions\BudgetCategories\DeleteBudgetCategory;
+use App\Actions\BudgetCategories\UpdateBudgetCategory;
+use App\Models\Budget;
+use App\Models\BudgetCategory;
+use App\Models\Expense;
+use App\Models\User;
+use App\Models\Wedding;
+use App\Models\WeddingMember;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Event;
+use Inertia\Testing\AssertableInertia as Assert;
+
+/** @return array{User, Wedding} */
+function categoryOwnerContext(): array
+{
+    $user = User::factory()->create();
+    $wedding = Wedding::factory()->create();
+    WeddingMember::factory()->owner()->for($user)->for($wedding)->create();
+
+    return [$user, $wedding];
+}
+
+test('inline category creation trims Unicode whitespace and permits persistent reuse and same ID rename', function () {
+    [$user, $wedding] = categoryOwnerContext();
+    $this->actingAs($user)->post(route('weddings.budgets.store', $wedding), [
+        'name' => 'Transport', 'estimated_amount' => 100, 'custom_category_name' => "\u{00a0}Transportasi\u{3000}",
+    ])->assertSessionHasNoErrors();
+    $category = $wedding->budgetCategories()->sole();
+    expect($category->name)->toBe('Transportasi');
+    $this->post(route('weddings.budgets.store', $wedding), [
+        'name' => 'Transport again', 'estimated_amount' => 200, 'budget_category_id' => $category->id,
+    ])->assertSessionHasNoErrors();
+    expect($category->budgets()->count())->toBe(2);
+    $this->patch(route('weddings.budget-categories.update', [$wedding, $category]), ['name' => 'Perjalanan'])
+        ->assertRedirect(route('weddings.budgets.index', $wedding));
+    expect($category->fresh()->name)->toBe('Perjalanan');
+    expect($category->budgets()->with('budgetCategory')->get()->pluck('budgetCategory.name')->all())
+        ->toBe(['Perjalanan', 'Perjalanan']);
+});
+
+test('inline category creation during Budget editing assigns a new persistent category', function () {
+    [$user, $wedding] = categoryOwnerContext();
+    $budget = Budget::factory()->for($wedding)->create();
+    $old = $budget->budgetCategory;
+    $this->actingAs($user)->patch(route('weddings.budgets.update', [$wedding, $budget]), [
+        'custom_category_name' => 'Transportasi',
+    ])->assertSessionHasNoErrors();
+    expect($budget->fresh()->budgetCategory->name)->toBe('Transportasi');
+    $this->assertModelExists($old);
+});
+
+test('category names reject empty Unicode whitespace symbol only and oversized input', function (mixed $name) {
+    [$user, $wedding] = categoryOwnerContext();
+    $this->actingAs($user)->post(route('weddings.budgets.store', $wedding), [
+        'name' => 'Transport', 'estimated_amount' => 100, 'custom_category_name' => $name,
+    ])->assertSessionHasErrors('custom_category_name');
+    expect($wedding->budgetCategories()->count())->toBe(0);
+})->with(['empty' => [''], 'Unicode spaces' => ["\u{00a0}\u{3000}"], 'symbols' => ['?!@#'],
+    'emoji' => ['🎉'], 'too long' => [str_repeat('A', 256)], 'array' => [[]]]);
+
+test('exact union collisions reject while case variants and names in another Wedding are allowed', function () {
+    [$user, $wedding] = categoryOwnerContext();
+    BudgetCategory::factory()->create(['name' => 'Venue']);
+    $this->actingAs($user)->post(route('weddings.budgets.store', $wedding), [
+        'name' => 'Venue', 'estimated_amount' => 100, 'custom_category_name' => 'Venue',
+    ])->assertSessionHasErrors(['custom_category_name' => 'This category name is already available for this Wedding.']);
+    $this->post(route('weddings.budgets.store', $wedding), [
+        'name' => 'Venue', 'estimated_amount' => 100, 'custom_category_name' => 'venue',
+    ])->assertSessionHasNoErrors();
+    $category = $wedding->budgetCategories()->sole();
+    $this->patch(route('weddings.budget-categories.update', [$wedding, $category]), ['name' => 'Venue'])->assertSessionHasErrors('name');
+    $this->patch(route('weddings.budget-categories.update', [$wedding, $category]), ['name' => 'venue'])->assertSessionHasNoErrors();
+    $this->post(route('weddings.budgets.store', $wedding), [
+        'name' => 'Duplicate', 'estimated_amount' => 100, 'custom_category_name' => 'venue',
+    ])->assertSessionHasErrors('custom_category_name');
+    BudgetCategory::factory()->custom(Wedding::factory()->create())->create(['name' => 'Transportasi']);
+    $this->post(route('weddings.budgets.store', $wedding), [
+        'name' => 'Transport', 'estimated_amount' => 100, 'custom_category_name' => 'Transportasi',
+    ])->assertSessionHasNoErrors();
+});
+
+test('custom category deletion removes only its Budgets and expenses', function () {
+    [$user, $wedding] = categoryOwnerContext();
+    $category = BudgetCategory::factory()->custom($wedding)->create();
+    $budget = Budget::factory()->for($wedding)->for($category)->create();
+    $expense = Expense::factory()->for($budget)->create();
+    $other = Budget::factory()->for($wedding)->create();
+    $foreign = Budget::factory()->create();
+    $this->actingAs($user)->delete(route('weddings.budget-categories.destroy', [$wedding, $category]))
+        ->assertRedirect(route('weddings.budgets.index', $wedding));
+    $this->assertModelMissing($category);
+    $this->assertModelMissing($budget);
+    $this->assertModelMissing($expense);
+    $this->assertModelExists($other);
+    $this->assertModelExists($foreign);
+});
+
+test('corrupt foreign Wedding category references fail before destructive writes', function () {
+    [$user, $wedding] = categoryOwnerContext();
+    $category = BudgetCategory::factory()->custom($wedding)->create();
+    $owned = Budget::factory()->for($wedding)->for($category)->create();
+    $foreign = Budget::factory()->for($category)->create();
+    $expense = Expense::factory()->for($owned)->create();
+    $this->actingAs($user)->delete(route('weddings.budget-categories.destroy', [$wedding, $category]))
+        ->assertSessionHasErrors('budget_category');
+    foreach ([$category, $owned, $foreign, $expense] as $model) {
+        $this->assertModelExists($model);
+    }
+});
+
+test('category deletion failure restores Budgets and database cascaded expenses', function () {
+    [$user, $wedding] = categoryOwnerContext();
+    $category = BudgetCategory::factory()->custom($wedding)->create();
+    $budget = Budget::factory()->for($wedding)->for($category)->create();
+    $expense = Expense::factory()->for($budget)->create();
+    $event = 'eloquent.deleting: '.BudgetCategory::class;
+    Event::listen($event, function (): never {
+        throw new RuntimeException('Injected category deletion failure');
+    });
+    try {
+        $this->actingAs($user)->delete(route('weddings.budget-categories.destroy', [$wedding, $category]))->assertServerError();
+    } finally {
+        Event::forget($event);
+    }
+    foreach ([$category, $budget, $expense] as $model) {
+        $this->assertModelExists($model);
+    }
+});
+
+test('global categories cannot be renamed or deleted by direct Actions', function () {
+    [$user] = categoryOwnerContext();
+    $global = BudgetCategory::factory()->create();
+    expect(fn () => app(UpdateBudgetCategory::class)->handle($user, $global, ['name' => 'Forged']))
+        ->toThrow(AuthorizationException::class);
+    expect(fn () => app(DeleteBudgetCategory::class)->handle($user, $global))
+        ->toThrow(AuthorizationException::class);
+    $this->assertModelExists($global);
+});
+
+test('global category counts never include foreign Wedding usage or private categories', function () {
+    [$user, $wedding] = categoryOwnerContext();
+    $global = BudgetCategory::factory()->create();
+    $ownBudget = Budget::factory()->for($wedding)->for($global)->create();
+    Expense::factory()->for($ownBudget)->create();
+    $foreign = Budget::factory()->for($global)->create();
+    Expense::factory()->count(3)->for($foreign)->create();
+    BudgetCategory::factory()->custom($foreign->wedding)->create(['name' => 'Private']);
+    $this->actingAs($user)->get(route('weddings.budgets.index', $wedding))->assertInertia(fn (Assert $page) => $page
+        ->component('budgets/index', false)->has('availableCategories', 1)
+        ->where('availableCategories.0.budgets_count', 1)->where('availableCategories.0.expenses_count', 1)
+        ->where('availableCategories.0.permissions.delete', false));
+});

@@ -51,6 +51,18 @@ class Wedding extends Model
         return $this->hasMany(WeddingInvitation::class);
     }
 
+    /** @return HasMany<Budget, $this> */
+    public function budgets(): HasMany
+    {
+        return $this->hasMany(Budget::class);
+    }
+
+    /** @return HasMany<BudgetCategory, $this> */
+    public function budgetCategories(): HasMany
+    {
+        return $this->hasMany(BudgetCategory::class);
+    }
+
     /**
      * Get the attributes that should be cast.
      *

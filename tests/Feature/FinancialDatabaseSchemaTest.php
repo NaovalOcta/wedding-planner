@@ -147,7 +147,7 @@ test('creates approved primary keys, foreign keys, and referential actions', fun
     ])->all())->toBe([
         ['budgets', 'budget_category_id', 'budget_categories', 'id', 'RESTRICT'],
         ['budgets', 'wedding_id', 'weddings', 'id', 'RESTRICT'],
-        ['expenses', 'budget_id', 'budgets', 'id', 'RESTRICT'],
+        ['expenses', 'budget_id', 'budgets', 'id', 'CASCADE'],
     ]);
 });
 
@@ -219,12 +219,13 @@ test('rejects deletion of referenced financial parents', function () {
 
     expect(fn () => DB::table('weddings')->where('id', $weddingId)->delete())->toThrow(QueryException::class);
     expect(fn () => DB::table('budget_categories')->where('id', $budgetCategoryId)->delete())->toThrow(QueryException::class);
-    expect(fn () => DB::table('budgets')->where('id', $budgetId)->delete())->toThrow(QueryException::class);
+    DB::table('budgets')->where('id', $budgetId)->delete();
+    $this->assertDatabaseMissing('expenses', ['budget_id' => $budgetId]);
 });
 
 test('does not add unapproved financial columns', function () {
     $expectedColumns = [
-        'budget_categories' => ['id', 'name'],
+        'budget_categories' => ['id', 'name', 'wedding_id', 'category_scope_id'],
         'budgets' => ['id', 'wedding_id', 'budget_category_id', 'estimated_amount', 'currency', 'name', 'notes'],
         'expenses' => ['id', 'budget_id', 'vendor_name', 'description', 'notes', 'amount', 'expense_date', 'payment_status'],
     ];
