@@ -127,5 +127,5 @@ export default function MemberLogin({ status, canResetPassword }: Props) {
 
 MemberLogin.layout = {
   title: 'Sign In as Member',
-  description: 'Enter your email and Invitation Code below to sign in',
+  description: 'Enter your email and password below to sign in',
 };
