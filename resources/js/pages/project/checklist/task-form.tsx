@@ -1,4 +1,4 @@
-import { useState, useEffect, FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -14,19 +14,33 @@ export default function TaskForm({
   close,
   task
 }: TaskFormProps) {
-  // gunakan data yang datang dari hook sebagai nilai awal
+  // Used to set the initial value of the form
   const [form, setForm] = useState<
     Omit<
       TaskItem,
       "task_id" | "checklist_id" | "completed_at" | "created_at" | "updated_at"
     >
   >({
-    title: task?.title ?? "",
-    description: task?.description ?? "",
-    status: task?.status ?? "",
-    priority: task?.priority ?? "",
-    due_date: task?.due_date,
+    title: "",
+    description: "",
+    status: "",
+    priority: "",
+    due_date: undefined,
   });
+
+  /**
+   * If task Exist -> Fill the data
+   * If task Not Exist -> Set the data to Empty
+   */
+  useEffect(() => {
+    setForm({
+      title: task?.title ?? "",
+      description: task?.description ?? "",
+      status: task?.status ?? "",
+      priority: task?.priority ?? "",
+      due_date: task?.due_date,
+    });
+  }, [task]);
 
   return (
     <Form className="p-4 space-y-4" onSubmit={(e) => e.preventDefault()}>

@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { SearchBar } from '@/components/search-bar';
 import ProjectTable from '@/components/project/checklist/table';
@@ -6,20 +6,22 @@ import { checklistDummy } from '@/dummy_data/checklist';
 import { Select, SelectContent, SelectItem } from '@/components/ui/select';
 import { SelectTrigger, SelectValue } from '@radix-ui/react-select';
 import { ArrowUpDown, Filter } from 'lucide-react';
-import { ChecklistItem } from '@/types/project/checklist';
-import ChecklistForm from './checklist-form';
 import { useDrawerForm } from '@/hooks/use-drawer-form';
+import { TaskItem } from '@/types/project/checklist-task';
+import TaskForm from './task-form';
+import TaskTable from '@/components/project/checklist/task/table';
 
-export default function ManageChecklist() {
+export default function ManageTask() {
   // Used as global state to open drawer for all components
   const { open } = useDrawerForm();
+
   // Handle Create Form with Drawer
   const handleCreateWithDrawer = (): void => {
-    open<ChecklistItem>({
-      title: "Create New Checklist",
+    open<TaskItem>({
+      title: "Create New Task",
       description: "Silahkan lengkapi data dibawah untuk membuat checklist baru",
       render: ({ close }) => (
-        <ChecklistForm
+        <TaskForm
           close={close}
         />
       )
@@ -33,10 +35,10 @@ export default function ManageChecklist() {
         {/* Header Section */}
         <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-center text-center lg:text-start">
           <div>
-            <h1 className="text-3xl text-foreground font-semibold">Checklist Management</h1>
-            <p className="text-muted-foreground">Kelola checklist pernikahan yang telah diundang disini</p>
+            <h1 className="text-3xl text-foreground font-semibold">Task Management</h1>
+            <p className="text-muted-foreground">Kelola Task pernikahan dibawah ini</p>
           </div>
-          {/* Add Checklist */}
+          {/* Add Task */}
           <Button
             onClick={handleCreateWithDrawer}
             className="hover:text-white"
@@ -44,7 +46,7 @@ export default function ManageChecklist() {
           >
             <div className="flex flex-row items-center">
               <i className="fa-solid fa-plus mr-2 hover:text-white"></i>
-              <p>Tambah Checklist</p>
+              <p>Tambah Task</p>
             </div>
           </Button>
         </div>
@@ -54,7 +56,7 @@ export default function ManageChecklist() {
           <SearchBar
             id="search_bar"
             name="search_bar"
-            placeholder="Cari checklist yang anda inginkan..."
+            placeholder="Cari Task yang anda inginkan..."
           />
           <div className="w-auto gap-5 flex flex-col sm:flex-row items-start sm:items-center ">
             {/* Filter */}
@@ -102,8 +104,8 @@ export default function ManageChecklist() {
           </div>
         </div>
         {/* Main Content Section */}
-        <ProjectTable
-          checklists={checklistDummy}
+        <TaskTable
+          checklist={checklistDummy[0]}
         />
       </div>
     </>

@@ -13,16 +13,27 @@ export default function ChecklistForm({
   close,
   checklist
 }: ChecklistFormProps) {
-  // gunakan data yang datang dari hook sebagai nilai awal
+  // Used to set the initial value of the form
   const [form, setForm] = useState<
     Omit<
       ChecklistItem,
       "checklist_id" | "tasks" | "createdAt" | "UpdatedAt"
     >
   >({
-    title: checklist?.title ?? "",
-    description: checklist?.description ?? "",
+    title: "",
+    description: "",
   });
+
+  /**
+   * If task Exist -> Fill the data
+   * If task Not Exist -> Set the data to Empty
+   */
+  useEffect(() => {
+    setForm({
+      title: checklist?.title ?? "",
+      description: checklist?.description ?? "",
+    });
+  }, [checklist]);
 
   return (
     <Form className="p-4 space-y-4" onSubmit={(e) => e.preventDefault()}>

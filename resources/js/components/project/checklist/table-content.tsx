@@ -1,8 +1,8 @@
 import { Button } from "@/components/ui/button";
 import { ChecklistArrayProps, ChecklistItem } from "@/types/project/checklist";
 import { TableContentProps } from "@/types/project/table-content";
-import { router, usePage } from "@inertiajs/react";
-import { ChevronRight, CirclePlus, PanelLeftOpen } from "lucide-react";
+import { Link, router, usePage } from "@inertiajs/react";
+import { ChevronRight, CirclePlus, PanelLeftOpen, Pencil } from "lucide-react";
 import { useState } from "react";
 import DropdownTask from "./dropdown-task";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { useDrawerForm } from "@/hooks/use-drawer-form";
 import { TaskItem } from "@/types/project/checklist-task";
 import TaskForm from "@/pages/project/checklist/task-form";
 import { ChecklistTableProps } from "@/types/project/checklist";
+import { task as checklist_task } from "@/routes/project/checklist";
 
 export default function TableContent({ checklists, selectedIds, toggleSelect }: ChecklistTableProps) {
   // Check if User is Admin
@@ -99,7 +100,7 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
         <tr
           key={checklist.checklist_id}
           className={
-            `transition-colors hover:bg-muted/30 ${isExpanded ? "bg-muted/20" : ""
+            `divide-x divide-border transition-colors hover:bg-muted/30 ${isExpanded ? "bg-muted/20" : ""
             }`}
         >
           <td className="w-15 px-5 py-3.5 font-semibold">
@@ -159,19 +160,43 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
                     </span>
                   </Button>
                 )}
-                {/* Tombol Open */}
+                {/* Edit Button */}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="invisible group-hover:visible hover:text-accent text-muted-foreground cursor-pointer"
+                  onClick={() => handleOpenChecklistForm(checklist)}
+                  title="Edit Checklist"
+                >
+                  <Pencil />
+                </Button>
+                {/* Open Button */}
                 <Button
                   variant="outline"
                   size="sm"
                   className="invisible group-hover:visible hover:text-accent text-muted-foreground cursor-pointer"
                   title="Open Checklist"
-                  onClick={() => ""}
-                  asChild
                 >
-                  <span>
-                    <PanelLeftOpen className="size-5" />
-                  </span>
+                  <Link href={
+                    isAdmin
+                      ? checklist_task({
+                        role: "admin",
+                        id: 1,
+                        checklist_id: Number(checklist.checklist_id)
+                      })
+                      :
+                      checklist_task({
+                        role: "member",
+                        id: 1,
+                        checklist_id: Number(checklist.checklist_id)
+                      })
+                  }>
+                    <span>
+                      <PanelLeftOpen className="size-5" />
+                    </span>
+                  </Link>
                 </Button>
+
               </div>
             </div>
           </td>

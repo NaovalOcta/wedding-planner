@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
-export default function ProjectTable({ checklists }: ChecklistArrayProps) {
+export default function ChecklistTable({ checklists }: ChecklistArrayProps) {
   // State to save checklist ID
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
@@ -71,13 +71,13 @@ export default function ProjectTable({ checklists }: ChecklistArrayProps) {
           </Button>
         </div>
       </div>
-      <div className="w-full overflow-hidden rounded-2xl border-2 border-border bg-card shadow-sm dark:border-sidebar-border">
+      <div className="w-full overflow-hidden rounded-md border-2 border-border bg-card shadow-sm dark:border-sidebar-border">
         <div className="overflow-x-auto">
           {/* Main Table */}
-          <table className="w-full table-fixed   text-left text-sm text-foreground">
+          <table className="w-full table-auto text-left text-sm text-foreground">
             {/* Header Tabel */}
             <thead className="border-b border-border bg-muted/50 text-xs uppercase text-muted-foreground">
-              <tr>
+              <tr className="divide-x divide-border">
                 <th className="w-15 px-5 py-3.5 font-semibold">
                   <Input
                     type="checkbox"
@@ -86,30 +86,52 @@ export default function ProjectTable({ checklists }: ChecklistArrayProps) {
                     onChange={e => handleSelectAll(e.target.checked)}
                   />
                 </th>
-                <th className="w-100 px-5 py-3.5 font-semibold">
-                  Title
+
+                {/* Bungkus teks dengan <div> yang memiliki resize-x */}
+                <th className="p-0 font-semibold">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-100 w-80 px-5 py-3.5">
+                    Title
+                  </div>
                 </th>
-                <th className="w-80 px-5 py-3.5 font-semibold">
-                  Description
+
+                <th className="p-0 font-semibold">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-80 px-5 py-3.5">
+                    Description
+                  </div>
                 </th>
-                <th className="w-45 px-5 py-3.5 font-semibold">
-                  Status
+
+                <th className="p-0 font-semibold">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-32 w-45 px-5 py-3.5">
+                    Status
+                  </div>
                 </th>
-                <th className="w-45 px-5 py-3.5 font-semibold">
-                  Priority
+
+                <th className="p-0 font-semibold">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-32 w-45 px-5 py-3.5">
+                    Priority
+                  </div>
                 </th>
-                <th className="w-45 px-5 py-3.5 font-semibold">
-                  Created Date
+
+                <th className="p-0 font-semibold">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-36 w-45 px-5 py-3.5">
+                    Created Date
+                  </div>
                 </th>
-                <th className="w-45 px-5 py-3.5 font-semibold">
-                  Due Date
+
+                <th className="p-0 font-semibold">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-36 w-45 px-5 py-3.5">
+                    Due Date
+                  </div>
                 </th>
-                <th className="w-45 px-5 py-3.5 font-semibold">
-                  Completed Date
+
+                <th className="p-0 font-semibold">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-45 px-5 py-3.5">
+                    Completed Date
+                  </div>
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-x divide-y divide-border">
               <TableContent
                 checklists={checklists}
                 selectedIds={selectedIds}

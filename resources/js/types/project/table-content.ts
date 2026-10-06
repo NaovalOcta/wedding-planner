@@ -8,3 +8,9 @@ export type TableContentProps = {
   toggleSelect: (taskId: number) => void,
   tasks: TaskItem[],
 }
+
+export type TaskTableContentProps = {
+  task: TaskItem,
+  selectedIds: number[],
+  toggleSelect: (taskId: number) => void,
+}

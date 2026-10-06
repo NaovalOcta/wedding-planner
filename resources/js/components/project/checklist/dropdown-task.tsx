@@ -25,10 +25,10 @@ export default function DropdownTask({
       case 'high':
         return <i className="fa-solid fa-angles-up fa-fw text-red-500"></i>
       case 'medium':
-        return <i className="fa-solid fa-chevron-up fa-fw text-blue-500"></i>
+        return <i className="fa-solid fa-chevron-up fa-fw text-orange-400"></i>
       case 'low':
       default:
-        return <i className="fa-solid fa-chevron-down fa-fw text-green-500"></i>
+        return <i className="fa-solid fa-chevron-down fa-fw text-blue-400"></i>
     }
   };
 
@@ -74,7 +74,7 @@ export default function DropdownTask({
           {tasks.map((task, index) => (
             <>
               {/* Baris Checklist */}
-              <tr key={index} className="border-l-2 border-primary/40 bg-muted">
+              <tr key={index} className="divide-x divide-border border-l-2 border-primary/40 bg-stone-200/60">
                 {/* Checkbox Kosong */}
                 <td className="w-15 px-5 py-3.5 font-semibold">
                   <Input
@@ -95,6 +95,7 @@ export default function DropdownTask({
                       variant="outline"
                       size="sm"
                       className="invisible group-hover:visible hover:text-accent text-muted-foreground cursor-pointer"
+                      title="Open Task"
                       onClick={() => handleOpenTaskForm(task)}
                       asChild
                     >

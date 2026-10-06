@@ -14,7 +14,7 @@ class ChecklistController extends Controller
    */
   public function show(Request $request, $role, $id): Response
   {
-    return Inertia::render('project/checklist/manage', [
+    return Inertia::render('project/checklist/checklist-manage', [
       "role" => $role,
       "id" => $id,
     ]);
