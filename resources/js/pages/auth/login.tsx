@@ -1,4 +1,5 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, usePage } from '@inertiajs/react';
+import { redirect } from '@/routes/auth/google';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
@@ -7,7 +8,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { register as auth_register, forgot_pass as auth_forgot_pass } from '@/routes/auth';
+import { register as auth_register } from '@/routes';
+import { request as auth_forgot_pass } from '@/routes/password';
 import { store } from '@/routes/login';
 
 type Props = {
@@ -16,6 +18,7 @@ type Props = {
 };
 
 export default function Login({ status, canResetPassword }: Props) {
+  const serverErrors = usePage().props.errors;
   return (
     <>
       <Head title="Log in" />
@@ -40,7 +43,7 @@ export default function Login({ status, canResetPassword }: Props) {
                     autoComplete="email"
                     placeholder="email@example.com"
                   />
-                  <InputError message={errors.email} />
+                  <InputError message={errors.email ?? serverErrors.email} />
                 </div>
 
                 <div className="grid gap-2">
@@ -99,7 +102,7 @@ export default function Login({ status, canResetPassword }: Props) {
           <div className="w-full border border-border rounded-full" />
         </div>
         <Button variant="outline" className="flex flex-row items-center gap-2 w-full bg-white hover:bg-slate-100 hover:text-black" tabIndex={5} asChild>
-          <div>
+          <a href={redirect.url()}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path
                 d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.05z"
@@ -119,7 +122,7 @@ export default function Login({ status, canResetPassword }: Props) {
               />
             </svg>
             <span className="font-bold">Sign In with Google</span>
-          </div>
+          </a>
         </Button>
         <div className="mt-3 text-muted-foreground text-center text-sm">
           Don't have an account?{' '}

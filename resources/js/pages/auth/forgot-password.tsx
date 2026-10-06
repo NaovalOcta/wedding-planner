@@ -1,16 +1,17 @@
 // Components
-import { Form, Head, Link } from '@inertiajs/react';
-import { LoaderCircle } from 'lucide-react';
+import { Form, Head } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { reset_pass as auth_reset_pass, login as auth_login } from '@/routes/auth';
+import { Spinner } from '@/components/ui/spinner';
+import { login } from '@/routes';
+import { member, owner } from '@/routes/login';
 import { email } from '@/routes/password';
-import { ButtonLink } from '@/components/debug_ui/button-link';
 
-export default function ForgotPassword({ status }: { status?: string }) {
+export default function ForgotPassword({ status, authenticationEntry }: { status?: string; authenticationEntry: 'owner' | 'member' | null }) {
+  const loginRoute = authenticationEntry === 'member' ? member() : authenticationEntry === 'owner' ? owner() : login();
   return (
     <>
       <Head title="Forgot password" />
@@ -40,24 +41,22 @@ export default function ForgotPassword({ status }: { status?: string }) {
                   <InputError message={errors.email} />
                 </div>
 
-                <ButtonLink href={auth_reset_pass()} className="w-full mt-4">Validate Email</ButtonLink>
-                {/* <Button
-                  className="w-full"
+                <Button
+                  type="submit"
+                  className="w-full mt-4"
                   disabled={processing}
                   data-test="email-password-reset-link-button"
                 >
-                  {processing && (
-                    <LoaderCircle className="h-4 w-4 animate-spin" />
-                  )}
-                  Email password reset link
-                </Button> */}
+                  {processing && <Spinner />}
+                  Validate Email
+                </Button>
               </div>
             </>
           )}
         </Form>
         <div className="mt-2 text-muted-foreground space-x-1 text-center text-sm">
           <span>Remember your password?</span>
-          <TextLink href={auth_login()}>Sign In</TextLink>
+          <TextLink href={loginRoute}>Sign In</TextLink>
         </div>
       </div>
     </>

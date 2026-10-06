@@ -1,6 +1,6 @@
 import { Head } from '@inertiajs/react';
 import { PlaceholderPattern } from '@/components/ui/placeholder-pattern';
-import { manage_project } from '@/routes';
+import { manage_project } from '@/routes/admin';
 
 export default function ManageProject() {
   return (

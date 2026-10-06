@@ -21,7 +21,7 @@ class ResolveGoogleUser
         $raw = method_exists($googleUser, 'getRaw') ? $googleUser->getRaw() : [];
         $emailVerified = filter_var($raw['email_verified'] ?? false, FILTER_VALIDATE_BOOL);
 
-        if (! is_string($providerUserId) || $providerUserId === '' || ! is_string($email) || $email === '' || ! $emailVerified) {
+        if (! $this->hasValidProviderSubject($providerUserId) || ! is_string($email) || $email === '' || ! $emailVerified) {
             throw ValidationException::withMessages([
                 'email' => __('Google did not provide a verified email address.'),
             ]);
@@ -65,5 +65,10 @@ class ResolveGoogleUser
 
             return $user;
         });
+    }
+
+    private function hasValidProviderSubject(mixed $subject): bool
+    {
+        return is_string($subject) && $subject !== '';
     }
 }

@@ -8,7 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { auth_login } from '@/routes';
+import { owner as auth_login } from '@/routes/login';
 
 export default function AuthCardLayout({
   children,

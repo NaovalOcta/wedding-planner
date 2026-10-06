@@ -7,15 +7,18 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { update } from '@/routes/password';
 import TextLink from '@/components/text-link';
-import { login as auth_login } from '@/routes/auth';
+import { login } from '@/routes';
+import { member, owner } from '@/routes/login';
 
 type Props = {
   token: string;
   email: string;
   passwordRules: string;
+  authenticationEntry: 'owner' | 'member' | null;
 };
 
-export default function ResetPassword({ token, email, passwordRules }: Props) {
+export default function ResetPassword({ token, email, passwordRules, authenticationEntry }: Props) {
+  const loginRoute = authenticationEntry === 'member' ? member() : authenticationEntry === 'owner' ? owner() : login();
   return (
     <>
       <Head title="Reset password" />
@@ -35,7 +38,7 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                   type="email"
                   name="email"
                   autoComplete="email"
-                  value={email || 'testing-email@gmail.com'}
+                  value={email}
                   className="w-full mt-1 block text-muted-foreground"
                   readOnly
                 />
@@ -90,7 +93,7 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
         </Form>
         <div className="mt-2 text-muted-foreground text-center text-sm">
           Back to Login?{' '}
-          <TextLink href={auth_login()} tabIndex={5}>
+          <TextLink href={loginRoute} tabIndex={5}>
             Sign in
           </TextLink>
         </div>

@@ -1,6 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import AppLogoIcon from '@/components/app-logo-icon';
-import { auth_login } from '@/routes';
+import { owner as auth_login } from '@/routes/login';
 import type { AuthLayoutProps } from '@/types';
 
 export default function AuthSplitLayout({

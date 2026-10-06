@@ -33,6 +33,19 @@ class AuthenticationEntryContext
         $this->promote($request, $user);
     }
 
+    public function selected(Request $request): ?AuthenticationEntry
+    {
+        $pending = $request->session()->get(self::Pending);
+
+        if (! $this->isValid($pending) || $pending['user_id'] !== null || $request->user() !== null) {
+            $this->clear($request);
+
+            return null;
+        }
+
+        return AuthenticationEntry::from($pending['entry']);
+    }
+
     public function promote(Request $request, User $user): void
     {
         $pending = $request->session()->get(self::Pending);

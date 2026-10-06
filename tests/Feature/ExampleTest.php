@@ -1,7 +1,7 @@
 <?php
 
-test('returns a successful response', function () {
-    $response = $this->get(route('home'));
+test('root navigation enters the canonical owner login', function () {
+    $response = $this->get('/');
 
-    $response->assertOk();
+    $response->assertRedirect(route('login.owner'));
 });

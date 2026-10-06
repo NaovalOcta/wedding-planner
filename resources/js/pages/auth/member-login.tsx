@@ -1,4 +1,5 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, usePage } from '@inertiajs/react';
+import { redirect } from '@/routes/auth/google';
 import InputError from '@/components/input-error';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
@@ -6,8 +7,10 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { login as auth_login } from '@/routes/auth';
+import { register } from '@/routes';
+import { owner as auth_login } from '@/routes/login';
 import { store } from '@/routes/login';
+import { request as forgotPassword } from '@/routes/password';
 import PasswordInput from '@/components/password-input';
 
 type Props = {
@@ -16,6 +19,7 @@ type Props = {
 };
 
 export default function MemberLogin({ status, canResetPassword }: Props) {
+  const serverErrors = usePage().props.errors;
   return (
     <>
       <Head title="Log in" />
@@ -40,7 +44,7 @@ export default function MemberLogin({ status, canResetPassword }: Props) {
                     autoComplete="email"
                     placeholder="email@example.com"
                   />
-                  <InputError message={errors.email} />
+                  <InputError message={errors.email ?? serverErrors.email} />
                 </div>
 
                 <div className="grid gap-2 w-full">
@@ -48,8 +52,8 @@ export default function MemberLogin({ status, canResetPassword }: Props) {
                   <PasswordInput
                     id="password"
                     required
-                    tabIndex={4}
-                    autoComplete="new-password"
+                    tabIndex={2}
+                    autoComplete="current-password"
                     name="password"
                     placeholder="Password"
                   />
@@ -63,6 +67,11 @@ export default function MemberLogin({ status, canResetPassword }: Props) {
                     tabIndex={3}
                   />
                   <Label className='cursor-pointer' htmlFor="remember">Remember me</Label>
+                  {canResetPassword && (
+                    <TextLink href={forgotPassword()} className="ml-auto text-sm" tabIndex={5}>
+                      Forgot your password?
+                    </TextLink>
+                  )}
                 </div>
 
                 <Button
@@ -85,8 +94,8 @@ export default function MemberLogin({ status, canResetPassword }: Props) {
           <div className="w-full border border-border rounded-full" />
         </div>
 
-        <Button variant="outline" className="flex flex-row items-center gap-2 w-full bg-white hover:bg-slate-100 hover:text-black" tabIndex={5} asChild>
-          <div>
+        <Button variant="outline" className="flex flex-row items-center gap-2 w-full bg-white hover:bg-slate-100 hover:text-black" tabIndex={6} asChild>
+          <a href={redirect.url()}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path
                 d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.05z"
@@ -106,11 +115,17 @@ export default function MemberLogin({ status, canResetPassword }: Props) {
               />
             </svg>
             <span className="font-bold">Sign In with Google</span>
-          </div>
+          </a>
         </Button>
+        <div className="mt-3 text-muted-foreground text-center text-sm">
+          Don't have an account?{' '}
+          <TextLink href={register()} tabIndex={7}>
+            Sign up
+          </TextLink>
+        </div>
         <div className="mt-3 max-w-70 mx-auto text-muted-foreground text-center text-sm">
           Want to create your own wedding plan?{' '}
-          <TextLink href={auth_login()} tabIndex={6}>
+          <TextLink href={auth_login()} tabIndex={8}>
             Sign in as Couple
           </TextLink>
         </div>
@@ -127,5 +142,5 @@ export default function MemberLogin({ status, canResetPassword }: Props) {
 
 MemberLogin.layout = {
   title: 'Sign In as Member',
-  description: 'Enter your email and Invitation Code below to sign in',
+  description: 'Enter your email and password below to sign in',
 };

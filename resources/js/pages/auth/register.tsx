@@ -1,4 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
+import { redirect } from '@/routes/auth/google';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
@@ -6,14 +7,17 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { login as auth_login } from '@/routes/auth';
+import { login } from '@/routes';
+import { member, owner } from '@/routes/login';
 import { store } from '@/routes/register';
 
 type Props = {
   passwordRules: string;
+  authenticationEntry: 'owner' | 'member' | null;
 };
 
-export default function Register({ passwordRules }: Props) {
+export default function Register({ passwordRules, authenticationEntry }: Props) {
+  const loginRoute = authenticationEntry === 'member' ? member() : authenticationEntry === 'owner' ? owner() : login();
   return (
     <>
       <Head title="Register" />
@@ -60,16 +64,16 @@ export default function Register({ passwordRules }: Props) {
                 </div>
 
                 <div className="grid gap-2">
-                  <Label htmlFor="phone_num">Phone number</Label>
+                  <Label htmlFor="phone_number">Phone number</Label>
                   <Input
-                    id="phone_num"
+                    id="phone_number"
                     type="text"
-                    name="phone_num"
+                    name="phone_number"
                     required
                     tabIndex={3}
                     placeholder="08123456789"
                   />
-                  <InputError message={errors.phone_num} />
+                  <InputError message={errors.phone_number} />
                 </div>
 
                 <div className="w-full gap-2 flex flex-row">
@@ -125,7 +129,7 @@ export default function Register({ passwordRules }: Props) {
           <div className="w-full border border-border rounded-full" />
         </div>
         <Button variant="outline" className="flex flex-row items-center gap-2 w-full bg-white hover:bg-slate-100 text-black hover:text-black" tabIndex={5} asChild>
-          <div>
+          <a href={redirect.url()}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path
                 d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.05z"
@@ -145,11 +149,11 @@ export default function Register({ passwordRules }: Props) {
               />
             </svg>
             <span className="font-bold">Sign Up with Google</span>
-          </div>
+          </a>
         </Button>
         <div className="mt-3 text-muted-foreground text-center text-sm">
           Already have an account?{' '}
-          <TextLink href={auth_login()} tabIndex={6}>
+          <TextLink href={loginRoute} tabIndex={6}>
             Log in
           </TextLink>
         </div>

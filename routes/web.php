@@ -5,14 +5,8 @@ use App\Http\Controllers\Auth\GoogleAuthenticationController;
 use App\Http\Controllers\Auth\LoginEntryController;
 use Illuminate\Support\Facades\Route;
 
-/**
- * FRONTEND
- */
-Route::get('/', fn() => redirect()->route('login'))->name('auth.login');
-Route::inertia('/member-login', 'auth/member-login')->name('auth.member_login');
-Route::inertia('/register', 'auth/register')->name('auth.register');
-Route::inertia('/forgot-password', 'auth/forgot-password')->name('auth.forgot_pass');
-Route::inertia('/reset-password', 'auth/reset-password')->name('auth.reset_pass');  
+Route::get('/', fn () => redirect()->route('login.owner'))->name('auth.login');
+Route::get('/member-login', fn () => redirect()->route('login.member'))->name('auth.member_login');
 
 Route::middleware('guest:web')->group(function () {
     Route::get('login/owner', [LoginEntryController::class, 'owner'])->name('login.owner');
@@ -20,9 +14,8 @@ Route::middleware('guest:web')->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
-  Route::inertia('/role-selection', 'auth/role-selection')->name('role_selection');
-  Route::inertia('/admin/manage-project', 'wedding_projects/admin/manage-project')->name('admin.manage_project');
-  Route::inertia('/admin/dashboard', 'dashboard')->name('dashboard');
+    Route::inertia('/admin/manage-project', 'wedding_projects/admin/manage-project')->name('admin.manage_project');
+    Route::inertia('/admin/dashboard', 'dashboard')->name('dashboard');
 });
 
 Route::get('auth/google', [GoogleAuthenticationController::class, 'redirect'])->name('auth.google.redirect');

@@ -4,6 +4,7 @@ use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 
 beforeEach(function () {
@@ -301,3 +302,38 @@ test('accepts the new password and rejects the old password after a reset', func
 
     $this->assertAuthenticatedAs($user);
 });
+
+test('recovery GET exposes generic status and preserves the selected entry', function () {
+    Notification::fake();
+    $this->get(route('login.member'));
+    $this->from(route('password.request'))->followingRedirects()->post(route('password.email'), ['email' => 'unknown@example.com'])
+        ->assertInertia(fn (Assert $page) => $page->component('auth/forgot-password')
+            ->where('status', 'If an account can use password recovery, we sent a reset link.')
+            ->where('authenticationEntry', 'member'));
+    Notification::assertNothingSent();
+});
+
+test('tokened reset renders actual email and rules without a fabricated email', function (bool $includeEmail) {
+    Notification::fake();
+    $user = User::factory()->create();
+    $this->post(route('password.email'), ['email' => $user->email]);
+    $token = passwordResetTokenFor($user);
+    $response = $this->get(route('password.reset', array_filter(['token' => $token, 'email' => $includeEmail ? $user->email : null])));
+    $response->assertInertia(fn (Assert $page) => $page->component('auth/reset-password')
+        ->where('email', $includeEmail ? $user->email : '')->has('token')
+        ->where('passwordRules', fn ($rules) => is_string($rules) && $rules !== ''));
+    expect(hash_equals($token, $response->viewData('page')['props']['token']))->toBeTrue();
+})->with(['email provided' => [true], 'email absent' => [false]]);
+
+test('reset rejects a token for a different email or an absent token', function (bool $missing) {
+    Notification::fake();
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $this->post(route('password.email'), ['email' => $user->email]);
+    $this->post(route('password.update'), [
+        'token' => $missing ? '' : passwordResetTokenFor($user),
+        'email' => $other->email, 'password' => 'new-password-123', 'password_confirmation' => 'new-password-123',
+    ])->assertSessionHasErrors($missing ? 'token' : 'email');
+    expect(Hash::check('password', (string) $user->fresh()->password))->toBeTrue();
+    expect(Hash::check('password', (string) $other->fresh()->password))->toBeTrue();
+})->with(['mismatched email' => [false], 'missing token' => [true]]);

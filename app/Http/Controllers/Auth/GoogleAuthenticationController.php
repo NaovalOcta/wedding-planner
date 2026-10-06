@@ -7,17 +7,18 @@ use App\Actions\Auth\DetermineAuthenticatedDestination;
 use App\Actions\Auth\ResolveGoogleUser;
 use App\Enums\AuthenticationEntry;
 use App\Http\Controllers\Controller;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Socialite\Facades\Socialite;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Throwable;
 
 class GoogleAuthenticationController extends Controller
 {
     public function redirect(Request $request, AuthenticationEntryContext $context): RedirectResponse
     {
-        $context->select($request, AuthenticationEntry::Owner);
+        $context->selected($request);
+        $request->session()->forget(['google_sensitive_pending_user_id', 'google_sensitive_confirmation_user_id']);
         $request->session()->put('google_auth_intent', 'login');
 
         return Socialite::driver('google')->redirect();
@@ -40,16 +41,20 @@ class GoogleAuthenticationController extends Controller
         try {
             $user = $resolveGoogleUser->handle(Socialite::driver('google')->user());
         } catch (Throwable) {
-            if ($request->session()->get('google_auth_intent') !== 'sensitive') {
-                $context->clear($request);
-            }
+            $sensitive = $request->session()->get('google_auth_intent') === 'sensitive';
+            $entry = $sensitive ? null : $context->selected($request);
             $request->session()->forget([
                 'google_auth_intent',
                 'google_sensitive_pending_user_id',
+                'google_sensitive_confirmation_user_id',
             ]);
 
-            return redirect()->route('login')->withErrors([
-                'email' => __('Google authentication could not be completed.'),
+            return redirect()->route($sensitive ? 'account.reactivate.show' : match ($entry) {
+                AuthenticationEntry::Owner => 'login.owner',
+                AuthenticationEntry::Member => 'login.member',
+                default => 'login',
+            })->withErrors([
+                $sensitive ? 'account' : 'email' => __('Google authentication could not be completed.'),
             ]);
         }
 

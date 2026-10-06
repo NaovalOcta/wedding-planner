@@ -5,6 +5,9 @@ namespace App\Providers;
 use App\Actions\Auth\AuthenticationEntryContext;
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Enums\AuthenticationEntry;
+use App\Http\Controllers\Auth\EmailVerificationNotificationController;
+use App\Http\Controllers\Auth\EmailVerificationPromptController;
 use App\Http\Responses\LoginResponse;
 use App\Http\Responses\LogoutResponse;
 use App\Http\Responses\PasswordResetLinkRequestResponse;
@@ -35,6 +38,8 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(\Laravel\Fortify\Http\Controllers\EmailVerificationPromptController::class, EmailVerificationPromptController::class);
+        $this->app->bind(\Laravel\Fortify\Http\Controllers\EmailVerificationNotificationController::class, EmailVerificationNotificationController::class);
         $this->app->singleton(LoginResponseContract::class, LoginResponse::class);
         $this->app->singleton(RegisterResponseContract::class, RegisterResponse::class);
         $this->app->singleton(LogoutResponseContract::class, LogoutResponse::class);
@@ -81,20 +86,25 @@ class FortifyServiceProvider extends ServiceProvider
                 app(AuthenticationEntryContext::class)->clear($request);
             }
 
-            return Inertia::render('auth/login', [
+            $entry = app(AuthenticationEntryContext::class)->selected($request);
+
+            return Inertia::render($entry === AuthenticationEntry::Member ? 'auth/member-login' : 'auth/login', [
+                'authenticationEntry' => $entry?->value,
                 'canResetPassword' => Features::enabled(Features::resetPasswords()),
                 'status' => $request->session()->get('status'),
             ]);
         });
 
         Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/reset-password', [
-            'email' => $request->email,
+            'email' => $request->string('email')->toString(),
             'token' => $request->route('token'),
+            'authenticationEntry' => app(AuthenticationEntryContext::class)->selected($request)?->value,
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
         ]));
 
         Fortify::requestPasswordResetLinkView(fn (Request $request) => Inertia::render('auth/forgot-password', [
             'status' => $request->session()->get('status'),
+            'authenticationEntry' => app(AuthenticationEntryContext::class)->selected($request)?->value,
         ]));
 
         Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/verify-email', [
@@ -102,9 +112,8 @@ class FortifyServiceProvider extends ServiceProvider
         ]));
 
         Fortify::registerView(function (Request $request) {
-            app(AuthenticationEntryContext::class)->clear($request);
-
             return Inertia::render('auth/register', [
+                'authenticationEntry' => app(AuthenticationEntryContext::class)->selected($request)?->value,
                 'passwordRules' => Password::defaults()->toPasswordRulesString(),
             ]);
         });
