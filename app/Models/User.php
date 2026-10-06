@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * @property int $id
@@ -19,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property string $email
  * @property Carbon|null $email_verified_at
  * @property string|null $phone_number
+ * @property string|null $profile_photo
  * @property string|null $password
  * @property AccountStatus $account_status
  * @property Carbon|null $deactivated_at
@@ -67,6 +69,18 @@ class User extends Authenticatable implements MustVerifyEmail
     public function hasPasswordCapability(): bool
     {
         return $this->password !== null;
+    }
+
+    /**
+     * Get the public URL for the stored profile photo.
+     */
+    public function profilePhotoUrl(): ?string
+    {
+        if ($this->profile_photo === null) {
+            return null;
+        }
+
+        return Storage::disk('public')->url($this->profile_photo);
     }
 
     /**

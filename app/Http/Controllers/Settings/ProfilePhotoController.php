@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Http\Controllers\Settings;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Settings\ProfilePhotoUpdateRequest;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
+use RuntimeException;
+use Throwable;
+
+class ProfilePhotoController extends Controller
+{
+    /**
+     * Store a new profile photo and safely replace the previous file.
+     */
+    public function update(ProfilePhotoUpdateRequest $request): RedirectResponse
+    {
+        $user = $request->user();
+        $oldPath = $user->profile_photo;
+        $disk = Storage::disk('public');
+        $newPath = $disk->putFile('profile-photos', $request->file('photo'));
+
+        if ($newPath === false) {
+            throw new RuntimeException('Profile photo could not be stored.');
+        }
+
+        try {
+            $user->profile_photo = $newPath;
+
+            if (! $user->save()) {
+                throw new RuntimeException('Profile photo could not be saved.');
+            }
+        } catch (Throwable $exception) {
+            $this->cleanUpPhoto($newPath);
+
+            throw $exception;
+        }
+
+        if ($oldPath !== null) {
+            $this->cleanUpPhoto($oldPath);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile photo updated.')]);
+
+        return to_route('profile.edit');
+    }
+
+    /**
+     * Remove the current profile photo without restoring a failed cleanup.
+     */
+    public function destroy(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $oldPath = $user->profile_photo;
+
+        if ($oldPath === null) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile photo removed.')]);
+
+            return to_route('profile.edit');
+        }
+
+        $user->profile_photo = null;
+
+        if (! $user->save()) {
+            throw new RuntimeException('Profile photo could not be removed.');
+        }
+
+        $this->cleanUpPhoto($oldPath);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile photo removed.')]);
+
+        return to_route('profile.edit');
+    }
+
+    /**
+     * Attempt cleanup without invalidating a database state that has committed.
+     */
+    private function cleanUpPhoto(string $path): void
+    {
+        try {
+            if (! Storage::disk('public')->delete($path)) {
+                throw new RuntimeException('Profile photo cleanup failed.');
+            }
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+    }
+}

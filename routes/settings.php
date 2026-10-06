@@ -3,6 +3,7 @@
 use App\Http\Controllers\Settings\AccountDeactivationController;
 use App\Http\Controllers\Settings\PermanentAccountDeletionController;
 use App\Http\Controllers\Settings\ProfileController;
+use App\Http\Controllers\Settings\ProfilePhotoController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
@@ -12,6 +13,8 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('settings/profile/photo', [ProfilePhotoController::class, 'update'])->name('profile-photo.update');
+    Route::delete('settings/profile/photo', [ProfilePhotoController::class, 'destroy'])->name('profile-photo.destroy');
     Route::post('settings/account/deactivate', [AccountDeactivationController::class, 'store'])->name('account.deactivate');
 
     Route::get('settings/account/permanent-deletion', [PermanentAccountDeletionController::class, 'show'])
@@ -28,6 +31,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('settings/password', [SecurityController::class, 'update'])
         ->middleware('throttle:6,1')
         ->name('user-password.update');
+    Route::post('settings/password', [SecurityController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('user-password.store');
 
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
 });
