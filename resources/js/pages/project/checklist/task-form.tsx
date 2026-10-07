@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { TaskItem } from "@/types/project/checklist-task";
+import { TaskItem, taskStatusEnum } from "@/types/project/checklist-task";
 import { Form } from "@inertiajs/react";
 
 type TaskFormProps = {
@@ -95,14 +95,15 @@ export default function TaskForm({
             })
           }
         >
-          <SelectTrigger className="w-full hover:border-accent cursor-pointer">
+          <SelectTrigger className="w-full hover:border-accent capitalize cursor-pointer">
             <SelectValue placeholder="Pilih status" />
           </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="todo">Todo</SelectItem>
-            <SelectItem value="in progress">In Progress</SelectItem>
-            <SelectItem value="completed">Completed</SelectItem>
-            <SelectItem value="canceled">Canceled</SelectItem>
+          <SelectContent className="capitalize">
+            {taskStatusEnum.map((status) => (
+              <SelectItem key={status} value={status}>
+                {status}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>

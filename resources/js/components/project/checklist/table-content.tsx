@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { ChecklistArrayProps, ChecklistItem } from "@/types/project/checklist";
-import { TableContentProps } from "@/types/project/table-content";
+import { ChecklistTableContentProps } from "@/types/project/table-content";
 import { Link, router, usePage } from "@inertiajs/react";
 import { ChevronRight, CirclePlus, PanelLeftOpen, Pencil } from "lucide-react";
 import { useState } from "react";
@@ -92,7 +92,7 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
   }
 
   const tableChecklistContent = (
-    { checklist, isExpanded, selectedIds, toggleSelect, tasks }: TableContentProps
+    { checklist, isExpanded, selectedIds, toggleSelect, tasks }: ChecklistTableContentProps
   ) => {
     return (
       <>

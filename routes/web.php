@@ -43,10 +43,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
   
   // TASK
   Route::get('/{role}/project/{id}/checklist/{checklist_id}/task', [TaskController::class, 'show'])->name('project.checklist.task');
-  Route::delete('/{role}/project/{id}/checklist/task/delete', [TaskController::class, 'delete'])->name('task.delete');
+  Route::delete('/{role}/project/{ids}/checklist/task/{task_id}/delete', [TaskController::class, 'delete'])->name('task.delete');  
 
   // BUDGET
   Route::get('/{role}/project/{id}/budget', [BudgetController::class, 'show'])->name('project.budget');
+  Route::delete('/{role}/project/{ids}/budget/{budget_id}/delete', [BudgetController::class, 'delete'])->name('budget.delete');
 });
 
 require __DIR__.'/settings.php';

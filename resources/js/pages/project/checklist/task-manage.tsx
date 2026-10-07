@@ -1,15 +1,15 @@
-import { Head, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { SearchBar } from '@/components/search-bar';
-import ProjectTable from '@/components/project/checklist/table';
 import { checklistDummy } from '@/dummy_data/checklist';
 import { Select, SelectContent, SelectItem } from '@/components/ui/select';
 import { SelectTrigger, SelectValue } from '@radix-ui/react-select';
-import { ArrowUpDown, Filter } from 'lucide-react';
+import { ArrowLeft, ArrowUpDown, Filter } from 'lucide-react';
 import { useDrawerForm } from '@/hooks/use-drawer-form';
 import { TaskItem } from '@/types/project/checklist-task';
 import TaskForm from './task-form';
 import TaskTable from '@/components/project/checklist/task/table';
+import { checklist as project_checklist } from '@/routes/project';
 
 export default function ManageTask() {
   // Used as global state to open drawer for all components
@@ -30,9 +30,23 @@ export default function ManageTask() {
 
   return (
     <>
-      <Head title="Manage Project" />
+      <Head title="Manage Task" />
       <div className="m-5 sm:m-10 space-y-5">
         {/* Header Section */}
+        <Button
+          variant="action"
+          size="noinset"
+          className="text-muted-foreground"
+          asChild
+        >
+          <Link href={project_checklist({
+            role: 'admin',
+            id: '1'
+          })}>
+            <ArrowLeft className="size-5 mr-2" />
+            Back to Checklist Management
+          </Link>
+        </Button>
         <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-center text-center lg:text-start">
           <div>
             <h1 className="text-3xl text-foreground font-semibold">Task Management</h1>
@@ -92,6 +106,8 @@ export default function ManageTask() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all" className="cursor-pointer">All</SelectItem>
+                  <SelectItem value="name_asc" className="cursor-pointer">Name (A - Z)</SelectItem>
+                  <SelectItem value="name_desc" className="cursor-pointer">Name (Z - A)</SelectItem>
                   <SelectItem value="newest" className="cursor-pointer">Date (Newest)</SelectItem>
                   <SelectItem value="oldest" className="cursor-pointer">Date (Oldest)</SelectItem>
                   <SelectItem value="due_date_asc" className="cursor-pointer">Due Date (Asc)</SelectItem>

@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { ChecklistArrayProps, ChecklistItem } from "@/types/project/checklist";
-import { TableContentProps, TaskTableContentProps } from "@/types/project/table-content";
+import { ChecklistTableContentProps, SingleTaskTableContentProps, TaskTableContentProps } from "@/types/project/table-content";
 import { Link, router, usePage } from "@inertiajs/react";
 import { ChevronRight, CirclePlus, PanelLeftOpen } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import { useDrawerForm } from "@/hooks/use-drawer-form";
 import { TaskItem } from "@/types/project/checklist-task";
 import TaskForm from "@/pages/project/checklist/task-form";
 
-export default function TaskTableContent({ checklist, selectedIds, toggleSelect, tasks }: TableContentProps) {
+export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: TaskTableContentProps) {
   // Check if User is Admin
   const { url } = usePage();
   const isAdmin = url.startsWith("/admin");
@@ -75,8 +75,8 @@ export default function TaskTableContent({ checklist, selectedIds, toggleSelect,
     })
   }
 
-  const tableChecklistContent = (
-    { task, selectedIds, toggleSelect }: TaskTableContentProps
+  const tableTaskContent = (
+    { task, selectedIds, toggleSelect }: SingleTaskTableContentProps
   ) => {
     return (
       <>
@@ -175,7 +175,7 @@ export default function TaskTableContent({ checklist, selectedIds, toggleSelect,
     <>
       {tasks.length > 0 ? (
         tasks.map((task) => {
-          return tableChecklistContent(
+          return tableTaskContent(
             { task, selectedIds, toggleSelect }
           )
         })
@@ -185,7 +185,7 @@ export default function TaskTableContent({ checklist, selectedIds, toggleSelect,
             colSpan={6}
             className="px-5 py-8 text-center text-muted-foreground"
           >
-            Tidak ada data checklist.
+            Tidak ada data Task.
           </td>
         </tr>
       )}

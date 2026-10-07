@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import TaskForm from "@/pages/project/checklist/task-form";
 import { TaskItem } from "@/types/project/checklist-task";
-import { TableContentProps } from "@/types/project/table-content";
+import { ChecklistTableContentProps } from "@/types/project/table-content";
 import { usePage } from "@inertiajs/react";
 import { PanelLeftOpen } from "lucide-react";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
@@ -13,7 +13,7 @@ export default function DropdownTask({
   selectedIds,
   toggleSelect,
   tasks
-}: TableContentProps) {
+}: ChecklistTableContentProps) {
   // Check if User is Admin
   const { url } = usePage();
   const isAdmin = url.startsWith("/admin");

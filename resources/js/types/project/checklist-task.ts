@@ -1,3 +1,11 @@
+export const taskStatusEnum = [
+  "",
+  "todo",
+  "in progress",
+  "completed",
+  "canceled"
+];
+
 export type TaskItem = {
   task_id: number
   checklist_id: number

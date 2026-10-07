@@ -14,9 +14,21 @@ class BudgetController extends Controller
    */
   public function show(Request $request, $role, $id): Response
   {
-    return Inertia::render('project/budget/manage', [
+    return Inertia::render('project/budget/budget-manage', [
       "role" => $role,
       "id" => $id,
     ]);
+  }
+
+  public function delete(Request $request, $role, $id, $budget_id): void
+  {
+    // $idArray = explode(',', $ids);
+    
+    // Task::whereIn('id', $idArray)->delete();
+    
+    // return redirect()->route('project.checklist', [
+    //   'role' => $role,
+    //   'id' => $request->id,
+    // ]);
   }
 }

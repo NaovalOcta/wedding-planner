@@ -29,7 +29,7 @@ export default function ManageChecklist() {
 
   return (
     <>
-      <Head title="Manage Project" />
+      <Head title="Manage Checklist" />
       <div className="m-5 sm:m-10 space-y-5">
         {/* Header Section */}
         <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-center text-center lg:text-start">
@@ -91,6 +91,8 @@ export default function ManageChecklist() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all" className="cursor-pointer">All</SelectItem>
+                  <SelectItem value="name_asc" className="cursor-pointer">Name (A - Z)</SelectItem>
+                  <SelectItem value="name_desc" className="cursor-pointer">Name (Z - A)</SelectItem>
                   <SelectItem value="newest" className="cursor-pointer">Date (Newest)</SelectItem>
                   <SelectItem value="oldest" className="cursor-pointer">Date (Oldest)</SelectItem>
                   <SelectItem value="due_date_asc" className="cursor-pointer">Due Date (Asc)</SelectItem>

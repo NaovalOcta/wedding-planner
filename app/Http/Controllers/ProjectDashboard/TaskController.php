@@ -12,11 +12,11 @@ class TaskController extends Controller
   /**
    * Show the Project checklist page.
    */
-  public function show(Request $request, $role, $id, $checklist_id): Response
+  public function show(Request $request, $role, $ids, $checklist_id): Response
   {
     return Inertia::render('project/checklist/task-manage', [
       "role" => $role,
-      "id" => $id,
+      "ids" => $ids,
       "checklist_id" => $checklist_id,
     ]);
   }

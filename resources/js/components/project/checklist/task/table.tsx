@@ -139,11 +139,9 @@ export default function TaskTable({ checklist }: ChecklistProps) {
             </thead>
             <tbody className="divide-x divide-y divide-border">
               <TaskTableContent
-                checklist={checklist}
+                tasks={checklist.tasks || []}
                 selectedIds={selectedIds}
                 toggleSelect={toggleSelect}
-                tasks={checklist.tasks || []}
-                isExpanded={false}
               />
             </tbody>
           </table>
