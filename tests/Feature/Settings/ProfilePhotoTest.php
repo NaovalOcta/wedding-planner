@@ -3,8 +3,6 @@
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Mockery;
-use RuntimeException;
 
 test('guests cannot manage profile photos', function () {
     $photo = UploadedFile::fake()->image('photo.jpg');
@@ -46,6 +44,31 @@ test('accepts a non-square profile photo', function () {
         ->assertSessionHasNoErrors();
 
     Storage::disk('public')->assertExists($user->fresh()->profile_photo);
+});
+
+test('profile photo mutations ignore a client supplied user and path', function () {
+    Storage::fake('public');
+    $otherPath = 'profile-photos/other-user.jpg';
+    Storage::disk('public')->put($otherPath, 'other photo');
+    $user = User::factory()->create();
+    $otherUser = User::factory()->create(['profile_photo' => $otherPath]);
+
+    $this->actingAs($user)->put(route('profile-photo.update'), [
+        'photo' => UploadedFile::fake()->image('photo.jpg'),
+        'user_id' => $otherUser->id,
+        'profile_photo' => $otherPath,
+    ])->assertRedirect(route('profile.edit'));
+
+    expect($otherUser->fresh()->profile_photo)->toBe($otherPath);
+    expect($user->fresh()->profile_photo)->not->toBe($otherPath);
+    Storage::disk('public')->assertExists($otherPath);
+
+    $this->delete(route('profile-photo.destroy'), ['user_id' => $otherUser->id])
+        ->assertRedirect(route('profile.edit'));
+
+    expect($user->fresh()->profile_photo)->toBeNull();
+    expect($otherUser->fresh()->profile_photo)->toBe($otherPath);
+    Storage::disk('public')->assertExists($otherPath);
 });
 
 test('rejects unsupported, non-image, and oversized profile photos', function () {

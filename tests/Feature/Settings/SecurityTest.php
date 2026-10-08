@@ -2,6 +2,7 @@
 
 use App\Actions\Auth\ResolveGoogleUser;
 use App\Models\User;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
@@ -76,10 +77,6 @@ test('security page requires password confirmation when enabled', function () {
 });
 
 test('security page renders without two factor when feature is disabled', function () {
-    $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
-
-    config(['fortify.features' => []]);
-
     $user = User::factory()->create();
 
     $this->actingAs($user)
@@ -88,10 +85,105 @@ test('security page renders without two factor when feature is disabled', functi
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/security')
-            ->where('canManageTwoFactor', false)
+            ->has('passwordRules')
+            ->missing('canManageTwoFactor')
             ->missing('twoFactorEnabled')
             ->missing('requiresConfirmation'),
         );
+});
+
+test('Google-only users can access security before adding their first local password', function () {
+    $user = User::factory()->googleOnly()->create();
+
+    $this->actingAs($user)
+        ->get(route('security.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('settings/security'));
+});
+
+test('users with a local password must confirm it before viewing security', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->get(route('security.edit'))
+        ->assertRedirect(route('password.confirm'));
+});
+
+test('guests cannot view security', function () {
+    $this->get(route('security.edit'))->assertRedirect(route('login'));
+});
+
+test('password changes ignore a client supplied user identifier', function () {
+    $user = User::factory()->create();
+    $otherUser = User::factory()->create();
+    $otherPassword = $otherUser->password;
+
+    $this->actingAs($user)->put(route('user-password.update'), [
+        'current_password' => 'password',
+        'password' => 'new-password',
+        'password_confirmation' => 'new-password',
+        'user_id' => $otherUser->id,
+    ])->assertSessionHasNoErrors();
+
+    expect(Hash::check('new-password', $user->fresh()->password))->toBeTrue();
+    expect($otherUser->fresh()->password)->toBe($otherPassword);
+    $this->assertAuthenticatedAs($user);
+});
+
+test('repeated password change attempts are throttled without changing the password', function () {
+    $user = User::factory()->create();
+    $originalPassword = $user->password;
+
+    $this->actingAs($user);
+
+    foreach (range(1, 6) as $attempt) {
+        $this->put(route('user-password.update'), [
+            'current_password' => 'incorrect-password',
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])->assertSessionHasErrors('current_password');
+    }
+
+    $this->put(route('user-password.update'), [])->assertTooManyRequests();
+
+    expect($user->fresh()->password)->toBe($originalPassword);
+});
+
+test('a failed password change does not return a success redirect', function () {
+    $user = User::factory()->create();
+    $originalPassword = $user->password;
+    Exceptions::fake();
+    User::saving(static fn (): false => false);
+
+    $this->actingAs($user)
+        ->from(route('security.edit'))
+        ->put(route('user-password.update'), [
+            'current_password' => 'password',
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])
+        ->assertInternalServerError();
+
+    expect($user->fresh()->password)->toBe($originalPassword);
+    Exceptions::assertReported(RuntimeException::class);
+});
+
+test('a failed first local password save leaves the Google-only account unchanged', function () {
+    $user = User::factory()->googleOnly()->create();
+    Exceptions::fake();
+    User::saving(static fn (): false => false);
+
+    $this->actingAs($user)
+        ->from(route('security.edit'))
+        ->post(route('user-password.store'), [
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])
+        ->assertInternalServerError();
+
+    expect($user->fresh()->password)->toBeNull();
+    expect($user->authenticationIdentities()->count())->toBe(1);
+    Exceptions::assertReported(RuntimeException::class);
 });
 
 test('password can be updated', function () {
@@ -210,6 +302,13 @@ test('an eligible Google-only user can add a local password without losing Googl
         'email' => $user->email,
         'email_verified' => true,
     ]))->id)->toBe($user->id);
+
+    $this->get(route('security.edit'))->assertRedirect(route('password.confirm'));
+    $this->post(route('user-password.store'), [
+        'password' => 'replacement-password',
+        'password_confirmation' => 'replacement-password',
+    ])->assertForbidden();
+    expect(Hash::check('new-password', $user->fresh()->password))->toBeTrue();
 
     $this->post(route('logout'))->assertRedirect(route('login'));
 

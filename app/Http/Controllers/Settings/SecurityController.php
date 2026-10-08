@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
 
 class SecurityController extends Controller
 {
@@ -30,9 +31,11 @@ class SecurityController extends Controller
      */
     public function update(PasswordUpdateRequest $request): RedirectResponse
     {
-        $request->user()->update([
-            'password' => $request->password,
-        ]);
+        if (! $request->user()->update([
+            'password' => $request->validated('password'),
+        ])) {
+            throw new RuntimeException('Password could not be saved.');
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);
 
@@ -44,9 +47,11 @@ class SecurityController extends Controller
      */
     public function store(SetLocalPasswordRequest $request): RedirectResponse
     {
-        $request->user()->update([
+        if (! $request->user()->update([
             'password' => $request->validated('password'),
-        ]);
+        ])) {
+            throw new RuntimeException('Local password could not be saved.');
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Local password added.')]);
 

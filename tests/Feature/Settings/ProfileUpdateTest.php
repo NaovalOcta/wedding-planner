@@ -1,10 +1,11 @@
 <?php
 
+use App\Actions\Auth\ResolveGoogleUser;
 use App\Models\User;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
-use RuntimeException;
+use Laravel\Socialite\Two\User as GoogleUser;
 
 test('guests cannot view the profile page', function () {
     $this->get(route('profile.edit'))->assertRedirect(route('login'));
@@ -19,6 +20,89 @@ test('profile page is displayed', function () {
 
     $response->assertOk();
 });
+
+test('guests cannot update profile information', function () {
+    $this->patch(route('profile.update'), [])->assertRedirect(route('login'));
+});
+
+test('profile update rejects missing and invalid profile fields', function (array $input, array $errors) {
+    $user = User::factory()->create();
+    $originalName = $user->name;
+    $originalPhone = $user->phone_number;
+
+    $this->actingAs($user)->patch(route('profile.update'), $input)
+        ->assertSessionHasErrors($errors);
+
+    expect($user->fresh()->name)->toBe($originalName);
+    expect($user->fresh()->phone_number)->toBe($originalPhone);
+})->with([
+    'required fields' => [[], ['name', 'email']],
+    'invalid types' => [['name' => ['invalid'], 'email' => ['invalid'], 'phone_number' => 123], ['name', 'email', 'phone_number']],
+    'oversized fields' => [['name' => str_repeat('n', 256), 'email' => 'valid@example.com', 'phone_number' => str_repeat('1', 256)], ['name', 'phone_number']],
+]);
+
+test('a profile email change requires reverification without changing the authenticated account', function () {
+    Notification::fake();
+    $user = User::factory()->create();
+    $originalId = $user->id;
+
+    $this->actingAs($user)->patch(route('profile.update'), [
+        'name' => $user->name,
+        'email' => 'changed@example.com',
+    ])->assertRedirect(route('profile.edit'));
+
+    $this->assertAuthenticatedAs($user);
+    $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
+    $this->get(route('profile.edit'))->assertOk();
+    expect($user->fresh()->id)->toBe($originalId);
+    expect($user->fresh()->hasVerifiedEmail())->toBeFalse();
+    Notification::assertSentTo($user, VerifyEmail::class);
+});
+
+test('a Google identity still resolves the same unverified account after its profile email changes', function () {
+    Notification::fake();
+    $user = User::factory()->googleOnly()->create();
+    $oldEmail = $user->email;
+    $identity = $user->authenticationIdentities()->firstOrFail();
+
+    $this->actingAs($user)->patch(route('profile.update'), [
+        'name' => $user->name,
+        'email' => 'changed-google@example.com',
+    ])->assertRedirect(route('profile.edit'));
+
+    $resolvedUser = app(ResolveGoogleUser::class)->handle(GoogleUser::fake([
+        'id' => $identity->provider_user_id,
+        'email' => $oldEmail,
+        'email_verified' => true,
+    ]));
+
+    expect($resolvedUser->id)->toBe($user->id);
+    expect($resolvedUser->email)->toBe('changed-google@example.com');
+    expect($resolvedUser->hasVerifiedEmail())->toBeFalse();
+    expect($resolvedUser->password)->toBeNull();
+    Notification::assertSentTo($user, VerifyEmail::class);
+});
+
+test('deactivated accounts cannot read or mutate normal settings', function (string $method, string $route) {
+    $user = User::factory()->deactivatedAt()->create();
+    $originalName = $user->name;
+    $originalPassword = $user->password;
+
+    $this->actingAs($user)->{$method}(route($route), [])
+        ->assertRedirect(route('account.reactivate.show'));
+
+    expect($user->fresh()->name)->toBe($originalName);
+    expect($user->fresh()->password)->toBe($originalPassword);
+    expect($user->fresh()->profile_photo)->toBeNull();
+})->with([
+    'profile read' => ['get', 'profile.edit'],
+    'profile update' => ['patch', 'profile.update'],
+    'photo upload' => ['put', 'profile-photo.update'],
+    'photo removal' => ['delete', 'profile-photo.destroy'],
+    'security read' => ['get', 'security.edit'],
+    'password change' => ['put', 'user-password.update'],
+    'local password creation' => ['post', 'user-password.store'],
+]);
 
 test('profile page exposes only the authenticated user safe profile data', function () {
     $user = User::factory()->create([
@@ -232,4 +316,73 @@ test('correct password must be provided to deactivate account', function () {
         ->assertRedirect(route('profile.edit'));
 
     expect($user->fresh()->account_status->value)->toBe('active');
+});
+
+test('Google-only deactivation requires confirmation for the authenticated identity', function () {
+    $user = User::factory()->googleOnly()->create();
+    $otherUser = User::factory()->googleOnly()->create();
+
+    $this->actingAs($user)->post(route('account.deactivate'), [])->assertSessionHasErrors('account');
+    $this->withSession(['google_sensitive_confirmation_user_id' => $otherUser->id])
+        ->post(route('account.deactivate'), [])->assertSessionHasErrors('account');
+
+    expect($user->fresh()->account_status->value)->toBe('active');
+
+    $this->withSession([
+        'google_sensitive_confirmation_user_id' => $user->id,
+        'authentication_entry.pending' => ['entry' => 'member', 'user_id' => $user->id],
+    ])->post(route('account.deactivate'), ['user_id' => $otherUser->id])
+        ->assertRedirect(route('login'))
+        ->assertSessionMissing('google_sensitive_confirmation_user_id')
+        ->assertSessionMissing('authentication_entry.pending');
+
+    $this->assertGuest();
+    expect($user->fresh()->account_status->value)->toBe('deactivated');
+    expect($otherUser->fresh()->account_status->value)->toBe('active');
+});
+
+test('permanent account deletion rejects an account that is still within its reactivation period', function () {
+    $user = User::factory()->deactivatedAt(now()->subDay())->create();
+
+    $this->actingAs($user)->delete(route('account.permanent-deletion.destroy'), [
+        'password' => 'password',
+        'confirm_permanent_deletion' => true,
+    ])->assertForbidden();
+
+    $this->assertModelExists($user);
+});
+
+test('permanent account deletion requires explicit confirmation and the correct local password', function (array $input, string $error) {
+    $user = User::factory()->deactivatedAt(now()->subDays(31))->create();
+
+    $this->actingAs($user)->delete(route('account.permanent-deletion.destroy'), $input)
+        ->assertSessionHasErrors($error);
+
+    $this->assertModelExists($user);
+})->with([
+    'missing deletion confirmation' => [['password' => 'password'], 'confirm_permanent_deletion'],
+    'incorrect password' => [['password' => 'incorrect', 'confirm_permanent_deletion' => true], 'password'],
+]);
+
+test('Google-only permanent deletion requires matching confirmation and deletes only the authenticated account', function () {
+    $user = User::factory()->googleOnly()->deactivatedAt(now()->subDays(31))->create();
+    $otherUser = User::factory()->googleOnly()->create();
+
+    $this->actingAs($user)->withSession(['google_sensitive_confirmation_user_id' => $otherUser->id])
+        ->delete(route('account.permanent-deletion.destroy'), ['confirm_permanent_deletion' => true])
+        ->assertSessionHasErrors('account');
+
+    $this->assertModelExists($user);
+
+    $this->withSession(['google_sensitive_confirmation_user_id' => $user->id])
+        ->delete(route('account.permanent-deletion.destroy'), [
+            'confirm_permanent_deletion' => true,
+            'user_id' => $otherUser->id,
+        ])->assertRedirect(route('login'))
+        ->assertSessionMissing('google_sensitive_confirmation_user_id');
+
+    $this->assertGuest();
+    $this->assertModelMissing($user);
+    $this->assertModelExists($otherUser);
+    $this->assertDatabaseMissing('user_authentication_identities', ['user_id' => $user->id]);
 });
