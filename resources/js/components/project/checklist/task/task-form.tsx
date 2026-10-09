@@ -47,7 +47,7 @@ export default function TaskForm({
       {/* Title */}
       <div>
         <label htmlFor="title" className="block text-sm font-medium mb-1">
-          Title
+          Judul
         </label>
         <Input
           id="title"
@@ -65,7 +65,7 @@ export default function TaskForm({
       {/* Description */}
       <div>
         <label htmlFor="description" className="block text-sm font-medium mb-1">
-          Description
+          Deskripsi
         </label>
         <Input
           id="description"
@@ -110,7 +110,7 @@ export default function TaskForm({
       {/* Priority */}
       <div>
         <label htmlFor="priority" className="block text-sm font-medium mb-1">
-          Priority
+          Prioritas
         </label>
         <Select
           name="priority"
@@ -135,7 +135,7 @@ export default function TaskForm({
       {/* Due date */}
       <div>
         <label htmlFor="due_date" className="block text-sm font-medium mb-1">
-          Due Date
+          Tenggat Waktu
         </label>
         <Input
           id="due_date"
@@ -165,7 +165,7 @@ export default function TaskForm({
           onClick={close}
           className="hover:text-accent"
         >
-          Cancel
+          Batal
         </Button>
         <Button type="submit">Submit</Button>
       </div>

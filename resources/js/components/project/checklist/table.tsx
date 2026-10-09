@@ -66,7 +66,7 @@ export default function ChecklistTable({ checklists }: ChecklistArrayProps) {
           >
             <div>
               <i className="fa-solid fa-check mr-2"></i>
-              Select All
+              Pilih Semua
             </div>
           </Button>
         </div>
@@ -90,13 +90,13 @@ export default function ChecklistTable({ checklists }: ChecklistArrayProps) {
                 {/* Bungkus teks dengan <div> yang memiliki resize-x */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-100 w-80 px-5 py-3.5">
-                    Title
+                    Judul
                   </div>
                 </th>
 
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-80 px-5 py-3.5">
-                    Description
+                    Deskripsi
                   </div>
                 </th>
 
@@ -108,25 +108,25 @@ export default function ChecklistTable({ checklists }: ChecklistArrayProps) {
 
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-32 w-45 px-5 py-3.5">
-                    Priority
+                    Prioritas
                   </div>
                 </th>
 
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-36 w-45 px-5 py-3.5">
-                    Created Date
+                    Tanggal Dibuat
                   </div>
                 </th>
 
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-36 w-45 px-5 py-3.5">
-                    Due Date
+                    Tenggat Waktu
                   </div>
                 </th>
 
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-45 px-5 py-3.5">
-                    Completed Date
+                    Tanggal Selesai
                   </div>
                 </th>
               </tr>

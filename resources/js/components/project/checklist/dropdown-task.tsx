@@ -1,9 +1,9 @@
 import { Button } from "@/components/ui/button";
-import TaskForm from "@/pages/project/checklist/task-form";
+import TaskForm from "@/components/project/checklist/task/task-form";
 import { TaskItem } from "@/types/project/checklist-task";
 import { ChecklistTableContentProps } from "@/types/project/table-content";
 import { usePage } from "@inertiajs/react";
-import { PanelLeftOpen } from "lucide-react";
+import { Pencil, Trash2Icon } from "lucide-react";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
 import { Input } from "@/components/ui/input";
 
@@ -53,7 +53,7 @@ export default function DropdownTask({
   };
 
   // Handle Open Task Form with Drawer
-  const handleOpenTaskForm = (task: TaskItem): void => {
+  const handleEditTaskForm = (task: TaskItem): void => {
     open<TaskItem>({
       title: task.title,
       description: task.description ?? '━',
@@ -63,6 +63,18 @@ export default function DropdownTask({
           task={task}
         />
       )
+    })
+  }
+
+  /**
+   * Format Date to Indonesia Date format
+   * Example: 09 Jan 2026
+   */
+  const handleDateFormat = (date: Date) => {
+    return date.toLocaleDateString("id-ID", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
     })
   }
 
@@ -84,34 +96,48 @@ export default function DropdownTask({
                     onChange={() => toggleSelect(Number(checklist.checklist_id))}
                   />
                 </td>
+
                 {/* Judul */}
                 <td className="group pl-15 max-w-45 truncate whitespace-nowrap px-5 py-4 text-black font-semibold cursor-pointer">
                   <div className="gap-5 flex flex-row justify-between items-center">
                     <span className="">
                       {task.title || '━'}
                     </span>
-                    {/* Tombol Open */}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="invisible group-hover:visible hover:text-accent text-muted-foreground cursor-pointer"
-                      title="Open Task"
-                      onClick={() => handleOpenTaskForm(task)}
-                      asChild
-                    >
-                      <span>
-                        <PanelLeftOpen className="size-5" />
-                      </span>
-                    </Button>
+                    <div className="gap-2 flex items-center">
+                      {/* Edit Button */}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="invisible group-hover:visible hover:text-accent text-muted-foreground cursor-pointer"
+                        title="Edit Task"
+                        onClick={() => handleEditTaskForm(task)}
+                        asChild
+                      >
+                        <span>
+                          <Pencil className="size-4.5" />
+                        </span>
+                      </Button>
+                      {/* Delete Button */}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="invisible group-hover:visible hover:text-red-500 text-muted-foreground cursor-pointer"
+                        onClick={() => handleDelete(task.task_id)}
+                        title="Hapus Task"
+                      >
+                        <Trash2Icon className="size-4.5" />
+                      </Button>
+                    </div>
                   </div>
                 </td>
+
                 {/* Deskripsi */}
                 <td
                   className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground"
-                  title={task.description ?? ""}
                 >
                   {task.description || "━"}
                 </td>
+
                 {/* Status */}
                 <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground ">
                   <div className={`py-0.5 gap-2 flex items-center justify-center text-white rounded-sm capitalize ${getStatusColor(task.status || "todo")}`}>
@@ -131,7 +157,7 @@ export default function DropdownTask({
                 <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <i className="fa-regular fa-calendar-days fa-fw text-xs" />
-                    <span>{task.created_at.toDateString() || '━'}</span>
+                    <span>{task.created_at ? handleDateFormat(task.created_at) : '━'}</span>
                   </div>
                 </td>
 
@@ -139,7 +165,7 @@ export default function DropdownTask({
                 <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <i className="fa-regular fa-calendar-days fa-fw text-xs" />
-                    <span>{task.due_date?.toDateString() || '━'}</span>
+                    <span>{task.due_date ? handleDateFormat(task.due_date) : '━'}</span>
                   </div>
                 </td>
 
@@ -147,7 +173,7 @@ export default function DropdownTask({
                 <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <i className="fa-regular fa-calendar-days fa-fw text-xs" />
-                    <span>{task.completed_at?.toDateString() || '━'}</span>
+                    <span>{task.completed_at ? handleDateFormat(task.completed_at) : '━'}</span>
                   </div>
                 </td>
               </tr>

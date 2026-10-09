@@ -2,12 +2,12 @@ import { Button } from "@/components/ui/button";
 import { ChecklistArrayProps, ChecklistItem } from "@/types/project/checklist";
 import { ChecklistTableContentProps, SingleTaskTableContentProps, TaskTableContentProps } from "@/types/project/table-content";
 import { Link, router, usePage } from "@inertiajs/react";
-import { ChevronRight, CirclePlus, PanelLeftOpen } from "lucide-react";
+import { ChevronRight, CirclePlus, PanelLeftOpen, Pencil, Trash2Icon } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import ChecklistForm from "@/pages/project/checklist/checklist-form";
+import ChecklistForm from "@/components/project/checklist/checklist-form";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
 import { TaskItem } from "@/types/project/checklist-task";
-import TaskForm from "@/pages/project/checklist/task-form";
+import TaskForm from "@/components/project/checklist/task/task-form";
 
 export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: TaskTableContentProps) {
   // Check if User is Admin
@@ -62,16 +62,15 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
     })
   }
 
-  // Handle Open Task Form with Drawer
-  const handleCreateTaskForm = (): void => {
-    open<TaskItem>({
-      title: 'Create New Task',
-      description: 'Silahkan lengkapi data dibawah untuk membuat task baru',
-      render: ({ close }) => (
-        <TaskForm
-          close={close}
-        />
-      )
+  /**
+   * Format Date to Indonesia Date format
+   * Example: 09 Jan 2026
+   */
+  const handleDateFormat = (date: Date) => {
+    return date.toLocaleDateString("id-ID", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
     })
   }
 
@@ -84,7 +83,7 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
         <tr
           key={task.task_id}
           className={
-            `divide-x divide-border transition-colors hover:bg-muted/30`}
+            `divide-x divide-border transition-colors text-xs hover:bg-muted/30`}
         >
           <td className="w-15 px-5 py-3.5 font-semibold">
             <Input
@@ -95,10 +94,7 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
             />
           </td>
           {/* Nama task */}
-          <td
-            className="group max-w-45 truncate whitespace-nowrap px-5 py-4 font-semibold cursor-pointer"
-            title={task.title}
-          >
+          <td className="group max-w-45 truncate whitespace-nowrap px-5 py-4 font-semibold cursor-pointer">
             <div className="gap-5 flex flex-row justify-between items-center">
               <div className="gap-1 flex items-center">
                 {/* Title & Amount of Task */}
@@ -107,27 +103,35 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
                 </div>
               </div>
               <div className="gap-2 flex flex-row">
-                {/* Tombol Open */}
+                {/* Edit Button */}
                 <Button
                   variant="outline"
                   size="sm"
                   className="invisible group-hover:visible hover:text-accent text-muted-foreground cursor-pointer"
                   onClick={() => handleOpenTaskForm(task)}
-                  title="Open Task"
+                  title="Edit Task"
                 >
-                  <PanelLeftOpen />
+                  <Pencil className="size-4.5" />
+                </Button>
+                {/* Delete Button */}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="invisible group-hover:visible hover:text-red-500 text-muted-foreground cursor-pointer"
+                  onClick={() => handleDelete(task.task_id)}
+                  title="Edit Task"
+                >
+                  <Trash2Icon className="size-4.5" />
                 </Button>
               </div>
             </div>
           </td>
 
           {/* Deskripsi */}
-          <td
-            className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground"
-            title={task.description ?? ""}
-          >
+          <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground">
             {task.description || "━"}
           </td>
+
           {/* Status */}
           <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground ">
             <div className={`py-0.5 gap-2 flex items-center justify-center text-white rounded-sm capitalize ${getStatusColor(task.status || "todo")}`}>
@@ -147,7 +151,7 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
           <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
             <div className="flex items-center gap-2">
               <i className="fa-regular fa-calendar-days fa-fw text-xs" />
-              <span>{task.created_at.toDateString() || '━'}</span>
+              <span>{task.created_at ? handleDateFormat(task.created_at) : "━"}</span>
             </div>
           </td>
 
@@ -155,7 +159,7 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
           <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
             <div className="flex items-center gap-2">
               <i className="fa-regular fa-calendar-days fa-fw text-xs" />
-              <span>{task.due_date?.toDateString() || '━'}</span>
+              <span>{task.due_date ? handleDateFormat(task.due_date) : "━"}</span>
             </div>
           </td>
 
@@ -163,7 +167,7 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
           <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
             <div className="flex items-center gap-2">
               <i className="fa-regular fa-calendar-days fa-fw text-xs" />
-              <span>{task.completed_at?.toDateString() || '━'}</span>
+              <span>{task.completed_at ? handleDateFormat(task.completed_at) : "━"}</span>
             </div>
           </td>
         </tr>
