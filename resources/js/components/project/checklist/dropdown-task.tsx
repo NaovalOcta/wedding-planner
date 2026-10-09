@@ -3,7 +3,7 @@ import TaskForm from "@/components/project/checklist/task/task-form";
 import { TaskItem } from "@/types/project/checklist-task";
 import { TableContentProps } from "@/types/project/table-content";
 import { usePage } from "@inertiajs/react";
-import { Pencil } from "lucide-react";
+import { Pencil, Trash2Icon } from "lucide-react";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
 import { Input } from "@/components/ui/input";
 
@@ -103,19 +103,31 @@ export default function DropdownTask({
                     <span className="">
                       {task.title || '━'}
                     </span>
-                    {/* Edit Button */}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="invisible group-hover:visible hover:text-accent text-muted-foreground cursor-pointer"
-                      title="Edit Task"
-                      onClick={() => handleEditTaskForm(task)}
-                      asChild
-                    >
-                      <span>
-                        <Pencil className="size-4.5" />
-                      </span>
-                    </Button>
+                    <div className="gap-2 flex items-center">
+                      {/* Edit Button */}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="invisible group-hover:visible hover:text-accent text-muted-foreground cursor-pointer"
+                        title="Edit Task"
+                        onClick={() => handleEditTaskForm(task)}
+                        asChild
+                      >
+                        <span>
+                          <Pencil className="size-4.5" />
+                        </span>
+                      </Button>
+                      {/* Delete Button */}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="invisible group-hover:visible hover:text-red-500 text-muted-foreground cursor-pointer"
+                        onClick={() => handleDelete(task.task_id)}
+                        title="Hapus Task"
+                      >
+                        <Trash2Icon className="size-4.5" />
+                      </Button>
+                    </div>
                   </div>
                 </td>
 

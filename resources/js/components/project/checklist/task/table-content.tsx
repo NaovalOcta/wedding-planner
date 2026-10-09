@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { ChecklistArrayProps, ChecklistItem } from "@/types/project/checklist";
 import { TableContentProps, TaskTableContentProps } from "@/types/project/table-content";
 import { Link, router, usePage } from "@inertiajs/react";
-import { ChevronRight, CirclePlus, PanelLeftOpen, Pencil } from "lucide-react";
+import { ChevronRight, CirclePlus, PanelLeftOpen, Pencil, Trash2Icon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import ChecklistForm from "@/components/project/checklist/checklist-form";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
@@ -83,7 +83,7 @@ export default function TaskTableContent({ checklist, selectedIds, toggleSelect,
         <tr
           key={task.task_id}
           className={
-            `divide-x divide-border transition-colors hover:bg-muted/30`}
+            `divide-x divide-border transition-colors text-xs hover:bg-muted/30`}
         >
           <td className="w-15 px-5 py-3.5 font-semibold">
             <Input
@@ -103,7 +103,7 @@ export default function TaskTableContent({ checklist, selectedIds, toggleSelect,
                 </div>
               </div>
               <div className="gap-2 flex flex-row">
-                {/* Tombol Open */}
+                {/* Edit Button */}
                 <Button
                   variant="outline"
                   size="sm"
@@ -112,6 +112,16 @@ export default function TaskTableContent({ checklist, selectedIds, toggleSelect,
                   title="Edit Task"
                 >
                   <Pencil className="size-4.5" />
+                </Button>
+                {/* Delete Button */}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="invisible group-hover:visible hover:text-red-500 text-muted-foreground cursor-pointer"
+                  onClick={() => handleDelete(task.task_id)}
+                  title="Edit Task"
+                >
+                  <Trash2Icon className="size-4.5" />
                 </Button>
               </div>
             </div>

@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { ChecklistItem } from "@/types/project/checklist";
 import { TableContentProps } from "@/types/project/table-content";
 import { Link, usePage } from "@inertiajs/react";
-import { ChevronRight, CirclePlus, PanelLeftOpen, Pencil } from "lucide-react";
+import { ChevronRight, CirclePlus, PanelLeftOpen, Pencil, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import DropdownTask from "./dropdown-task";
 import { Input } from "@/components/ui/input";
@@ -103,7 +103,7 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
         <tr
           key={checklist.checklist_id}
           className={
-            `divide-x divide-border transition-colors hover:bg-muted/30 ${isExpanded ? "bg-muted/20" : ""
+            `divide-x divide-border transition-colors text-xs hover:bg-muted/30 ${isExpanded ? "bg-muted/20" : ""
             }`}
         >
           <td className="w-15 px-5 py-3.5 font-semibold">
@@ -137,14 +137,32 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
                   <ChevronRight className={`size-5 ${isExpanded ? `rotate-90` : ``} transition-all duration-200`} />
                 </Button>
                 {/* Title & Amount of Task */}
-                <div className="flex flex-col item-start">
-                  {checklist.title}
-                  <span className="text-sm font-normal text-muted-foreground">
-                    <span className="capitalize">
-                      {tasks.filter((task) => task.status === "completed").length}
-                    </span>
-                    / {tasks.length} Tasks
-                  </span>
+                <div className="flex flex-col item-start hover:text-accent cursor-pointer">
+                  <Link title="Buka Daftar Task" href={
+                    isAdmin
+                      ? checklist_task({
+                        role: "admin",
+                        id: 1,
+                        checklist_id: Number(checklist.checklist_id)
+                      })
+                      :
+                      checklist_task({
+                        role: "member",
+                        id: 1,
+                        checklist_id: Number(checklist.checklist_id)
+                      })
+                  }>
+                    <div className="flex flex-col">
+                      {checklist.title}
+                      <span className="text-sm font-normal text-muted-foreground">
+                        <span className="capitalize">
+                          {tasks.filter((task) => task.status === "completed").length}
+                        </span>
+                        / {tasks.length} Tasks
+                      </span>
+                    </div>
+                  </Link>
+
                 </div>
               </div>
               <div className="gap-2 flex flex-row">
@@ -173,31 +191,15 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
                 >
                   <Pencil className="size-4.5" />
                 </Button>
-                {/* Open Button */}
+                {/* Delete Button */}
                 <Button
                   variant="outline"
                   size="sm"
-                  className="invisible group-hover:visible hover:text-accent text-muted-foreground cursor-pointer"
-                  title="Buka Daftar Task"
+                  className="invisible group-hover:visible hover:text-red-500 text-muted-foreground cursor-pointer"
+                  onClick={() => handleDelete(checklist.checklist_id)}
+                  title="Hapus Checklist"
                 >
-                  <Link href={
-                    isAdmin
-                      ? checklist_task({
-                        role: "admin",
-                        id: 1,
-                        checklist_id: Number(checklist.checklist_id)
-                      })
-                      :
-                      checklist_task({
-                        role: "member",
-                        id: 1,
-                        checklist_id: Number(checklist.checklist_id)
-                      })
-                  }>
-                    <span>
-                      <PanelLeftOpen className="size-4.5" />
-                    </span>
-                  </Link>
+                  <Trash2Icon className="size-4.5" />
                 </Button>
               </div>
             </div>
