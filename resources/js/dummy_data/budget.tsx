@@ -1,4 +1,4 @@
-import { BudgetItem } from "@/types/project/budget";
+import { BudgetItem, BudgetExpenseItem } from "@/types/project/budget";
 
 export const budgetDummy: BudgetItem[] = [
   {
@@ -34,4 +34,25 @@ export const budgetDummy: BudgetItem[] = [
     },
     notes: "Dekorasi bunga segar dan kayu-kayuan",
   }
+];
+
+export const dummyBudgetPayments: BudgetExpenseItem[] = [
+  {
+    expense_id: 1,
+    budget_id: 1,
+    vendor_name: "Grand Ballroom & Catering Co.",
+    description: "Pendaftaran DP",
+    amount: 10000000,
+    expense_date: new Date("2025-02-01"),
+    payment_status: "paid",
+  },
+  {
+    expense_id: 2,
+    budget_id: 1,
+    vendor_name: "Dekorasi Pelaminan Indah",
+    description: "Pendaftaran DP",
+    amount: 5000000,
+    expense_date: new Date("2025-02-02"),
+    payment_status: "paid",
+  },
 ];

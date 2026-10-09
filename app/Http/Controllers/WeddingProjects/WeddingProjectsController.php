@@ -23,13 +23,13 @@ class WeddingProjectsController extends Controller
    */
   public function create(Request $request): Response
   {
-    if ($this->isAdmin($request)) {
-      return Inertia::render('wedding_projects/admin/create-form', [
-        'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
-        'status' => $request->session()->get('status'),
-      ]);
-    }
-    return Inertia::render('wedding_projects/member/create-form', [
+    // if ($this->isAdmin($request)) {
+    //   return Inertia::render('wedding_projects/admin/create-form', [
+    //     'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
+    //     'status' => $request->session()->get('status'),
+    //   ]);
+    // }
+    return Inertia::render('invited_projects/create-form', [
       'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
       'status' => $request->session()->get('status'),
     ]);

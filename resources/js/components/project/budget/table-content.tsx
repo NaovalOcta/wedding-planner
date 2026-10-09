@@ -1,18 +1,28 @@
 import { Button } from "@/components/ui/button";
 import { BudgetTableContentProps, SingleBudgetTableContentProps } from "@/types/project/table-content";
 import { usePage } from "@inertiajs/react";
-import { PanelLeftOpen } from "lucide-react";
+import { DollarSign, PenBoxIcon, Trash2Icon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
 import BudgetForm from "@/pages/project/budget/budget-form";
 import { BudgetItem } from "@/types/project/budget";
+import DropdownExpense from "./dropdown-expense";
+import { useState } from "react";
 
 export default function BudgetTableContent({ budgets, selectedIds, toggleSelect }: BudgetTableContentProps) {
   // Check if User is Admin
-  const { url } = usePage();
-  const isAdmin = url.startsWith("/admin");
+  // const { url } = usePage();
+  // const isAdmin = url.startsWith("/admin");
   // Used as global state to open drawer for all components
   const { open } = useDrawerForm();
+  // Used as state to expand/close payment dropdown
+  const [expandedBudgetIds, setExpandedBudgetIds] = useState<number[]>([]);
+  // Used to toggle payment dropdown
+  const togglePayment = (id: number) => {
+    setExpandedBudgetIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
 
   const getCategoryIcon = (category: string) => {
     switch (category) {
@@ -38,6 +48,7 @@ export default function BudgetTableContent({ budgets, selectedIds, toggleSelect 
     }
   };
 
+  // Used to delete budget
   const handleDelete = (id: number) => {
     if (window.confirm("Apakah kamu yakin ingin menghapus data ini?")) {
       // TODO: Panggil router.delete() Inertia
@@ -45,7 +56,7 @@ export default function BudgetTableContent({ budgets, selectedIds, toggleSelect 
   };
 
   // Handle Open Budget Form with Drawer
-  const handleOpenBudgetForm = (budget: BudgetItem): void => {
+  const handleEditBudgetForm = (budget: BudgetItem): void => {
     open<BudgetItem>({
       title: budget.name,
       description: '',
@@ -58,19 +69,7 @@ export default function BudgetTableContent({ budgets, selectedIds, toggleSelect 
     })
   }
 
-  // Handle Open Budget Form with Drawer
-  const handleCreateBudgetForm = (): void => {
-    open<BudgetItem>({
-      title: 'Create New Budget',
-      description: 'Silahkan lengkapi data dibawah untuk membuat budget baru',
-      render: ({ close }) => (
-        <BudgetForm
-          close={close}
-        />
-      )
-    })
-  }
-
+  // Used to render budget table content
   const tableBudgetContent = (
     { budget, selectedIds, toggleSelect }: SingleBudgetTableContentProps
   ) => {
@@ -80,7 +79,7 @@ export default function BudgetTableContent({ budgets, selectedIds, toggleSelect 
         <tr
           key={budget.budget_id}
           className={
-            `divide-x divide-border transition-colors hover:bg-muted/30`}
+            `divide-x divide-border transition-colors hover:bg-muted/30 text-xs`}
         >
           <td className="w-15 px-5 py-3.5 font-semibold">
             <Input
@@ -92,28 +91,18 @@ export default function BudgetTableContent({ budgets, selectedIds, toggleSelect 
           </td>
           {/* Name */}
           <td
-            className="group max-w-45 truncate whitespace-nowrap px-5 py-4 font-semibold cursor-pointer"
+            className="max-w-45 truncate whitespace-nowrap px-5 py-4 font-semibold"
             title={budget.name}
           >
             <div className="gap-5 flex flex-row justify-between items-center">
-              <div className="gap-1 flex items-center">
-                {/* Title & Amount of Budget */}
-                <div className="flex flex-col item-start">
-                  {budget.name}
-                </div>
-              </div>
-              <div className="gap-2 flex flex-row">
-                {/* Open Budget */}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="invisible group-hover:visible hover:text-accent text-muted-foreground cursor-pointer"
-                  onClick={() => handleOpenBudgetForm(budget)}
-                  title="Open Budget"
-                >
-                  <PanelLeftOpen />
-                </Button>
-              </div>
+              {budget.name}
+            </div>
+          </td>
+          {/* Category */}
+          <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground ">
+            <div className={`py-0.5 gap-2 flex items-center justify-start text-muted-foreground rounded-sm capitalize`}>
+              {getCategoryIcon(budget.category?.name || '')}
+              {budget.category?.name || '━'}
             </div>
           </td>
           {/* Estimated Amount */}
@@ -137,13 +126,6 @@ export default function BudgetTableContent({ budgets, selectedIds, toggleSelect 
           >
             Rp. {budget.remaining_amount?.toLocaleString('id-ID') || "━"}
           </td>
-          {/* Category */}
-          <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground ">
-            <div className={`py-0.5 gap-2 flex items-center justify-start text-muted-foreground rounded-sm capitalize`}>
-              {getCategoryIcon(budget.category.name) || ''}
-              {budget.category.name || '━'}
-            </div>
-          </td>
           {/* Notes */}
           <td
             className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground"
@@ -151,7 +133,55 @@ export default function BudgetTableContent({ budgets, selectedIds, toggleSelect 
           >
             {budget.notes || "━"}
           </td>
+          <td className="max-w-45 truncate whitespace-nowrap px-5 py-4">
+            <div className="space-x-2">
+              {/* Edit Budget Button */}
+              <Button
+                variant="outline"
+                size="sm"
+                className="hover:text-orange-500 text-muted-foreground cursor-pointer"
+                onClick={() => handleEditBudgetForm(budget)}
+                title="edit Budget"
+              >
+                <PenBoxIcon />
+              </Button>
+              {/* Delete Budget Button */}
+              <Button
+                variant="outline"
+                size="sm"
+                className="hover:text-destructive text-muted-foreground cursor-pointer"
+                onClick={() => handleDelete(Number(budget.budget_id))}
+                title="Hapus Budget"
+              >
+                <Trash2Icon />
+              </Button>
+              {/* Expenses Payment Button */}
+              <Button
+                variant="outline"
+                size="sm"
+                className={`cursor-pointer transition-colors ${expandedBudgetIds.includes(Number(budget.budget_id))
+                  ? "border-primary text-primary bg-primary/5"
+                  : "text-muted-foreground hover:text-accent"
+                  }`}
+                onClick={() => togglePayment(Number(budget.budget_id))}
+                title="Lihat Pembayaran"
+              >
+                <div className="flex items-center">
+                  <DollarSign className="size-4" />
+                  <span className="ml-1.5 font-medium">Pembayaran</span>
+                  <i
+                    className={`fa-solid fa-angle-right ml-2 text-xs transition-transform duration-200 ${expandedBudgetIds.includes(Number(budget.budget_id)) ? "rotate-90" : ""
+                      }`}
+                  />
+                </div>
+              </Button>
+            </div>
+          </td>
         </tr>
+        <DropdownExpense
+          budget={budget}
+          isExpanded={expandedBudgetIds.includes(Number(budget.budget_id))}
+        />
       </>
     )
   }

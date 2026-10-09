@@ -95,38 +95,38 @@ export default function BudgetTable({ budgets }: BudgetArrayItemProps) {
 
                 {/* Bungkus teks dengan <div> yang memiliki resize-x */}
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-100 w-80 px-5 py-3.5">
-                    Name
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-50 w-50 px-5 py-3.5">
+                    Nama Anggaran
                   </div>
                 </th>
-
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-32 w-45 px-5 py-3.5">
-                    Estimated Amount
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-45 w-45 px-5 py-3.5">
+                    Kategori
                   </div>
                 </th>
-
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-32 w-45 px-5 py-3.5">
-                    Total Paid
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-30 px-5 py-3.5">
+                    Estimasi
                   </div>
                 </th>
-
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-32 w-45 px-5 py-3.5">
-                    Remaining Amount
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-30 px-5 py-3.5">
+                    Terbayar
                   </div>
                 </th>
-
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-36 w-45 px-5 py-3.5">
-                    Category
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-30 px-5 py-3.5">
+                    Sisa
                   </div>
                 </th>
-
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-36 w-45 px-5 py-3.5">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-30 px-5 py-3.5">
                     Notes
+                  </div>
+                </th>
+                <th className="p-0 font-semibold">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-70 w-70 px-5 py-3.5">
+                    Aksi
                   </div>
                 </th>
               </tr>

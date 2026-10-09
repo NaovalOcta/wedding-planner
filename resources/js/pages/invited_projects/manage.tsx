@@ -112,11 +112,14 @@ export default function ManageProject() {
         </div>
         <div className="gap-5 flex flex-col md:flex-row items-center justify-between">
           {/* Search Bar */}
-          <SearchBar
-            id="search_bar"
-            name="search_bar"
-            placeholder="Cari project yang anda inginkan..."
-          />
+          <div className="w-full max-w-xl">
+            <SearchBar
+              id="search_bar"
+              name="search_bar"
+              placeholder="Cari project yang anda inginkan..."
+
+            />
+          </div>
           {/* Toggle Switcher View */}
           <ProjectLayoutToggle
             layoutView={layoutView}

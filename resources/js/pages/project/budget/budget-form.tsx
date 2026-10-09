@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { TaskItem } from "@/types/project/checklist-task";
 import { Form } from "@inertiajs/react";
 import { budgetCategoryEnum, BudgetCategoryEnum, BudgetItem } from "@/types/project/budget";
 import { TextArea } from "@/components/ui/input-text-area";
@@ -24,11 +23,11 @@ export default function BudgetForm({
     >
   >({
     name: "",
-    notes: "",
-    estimated_amount: 0,
     category: {
-      name: ""
-    }
+      name: undefined
+    },
+    estimated_amount: 0,
+    notes: "",
   });
 
   /**
@@ -41,17 +40,27 @@ export default function BudgetForm({
       notes: budget?.notes ?? "",
       estimated_amount: budget?.estimated_amount ?? 0,
       category: {
-        name: budget?.category.name ?? ""
+        name: budget?.category.name ?? undefined
       }
     });
   }, [budget]);
+
+  /**
+   * Handle Numeric Input Reformat
+   * Example: 10000 -> 10.000
+   */
+  const handleNumericFormatChange = (value: string) => {
+    const raw = value.replace(/\./g, '');
+    const numeric = raw ? Number(raw) : 0;
+    return numeric;
+  }
 
   return (
     <Form className="p-4 space-y-4" onSubmit={(e) => e.preventDefault()}>
       {/* Name */}
       <div>
         <label htmlFor="name" className="block text-sm font-medium mb-1">
-          Name
+          Nama
         </label>
         <Input
           id="name"
@@ -66,30 +75,10 @@ export default function BudgetForm({
           placeholder="Masukkan nama budget"
         />
       </div>
-      {/* Estimated Amount */}
-      <div>
-        <label htmlFor="estimated_amount" className="block text-sm font-medium mb-1">
-          Estimated Amount
-        </label>
-        <Input
-          id="estimated_amount"
-          name="estimated_amount"
-          type="number"
-          step="10000"
-          value={form.estimated_amount}
-          onChange={
-            (e) => setForm({
-              ...form,
-              estimated_amount: Number(e.target.value)
-            })
-          }
-          placeholder="Masukkan estimasi jumlah"
-        />
-      </div>
       {/* Category */}
       <div>
         <label htmlFor="category" className="block text-sm font-medium mb-1">
-          Category
+          Kategori
         </label>
         <Select
           name="category"
@@ -115,10 +104,32 @@ export default function BudgetForm({
           </SelectContent>
         </Select>
       </div>
+      {/* Estimated Amount */}
+      <div>
+        <label htmlFor="estimated_amount" className="block text-sm font-medium mb-1">
+          Jumlah Estimasi
+        </label>
+        <Input
+          id="estimated_amount"
+          name="estimated_amount"
+          type="text"
+          min="0"
+          step="10000"
+          value={form.estimated_amount ? form.estimated_amount.toLocaleString('id-ID') : ''}
+          onChange={
+            (e) => setForm({
+              ...form,
+              estimated_amount: handleNumericFormatChange(e.target.value)
+            })
+          }
+          placeholder="Masukkan estimasi jumlah"
+        />
+
+      </div>
       {/* Notes */}
       <div>
         <label htmlFor="notes" className="block text-sm font-medium mb-1">
-          Notes
+          Catatan
         </label>
         <TextArea
           id="notes"
@@ -141,7 +152,7 @@ export default function BudgetForm({
           onClick={close}
           className="hover:text-accent"
         >
-          Cancel
+          Batal
         </Button>
         <Button type="submit">Submit</Button>
       </div>

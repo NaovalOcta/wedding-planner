@@ -1,5 +1,4 @@
 export const taskStatusEnum = [
-  "",
   "todo",
   "in progress",
   "completed",
@@ -12,8 +11,8 @@ export type TaskItem = {
   title: string
   description?: string | null
   due_date?: Date
-  status?: "" | "todo" | "in progress" | "completed" | "canceled"
-  priority?: "" | "low" | "medium" | "high"
+  status?: undefined | "todo" | "in progress" | "completed" | "canceled"
+  priority?: undefined | "low" | "medium" | "high"
   completed_at?: Date
   created_at: Date
   updated_at: Date
