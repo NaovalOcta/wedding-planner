@@ -1,15 +1,15 @@
 import { Button } from "@/components/ui/button";
-import { ChecklistArrayProps, ChecklistItem } from "@/types/project/checklist";
+import { ChecklistItem } from "@/types/project/checklist";
 import { TableContentProps } from "@/types/project/table-content";
-import { Link, router, usePage } from "@inertiajs/react";
+import { Link, usePage } from "@inertiajs/react";
 import { ChevronRight, CirclePlus, PanelLeftOpen, Pencil } from "lucide-react";
 import { useState } from "react";
 import DropdownTask from "./dropdown-task";
 import { Input } from "@/components/ui/input";
-import ChecklistForm from "@/pages/project/checklist/checklist-form";
+import ChecklistForm from "@/components/project/checklist/checklist-form";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
 import { TaskItem } from "@/types/project/checklist-task";
-import TaskForm from "@/pages/project/checklist/task-form";
+import TaskForm from "@/components/project/checklist/task/task-form";
 import { ChecklistTableProps } from "@/types/project/checklist";
 import { task as checklist_task } from "@/routes/project/checklist";
 
@@ -22,6 +22,7 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
   // Used as global state to open drawer for all components
   const { open } = useDrawerForm();
 
+  // Used to color the tag
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'todo':
@@ -36,6 +37,7 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
     }
   };
 
+  // Calculate Checklist Progress
   const checkChecklistProgress = (checklist: ChecklistItem) => {
     const tasks = checklist.tasks ?? [];
     const totalTasks = tasks.length;
@@ -50,6 +52,7 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
     }
   }
 
+  // Used to open and close the dropdown task
   const toggleDropdown = (id: number) => {
     setExpandedIds((prev) =>
       prev.includes(id)
@@ -58,6 +61,7 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
     );
   };
 
+  // Used to delete checklist
   const handleDelete = (id: number) => {
     if (window.confirm("Apakah kamu yakin ingin menghapus data ini?")) {
       // TODO: Panggil router.delete() Inertia
@@ -96,7 +100,6 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
   ) => {
     return (
       <>
-        {/* Baris Checklist */}
         <tr
           key={checklist.checklist_id}
           className={
@@ -111,14 +114,14 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
               onChange={() => toggleSelect(Number(checklist.checklist_id))}
             />
           </td>
-          {/* Nama Checklist */}
+          {/* Name */}
           <td
             className="group max-w-45 truncate whitespace-nowrap px-5 py-4 font-semibold cursor-pointer"
-            title={checklist.title}
+            title={checklist.title || ""}
           >
             <div className="gap-5 flex flex-row justify-between items-center">
               <div className="gap-1 flex items-center">
-                {/* Tombol Dropdown */}
+                {/* Dropdown Button */}
                 <Button
                   variant="action"
                   size="icon"
@@ -151,12 +154,12 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
                     variant="outline"
                     size="sm"
                     className="invisible group-hover:visible hover:text-emerald-500 text-muted-foreground cursor-pointer"
-                    title="Add Task"
+                    title="Tambahkan Task"
                     onClick={handleCreateTaskForm}
                     asChild
                   >
                     <span>
-                      <CirclePlus className="size-5" />
+                      <CirclePlus className="size-4.5" />
                     </span>
                   </Button>
                 )}
@@ -168,14 +171,14 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
                   onClick={() => handleOpenChecklistForm(checklist)}
                   title="Edit Checklist"
                 >
-                  <Pencil />
+                  <Pencil className="size-4.5" />
                 </Button>
                 {/* Open Button */}
                 <Button
                   variant="outline"
                   size="sm"
                   className="invisible group-hover:visible hover:text-accent text-muted-foreground cursor-pointer"
-                  title="Open Checklist"
+                  title="Buka Daftar Task"
                 >
                   <Link href={
                     isAdmin
@@ -192,11 +195,10 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
                       })
                   }>
                     <span>
-                      <PanelLeftOpen className="size-5" />
+                      <PanelLeftOpen className="size-4.5" />
                     </span>
                   </Link>
                 </Button>
-
               </div>
             </div>
           </td>
@@ -204,13 +206,16 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
           {/* Deskripsi */}
           <td
             className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground"
-            title={checklist.description ?? ""}
+            title={checklist.description || ""}
           >
             {checklist.description || "-"}
           </td>
 
           {/* Status */}
-          <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground ">
+          <td
+            className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground "
+            title={`${checkChecklistProgress(checklist) || ""}`}
+          >
             <div className={`py-0.5 gap-2 flex items-center justify-center text-white rounded-sm capitalize ${getStatusColor(checkChecklistProgress(checklist))}`}>
               {checkChecklistProgress(checklist)}
             </div>
@@ -225,7 +230,11 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
           <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
             <div className="flex items-center gap-2">
               <i className="fa-regular fa-calendar-days fa-fw text-xs" />
-              <span>{checklist.createdAt?.toDateString()}</span>
+              <span>{checklist.createdAt?.toLocaleDateString("id-ID", {
+                year: "numeric",
+                month: "short",
+                day: "numeric",
+              }) || "━"}</span>
             </div>
           </td>
 

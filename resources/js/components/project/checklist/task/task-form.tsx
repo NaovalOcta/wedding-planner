@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { TaskItem } from "@/types/project/checklist-task";
+import { TaskItem, taskStatusEnum } from "@/types/project/checklist-task";
 import { Form } from "@inertiajs/react";
 
 type TaskFormProps = {
@@ -23,8 +23,8 @@ export default function TaskForm({
   >({
     title: "",
     description: "",
-    status: "",
-    priority: "",
+    status: undefined,
+    priority: undefined,
     due_date: undefined,
   });
 
@@ -36,8 +36,8 @@ export default function TaskForm({
     setForm({
       title: task?.title ?? "",
       description: task?.description ?? "",
-      status: task?.status ?? "",
-      priority: task?.priority ?? "",
+      status: task?.status ?? undefined,
+      priority: task?.priority ?? undefined,
       due_date: task?.due_date,
     });
   }, [task]);
@@ -47,7 +47,7 @@ export default function TaskForm({
       {/* Title */}
       <div>
         <label htmlFor="title" className="block text-sm font-medium mb-1">
-          Title
+          Judul
         </label>
         <Input
           id="title"
@@ -65,7 +65,7 @@ export default function TaskForm({
       {/* Description */}
       <div>
         <label htmlFor="description" className="block text-sm font-medium mb-1">
-          Description
+          Deskripsi
         </label>
         <Input
           id="description"
@@ -95,21 +95,22 @@ export default function TaskForm({
             })
           }
         >
-          <SelectTrigger className="w-full hover:border-accent cursor-pointer">
+          <SelectTrigger className="w-full hover:border-accent capitalize cursor-pointer">
             <SelectValue placeholder="Pilih status" />
           </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="todo">Todo</SelectItem>
-            <SelectItem value="in progress">In Progress</SelectItem>
-            <SelectItem value="completed">Completed</SelectItem>
-            <SelectItem value="canceled">Canceled</SelectItem>
+          <SelectContent className="capitalize">
+            {taskStatusEnum.map((status) => (
+              <SelectItem key={status} value={status}>
+                {status}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
       {/* Priority */}
       <div>
         <label htmlFor="priority" className="block text-sm font-medium mb-1">
-          Priority
+          Prioritas
         </label>
         <Select
           name="priority"
@@ -134,7 +135,7 @@ export default function TaskForm({
       {/* Due date */}
       <div>
         <label htmlFor="due_date" className="block text-sm font-medium mb-1">
-          Due Date
+          Tenggat Waktu
         </label>
         <Input
           id="due_date"
@@ -164,7 +165,7 @@ export default function TaskForm({
           onClick={close}
           className="hover:text-accent"
         >
-          Cancel
+          Batal
         </Button>
         <Button type="submit">Submit</Button>
       </div>
