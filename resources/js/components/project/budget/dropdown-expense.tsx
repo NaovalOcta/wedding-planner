@@ -132,11 +132,11 @@ export default function DropdownExpense({
                 {/* Table Header */}
                 <thead className="border-b border-border bg-muted/50 text-muted-foreground uppercase font-semibold">
                   <tr className="divide-x divide-border">
-                    <th className="px-4 py-3">Nama Vendor</th>
-                    <th className="px-4 py-3">Deskripsi</th>
-                    <th className="px-4 py-3">Jumlah Pembayaran</th>
-                    <th className="px-4 py-3">Tanggal</th>
-                    <th className="px-4 py-3 text-center w-28">Aksi</th>
+                    <th className="px-4 py-3">Vendor Name</th>
+                    <th className="px-4 py-3">Description</th>
+                    <th className="px-4 py-3">Payment Amount</th>
+                    <th className="px-4 py-3">Expense Date</th>
+                    <th className="px-4 py-3 text-center w-28">Action</th>
                   </tr>
                 </thead>
                 {/* Table Content */}

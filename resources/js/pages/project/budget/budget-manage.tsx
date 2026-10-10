@@ -157,7 +157,7 @@ export default function ManageBudget() {
                   </div>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all" className="cursor-pointer">Semua</SelectItem>
+                  <SelectItem value="all" className="cursor-pointer">All</SelectItem>
                   {categories.map((category) => (
                     <SelectItem
                       key={category}
@@ -212,9 +212,9 @@ export default function ManageBudget() {
                   </div>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all" className="cursor-pointer">Semua</SelectItem>
-                  <SelectItem value="name_asc" className="cursor-pointer">Nama (A - Z)</SelectItem>
-                  <SelectItem value="name_desc" className="cursor-pointer">Nama (Z - A)</SelectItem>
+                  <SelectItem value="all" className="cursor-pointer">All</SelectItem>
+                  <SelectItem value="name_asc" className="cursor-pointer">Name (A - Z)</SelectItem>
+                  <SelectItem value="name_desc" className="cursor-pointer">Name (Z - A)</SelectItem>
                   <SelectItem value="estimated_amount_asc" className="cursor-pointer">Jumlah Estimasi (Asc)</SelectItem>
                   <SelectItem value="estimated_amount_desc" className="cursor-pointer">Jumlah Estimasi (Desc)</SelectItem>
                   <SelectItem value="total_paid_asc" className="cursor-pointer">Total Terbayar (Asc)</SelectItem>

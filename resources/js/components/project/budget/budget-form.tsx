@@ -60,7 +60,7 @@ export default function BudgetForm({
       {/* Name */}
       <div>
         <label htmlFor="name" className="block text-sm font-medium mb-1">
-          Nama
+          Budget Name
         </label>
         <Input
           id="name"
@@ -78,7 +78,7 @@ export default function BudgetForm({
       {/* Category */}
       <div>
         <label htmlFor="category" className="block text-sm font-medium mb-1">
-          Kategori
+          Category
         </label>
         <Select
           name="category"
@@ -107,7 +107,7 @@ export default function BudgetForm({
       {/* Estimated Amount */}
       <div>
         <label htmlFor="estimated_amount" className="block text-sm font-medium mb-1">
-          Jumlah Estimasi
+          Estimated Amount
         </label>
         <Input
           id="estimated_amount"
@@ -129,7 +129,7 @@ export default function BudgetForm({
       {/* Notes */}
       <div>
         <label htmlFor="notes" className="block text-sm font-medium mb-1">
-          Catatan
+          Notes
         </label>
         <TextArea
           id="notes"
@@ -152,7 +152,7 @@ export default function BudgetForm({
           onClick={close}
           className="hover:text-accent"
         >
-          Batal
+          Cancel
         </Button>
         <Button type="submit">Submit</Button>
       </div>

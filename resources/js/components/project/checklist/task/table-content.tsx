@@ -116,8 +116,8 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
                   variant="outline"
                   size="sm"
                   className="invisible group-hover:visible hover:text-red-500 text-muted-foreground cursor-pointer"
-                  onClick={() => handleDelete(task.checklist_id)}
-                  title="Hapus Checklist"
+                  onClick={() => handleDelete(task.task_id)}
+                  title="Hapus Task"
                 >
                   <Trash2Icon className="size-4.5" />
                 </Button>

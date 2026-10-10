@@ -1,6 +1,5 @@
 import { Button } from "@/components/ui/button";
 import { BudgetTableContentProps, SingleBudgetTableContentProps } from "@/types/project/table-content";
-import { usePage } from "@inertiajs/react";
 import { DollarSign, PenBoxIcon, Trash2Icon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useDrawerForm } from "@/hooks/use-drawer-form";

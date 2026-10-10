@@ -96,27 +96,27 @@ export default function BudgetTable({ budgets }: BudgetArrayItemProps) {
                 {/* Bungkus teks dengan <div> yang memiliki resize-x */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-50 w-50 px-5 py-3.5">
-                    Nama Anggaran
+                    Budget Name
                   </div>
                 </th>
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-45 w-45 px-5 py-3.5">
-                    Kategori
+                    Category
                   </div>
                 </th>
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-30 px-5 py-3.5">
-                    Estimasi
+                    Estimation Amount
                   </div>
                 </th>
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-30 px-5 py-3.5">
-                    Terbayar
+                    Total Paid
                   </div>
                 </th>
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-30 px-5 py-3.5">
-                    Sisa
+                    Remaining Amount
                   </div>
                 </th>
                 <th className="p-0 font-semibold">
@@ -126,7 +126,7 @@ export default function BudgetTable({ budgets }: BudgetArrayItemProps) {
                 </th>
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-70 w-70 px-5 py-3.5">
-                    Aksi
+                    Action
                   </div>
                 </th>
               </tr>

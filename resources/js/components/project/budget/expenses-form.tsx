@@ -55,7 +55,7 @@ export default function ExpensesForm({
       {/* Name */}
       <div>
         <label htmlFor="vendor_name" className="block text-sm font-medium mb-1">
-          Nama Vendor
+          Vendor Name
         </label>
         <Input
           id="vendor_name"
@@ -73,7 +73,7 @@ export default function ExpensesForm({
       {/* Expense Date */}
       <div>
         <label htmlFor="expense_date" className="block text-sm font-medium mb-1">
-          Tanggal Pembayaran
+          Expense Date
         </label>
         <Input
           id="expense_date"
@@ -91,7 +91,7 @@ export default function ExpensesForm({
       {/* Description */}
       <div>
         <label htmlFor="description" className="block text-sm font-medium mb-1">
-          Deskripsi
+          Description
         </label>
         <TextArea
           id="description"
@@ -109,7 +109,7 @@ export default function ExpensesForm({
       {/* Amount */}
       <div>
         <label htmlFor="amount" className="block text-sm font-medium mb-1">
-          Jumlah Pembayaran
+          Payment Amount
         </label>
         <Input
           id="amount"
@@ -135,7 +135,7 @@ export default function ExpensesForm({
           onClick={close}
           className="hover:text-accent"
         >
-          Batal
+          Cancel
         </Button>
         <Button type="submit">Submit</Button>
       </div>

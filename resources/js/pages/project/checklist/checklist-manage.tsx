@@ -90,15 +90,15 @@ export default function ManageChecklist() {
                   </div>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all" className="cursor-pointer">Semua</SelectItem>
-                  <SelectItem value="name_asc" className="cursor-pointer">Nama (A - Z)</SelectItem>
-                  <SelectItem value="name_desc" className="cursor-pointer">Nama (Z - A)</SelectItem>
-                  <SelectItem value="newest" className="cursor-pointer">Tanggal (Terbaru)</SelectItem>
-                  <SelectItem value="oldest" className="cursor-pointer">Tanggal (Terlama)</SelectItem>
-                  <SelectItem value="due_date_asc" className="cursor-pointer">Tenggat Waktu (Asc)</SelectItem>
-                  <SelectItem value="due_date_desc" className="cursor-pointer">Tenggat Waktu (Desc)</SelectItem>
-                  <SelectItem value="priority_asc" className="cursor-pointer">Prioritas (Asc)</SelectItem>
-                  <SelectItem value="priority_desc" className="cursor-pointer">Prioritas (Desc)</SelectItem>
+                  <SelectItem value="all" className="cursor-pointer">All</SelectItem>
+                  <SelectItem value="name_asc" className="cursor-pointer">Name (A - Z)</SelectItem>
+                  <SelectItem value="name_desc" className="cursor-pointer">Name (Z - A)</SelectItem>
+                  <SelectItem value="newest" className="cursor-pointer">Date (Newest)</SelectItem>
+                  <SelectItem value="oldest" className="cursor-pointer">Date (Oldest)</SelectItem>
+                  <SelectItem value="due_date_asc" className="cursor-pointer">Due Date (Asc)</SelectItem>
+                  <SelectItem value="due_date_desc" className="cursor-pointer">Due Date (Desc)</SelectItem>
+                  <SelectItem value="priority_asc" className="cursor-pointer">Priority (Asc)</SelectItem>
+                  <SelectItem value="priority_desc" className="cursor-pointer">Priority (Desc)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
