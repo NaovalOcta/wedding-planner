@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { BudgetItem, BudgetExpenseItem } from "@/types/project/budget";
 import { dummyBudgetPayments } from "@/dummy_data/budget";
 import { Plus, PenBoxIcon, Trash2Icon, Wallet, Receipt } from "lucide-react";
-import ExpensesForm from "@/pages/project/budget/expenses-form";
+import ExpensesForm from "@/components/project/budget/expenses-form";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
 
 interface DropdownExpenseProps {
@@ -194,7 +194,6 @@ export default function DropdownExpense({
               </table>
             </div>
           </div>
-
         </div>
       </td>
     </tr>

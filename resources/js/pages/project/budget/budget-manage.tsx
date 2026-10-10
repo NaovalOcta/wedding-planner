@@ -2,18 +2,64 @@ import { Head, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { SearchBar } from '@/components/search-bar';
 import { Select, SelectContent, SelectItem } from '@/components/ui/select';
-import { SelectTrigger, SelectValue } from '@radix-ui/react-select';
-import { ArrowUpDown, Filter } from 'lucide-react';
+import { SelectSeparator, SelectTrigger, SelectValue } from '@radix-ui/react-select';
+import { ArrowUpDown, Filter, Plus } from 'lucide-react';
 import { useDrawerForm } from '@/hooks/use-drawer-form';
-import BudgetForm from './budget-form';
+import BudgetForm from '../../../components/project/budget/budget-form';
 import BudgetTable from '@/components/project/budget/table';
 import { budgetDummy } from '@/dummy_data/budget';
 import { BudgetItem } from '@/types/project/budget';
-import { Progress } from 'radix-ui';
+import { useState } from 'react';
+import { Input } from '@/components/ui/input';
+
+const INITIAL_CATEGORIES = [
+  'venue',
+  'decoration',
+  'catering',
+  'outfit',
+  'invitation',
+  'souvenir',
+  'entertainment',
+  'other',
+];
 
 export default function ManageBudget() {
   // Used as global state to open drawer for all components
   const { open } = useDrawerForm();
+  // State for Handling Filter Category
+  const [categories, setCategories] = useState<string[]>(INITIAL_CATEGORIES);
+  // State for Handling Selected Category 
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  // State for Handling New Category Input
+  const [newCategory, setNewCategory] = useState<string>('');
+
+  // Handler for Adding New Category
+  const handleAddNewCategory = () => {
+    const trimmedNewCat = newCategory.trim();
+    if (!trimmedNewCat) return;
+    // Check if Category Already Exist (Case Insensitive)
+    const exists = categories.some(
+      (cat) => cat.toLowerCase() === trimmedNewCat.toLowerCase()
+    );
+    if (!exists) {
+      const formattedCategory = trimmedNewCat.toLowerCase();
+      // Add Category to the List
+      setCategories((prev) => [...prev, formattedCategory]);
+      // Automatically Select the New Category
+      setSelectedCategory(formattedCategory);
+    } else {
+      // If Category Already Exist, Select It
+      setSelectedCategory(trimmedNewCat.toLowerCase());
+    }
+    // Reset input
+    setNewCategory('');
+  };
+
+  // Filter list budget based on selected category
+  const filteredBudgets = budgetDummy.filter((item) => {
+    if (selectedCategory === 'all') return true;
+    return item.category?.name?.toLowerCase() === selectedCategory.toLowerCase();
+  });
 
   // Handle Create Form with Drawer
   const handleCreateWithDrawer = (): void => {
@@ -99,23 +145,60 @@ export default function ManageBudget() {
           <div className="w-auto gap-5 flex flex-col sm:flex-row items-start sm:items-center ">
             {/* Filter */}
             <div className="w-full min-w-0 sm:min-w-55 max-w-55 gap-2 flex items-start">
-              <Select name="filter_status">
-                <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
+              <Select
+                name="filter_status"
+                value={selectedCategory}
+                onValueChange={(value) => setSelectedCategory(value)}
+              >
+                <SelectTrigger className="w-full px-4 py-2 capitalize text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <div className="w-full gap-5 flex justify-between items-center ">
                     <SelectValue placeholder="Filter" />
                     <Filter className="size-5" />
                   </div>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all" className="cursor-pointer">All</SelectItem>
-                  <SelectItem value="venue" className="cursor-pointer">Venue</SelectItem>
-                  <SelectItem value="decoration" className="cursor-pointer">Decoration</SelectItem>
-                  <SelectItem value="catering" className="cursor-pointer">Catering</SelectItem>
-                  <SelectItem value="outfit" className="cursor-pointer">Outfit</SelectItem>
-                  <SelectItem value="invitation" className="cursor-pointer">Invitation</SelectItem>
-                  <SelectItem value="souvenir" className="cursor-pointer">Souvenir</SelectItem>
-                  <SelectItem value="entertainment" className="cursor-pointer">Entertainment</SelectItem>
-                  <SelectItem value="other" className="cursor-pointer">Other</SelectItem>
+                  <SelectItem value="all" className="cursor-pointer">Semua</SelectItem>
+                  {categories.map((category) => (
+                    <SelectItem
+                      key={category}
+                      value={category}
+                      className="capitalize cursor-pointer"
+                    >
+                      {category}
+                    </SelectItem>
+                  ))}
+                  <SelectSeparator className="my-1.5" />
+                  {/* New Category Input Section */}
+                  <div
+                    className="p-1.5"
+                    // Prevent Radix from closing menu or stealing focus
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {/* New Category Input */}
+                    <div className="relative flex items-center">
+                      <Plus className="absolute left-2.5 size-3.5 text-muted-foreground pointer-events-none" />
+                      <Input
+                        type="text"
+                        placeholder="Tambah kategori..."
+                        value={newCategory}
+                        onChange={(e) => setNewCategory(e.target.value)}
+                        onKeyDown={(e) => {
+                          e.stopPropagation();
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddNewCategory();
+                          }
+                        }}
+                        className="pl-8 pr-2 text-xs"
+                      />
+                    </div>
+                    {/* Text Hint  */}
+                    <p className="text-xs text-muted-foreground/80 mt-1 px-1">
+                      Tekan {' '}
+                      <kbd className="font-semibold text-foreground">Enter </kbd>
+                      untuk menyimpan
+                    </p>
+                  </div>
                 </SelectContent>
               </Select>
             </div>
@@ -145,7 +228,7 @@ export default function ManageBudget() {
         </div>
         {/* Main Content Section */}
         <BudgetTable
-          budgets={budgetDummy}
+          budgets={filteredBudgets}
         />
       </div>
     </>

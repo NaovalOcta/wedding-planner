@@ -27,7 +27,7 @@ Route::get('/member/invited-projects/manage/create', [WeddingProjectsController:
 Route::delete('/member/invited-projects/manage/delete/{id}', [WeddingProjectsController::class, 'delete'])->name('member.invited_projects.delete');
 
 Route::middleware(['auth', 'verified'])->group(function () {  
-  // // ADMIN
+  // ADMIN
   Route::inertia('/admin/manage-project', 'wedding_projects/admin/manage-project')->name('admin.manage_project');
   Route::get('/admin/manage-project/create', [WeddingProjectsController::class, 'create'])->name('admin.manage_project.create');
   Route::get('/admin/manage-project/edit/{id}', [WeddingProjectsController::class, 'edit'])->name('admin.manage_project.edit');

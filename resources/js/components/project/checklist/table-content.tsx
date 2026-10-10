@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { ChecklistItem } from "@/types/project/checklist";
 import { Link, usePage } from "@inertiajs/react";
-import { ChevronRight, CirclePlus, PanelLeftOpen, Pencil } from "lucide-react";
+import { ChevronRight, CirclePlus, Pencil, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import DropdownTask from "./dropdown-task";
 import { Input } from "@/components/ui/input";
@@ -162,7 +162,6 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
                       </span>
                     </div>
                   </Link>
-
                 </div>
               </div>
               <div className="gap-2 flex flex-row">

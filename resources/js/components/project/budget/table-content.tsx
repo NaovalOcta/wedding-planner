@@ -4,7 +4,7 @@ import { usePage } from "@inertiajs/react";
 import { DollarSign, PenBoxIcon, Trash2Icon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
-import BudgetForm from "@/pages/project/budget/budget-form";
+import BudgetForm from "@/components/project/budget/budget-form";
 import { BudgetItem } from "@/types/project/budget";
 import DropdownExpense from "./dropdown-expense";
 import { useState } from "react";
@@ -180,7 +180,9 @@ export default function BudgetTableContent({ budgets, selectedIds, toggleSelect 
         </tr>
         <DropdownExpense
           budget={budget}
-          isExpanded={expandedBudgetIds.includes(Number(budget.budget_id))}
+          isExpanded={expandedBudgetIds.includes(
+            Number(budget.budget_id))
+          }
         />
       </>
     )
