@@ -40,7 +40,7 @@ export default function ChecklistForm({
       {/* Title */}
       <div>
         <label htmlFor="title" className="block text-sm font-medium mb-1">
-          Judul
+          Title
         </label>
         <Input
           id="title"
@@ -58,7 +58,7 @@ export default function ChecklistForm({
       {/* Description */}
       <div>
         <label htmlFor="description" className="block text-sm font-medium mb-1">
-          Deskripsi
+          Description
         </label>
         <Input
           id="description"
@@ -81,7 +81,7 @@ export default function ChecklistForm({
           onClick={close}
           className="hover:text-accent"
         >
-          Batal
+          Cancel
         </Button>
         <Button type="submit">Submit</Button>
       </div>

@@ -62,9 +62,9 @@ export default function ManageChecklist() {
             <div className="w-full min-w-0 sm:min-w-55 max-w-55 gap-2 flex items-start">
               <Select name="filter_status">
                 <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
-                  <div className="w-full gap-5 flex justify-between items-center ">
+                  <div className="w-full gap-5 flex justify-between items-center">
                     <SelectValue placeholder="Filter" />
-                    <Filter className="size-5" />
+                    <Filter className="size-4.5" />
                   </div>
                 </SelectTrigger>
                 <SelectContent>
@@ -86,7 +86,7 @@ export default function ManageChecklist() {
                 <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <div className="gap-5 flex justify-between items-center">
                     <SelectValue placeholder="Sort By" />
-                    <ArrowUpDown className="size-5" />
+                    <ArrowUpDown className="size-4.5" />
                   </div>
                 </SelectTrigger>
                 <SelectContent>

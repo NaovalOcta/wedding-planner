@@ -5,10 +5,10 @@ import { ChevronRight, CirclePlus, Pencil, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import DropdownTask from "./dropdown-task";
 import { Input } from "@/components/ui/input";
-import ChecklistForm from "@/components/project/checklist/checklist-form";
+import ChecklistForm from "./checklist-form";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
 import { TaskItem } from "@/types/project/checklist-task";
-import TaskForm from "@/components/project/checklist/task/task-form";
+import TaskForm from "./task/task-form";
 import { ChecklistTableProps } from "@/types/project/checklist";
 import { task as checklist_task } from "@/routes/project/checklist";
 import { ChecklistTableContentProps } from "@/types/project/table-content";
@@ -134,7 +134,7 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
                     toggleDropdown(Number(checklist.checklist_id))
                   }
                 >
-                  <ChevronRight className={`size-5 ${isExpanded ? `rotate-90` : ``} transition-all duration-200`} />
+                  <ChevronRight className={`size-4.5 ${isExpanded ? `rotate-90` : ``} transition-all duration-200`} />
                 </Button>
                 {/* Title & Amount of Task */}
                 <div className="flex flex-col item-start hover:text-accent cursor-pointer">
@@ -154,7 +154,7 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
                   }>
                     <div className="flex flex-col">
                       {checklist.title}
-                      <span className="text-sm font-normal text-muted-foreground">
+                      <span className="font-normal text-muted-foreground">
                         <span className="capitalize">
                           {tasks.filter((task) => task.status === "completed").length}
                         </span>

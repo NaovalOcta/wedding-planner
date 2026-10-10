@@ -3,7 +3,7 @@ import TaskForm from "@/components/project/checklist/task/task-form";
 import { TaskItem } from "@/types/project/checklist-task";
 import { ChecklistTableContentProps } from "@/types/project/table-content";
 import { usePage } from "@inertiajs/react";
-import { Pencil, Trash2Icon } from "lucide-react";
+import { PanelLeftOpen, Pencil, Trash2Icon } from "lucide-react";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
 import { Input } from "@/components/ui/input";
 
@@ -85,9 +85,11 @@ export default function DropdownTask({
         <>
           {tasks.map((task, index) => (
             <>
-              {/* Baris Checklist */}
-              <tr key={index} className="divide-x divide-border border-l-2 border-primary/40 bg-stone-200/60">
-                {/* Checkbox Kosong */}
+              {/* Checklist Row */}
+              <tr
+                key={index}
+                className="divide-x divide-border text-xs border-l-2 border-primary/40 bg-stone-200/60">
+                {/* Empty Checkbox */}
                 <td className="w-15 px-5 py-3.5 font-semibold">
                   <Input
                     type="checkbox"
@@ -96,14 +98,13 @@ export default function DropdownTask({
                     onChange={() => toggleSelect(Number(checklist.checklist_id))}
                   />
                 </td>
-
-                {/* Judul */}
+                {/* Title */}
                 <td className="group pl-15 max-w-45 truncate whitespace-nowrap px-5 py-4 text-black font-semibold cursor-pointer">
                   <div className="gap-5 flex flex-row justify-between items-center">
                     <span className="">
                       {task.title || '━'}
                     </span>
-                    <div className="gap-2 flex items-center">
+                    <div className="space-x-2">
                       {/* Edit Button */}
                       <Button
                         variant="outline"
@@ -130,7 +131,6 @@ export default function DropdownTask({
                     </div>
                   </div>
                 </td>
-
                 {/* Deskripsi */}
                 <td
                   className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground"
@@ -153,7 +153,7 @@ export default function DropdownTask({
                   </span>
                 </td>
 
-                {/* Tanggal Dibuat */}
+                {/* Created Date */}
                 <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <i className="fa-regular fa-calendar-days fa-fw text-xs" />
@@ -161,7 +161,7 @@ export default function DropdownTask({
                   </div>
                 </td>
 
-                {/* Tanggal Deadline */}
+                {/* Due Date */}
                 <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <i className="fa-regular fa-calendar-days fa-fw text-xs" />
@@ -169,7 +169,7 @@ export default function DropdownTask({
                   </div>
                 </td>
 
-                {/* Tanggal Diselesaikan */}
+                {/* Completed Date */}
                 <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <i className="fa-regular fa-calendar-days fa-fw text-xs" />

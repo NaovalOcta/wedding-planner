@@ -81,7 +81,7 @@ export default function ChecklistTable({ checklists }: ChecklistArrayProps) {
                 <th className="w-15 px-5 py-3.5 font-semibold">
                   <Input
                     type="checkbox"
-                    className="max-w-4 h-4 accent-primary cursor-pointer"
+                    className="max-w-4 h-4 accent-primary  cursor-pointer"
                     checked={allChecked}
                     onChange={e => handleSelectAll(e.target.checked)}
                   />
@@ -89,44 +89,44 @@ export default function ChecklistTable({ checklists }: ChecklistArrayProps) {
 
                 {/* Bungkus teks dengan <div> yang memiliki resize-x */}
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-100 w-80 px-5 py-3.5">
-                    Judul
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-85 w-85 px-5 py-3.5">
+                    Title
                   </div>
                 </th>
 
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-80 px-5 py-3.5">
-                    Deskripsi
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-50 px-5 py-3.5">
+                    Description
                   </div>
                 </th>
 
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-32 w-45 px-5 py-3.5">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-35 w-35 px-5 py-3.5">
                     Status
                   </div>
                 </th>
 
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-32 w-45 px-5 py-3.5">
-                    Prioritas
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-30 px-5 py-3.5">
+                    Priority
                   </div>
                 </th>
 
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-36 w-45 px-5 py-3.5">
-                    Tanggal Dibuat
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
+                    Created Date
                   </div>
                 </th>
 
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-36 w-45 px-5 py-3.5">
-                    Tenggat Waktu
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
+                    Due Date
                   </div>
                 </th>
 
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-45 px-5 py-3.5">
-                    Tanggal Selesai
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
+                    Completed Date
                   </div>
                 </th>
               </tr>

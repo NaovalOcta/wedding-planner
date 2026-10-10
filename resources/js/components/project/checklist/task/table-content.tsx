@@ -1,10 +1,8 @@
 import { Button } from "@/components/ui/button";
-import { ChecklistArrayProps, ChecklistItem } from "@/types/project/checklist";
-import { ChecklistTableContentProps, SingleTaskTableContentProps, TaskTableContentProps } from "@/types/project/table-content";
-import { Link, router, usePage } from "@inertiajs/react";
-import { ChevronRight, CirclePlus, PanelLeftOpen, Pencil, Trash2Icon } from "lucide-react";
+import { SingleTaskTableContentProps, TaskTableContentProps } from "@/types/project/table-content";
+import { usePage } from "@inertiajs/react";
+import { Pencil, Trash2Icon } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import ChecklistForm from "@/components/project/checklist/checklist-form";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
 import { TaskItem } from "@/types/project/checklist-task";
 import TaskForm from "@/components/project/checklist/task/task-form";
@@ -83,7 +81,7 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
         <tr
           key={task.task_id}
           className={
-            `divide-x divide-border transition-colors text-xs hover:bg-muted/30`}
+            `divide-x divide-border text-xs transition-colors hover:bg-muted/30`}
         >
           <td className="w-15 px-5 py-3.5 font-semibold">
             <Input
@@ -118,8 +116,8 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
                   variant="outline"
                   size="sm"
                   className="invisible group-hover:visible hover:text-red-500 text-muted-foreground cursor-pointer"
-                  onClick={() => handleDelete(task.task_id)}
-                  title="Edit Task"
+                  onClick={() => handleDelete(task.checklist_id)}
+                  title="Hapus Checklist"
                 >
                   <Trash2Icon className="size-4.5" />
                 </Button>

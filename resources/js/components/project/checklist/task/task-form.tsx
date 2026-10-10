@@ -47,7 +47,7 @@ export default function TaskForm({
       {/* Title */}
       <div>
         <label htmlFor="title" className="block text-sm font-medium mb-1">
-          Judul
+          Title
         </label>
         <Input
           id="title"
@@ -65,7 +65,7 @@ export default function TaskForm({
       {/* Description */}
       <div>
         <label htmlFor="description" className="block text-sm font-medium mb-1">
-          Deskripsi
+          Description
         </label>
         <Input
           id="description"
@@ -110,7 +110,7 @@ export default function TaskForm({
       {/* Priority */}
       <div>
         <label htmlFor="priority" className="block text-sm font-medium mb-1">
-          Prioritas
+          Priority
         </label>
         <Select
           name="priority"
@@ -135,7 +135,7 @@ export default function TaskForm({
       {/* Due date */}
       <div>
         <label htmlFor="due_date" className="block text-sm font-medium mb-1">
-          Tenggat Waktu
+          Due date
         </label>
         <Input
           id="due_date"
@@ -144,7 +144,7 @@ export default function TaskForm({
           value={
             form.due_date
               ? form.due_date.toISOString().split("T")[0]
-              : ""
+              : new Date().toISOString().split("T")[0]
           }
           onChange={(e) =>
             setForm({
@@ -165,7 +165,7 @@ export default function TaskForm({
           onClick={close}
           className="hover:text-accent"
         >
-          Batal
+          Cancel
         </Button>
         <Button type="submit">Submit</Button>
       </div>
