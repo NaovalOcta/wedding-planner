@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem } from '@/components/ui/select';
 import { SelectTrigger, SelectValue } from '@radix-ui/react-select';
 import { ArrowUpDown, Filter } from 'lucide-react';
 import { ChecklistItem } from '@/types/project/checklist';
-import ChecklistForm from './checklist-form';
+import ChecklistForm from '../../../components/project/checklist/checklist-form';
 import { useDrawerForm } from '@/hooks/use-drawer-form';
 import ChecklistTable from '@/components/project/checklist/table';
 
@@ -61,10 +61,10 @@ export default function ManageChecklist() {
             {/* Filter */}
             <div className="w-full min-w-0 sm:min-w-50 max-w-50 gap-2 flex items-start">
               <Select name="filter_status">
-                <SelectTrigger className="w-full px-4 py-2 outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
+                <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <div className="w-full gap-5 flex justify-between items-center">
                     <SelectValue placeholder="Filter" />
-                    <Filter className="size-5" />
+                    <Filter className="size-4.5" />
                   </div>
                 </SelectTrigger>
                 <SelectContent>
@@ -83,10 +83,10 @@ export default function ManageChecklist() {
             {/* Sorting */}
             <div className="w-full min-w-0 sm:min-w-50  max-w-50 gap-2 flex items-center ">
               <Select name="sorting_status">
-                <SelectTrigger className="w-full px-4 py-2 outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
+                <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <div className="gap-5 flex justify-between items-center">
                     <SelectValue placeholder="Sort By" />
-                    <ArrowUpDown className="size-5" />
+                    <ArrowUpDown className="size-4.5" />
                   </div>
                 </SelectTrigger>
                 <SelectContent>

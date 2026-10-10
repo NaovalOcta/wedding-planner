@@ -8,7 +8,7 @@ import { SelectTrigger, SelectValue } from '@radix-ui/react-select';
 import { ArrowUpDown, Filter } from 'lucide-react';
 import { useDrawerForm } from '@/hooks/use-drawer-form';
 import { TaskItem } from '@/types/project/checklist-task';
-import TaskForm from './task-form';
+import TaskForm from '../../../components/project/checklist/task/task-form';
 import TaskTable from '@/components/project/checklist/task/table';
 
 export default function ManageTask() {
@@ -62,10 +62,10 @@ export default function ManageTask() {
             {/* Filter */}
             <div className="w-full min-w-0 sm:min-w-50 max-w-50 gap-2 flex items-start">
               <Select name="filter_status">
-                <SelectTrigger className="w-full px-4 py-2 outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
+                <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <div className="w-full gap-5 flex justify-between items-center">
                     <SelectValue placeholder="Filter" />
-                    <Filter className="size-5" />
+                    <Filter className="size-4.5" />
                   </div>
                 </SelectTrigger>
                 <SelectContent>
@@ -84,10 +84,10 @@ export default function ManageTask() {
             {/* Sorting */}
             <div className="w-full min-w-0 sm:min-w-50  max-w-50 gap-2 flex items-center ">
               <Select name="sorting_status">
-                <SelectTrigger className="w-full px-4 py-2 outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
+                <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <div className="gap-5 flex justify-between items-center">
                     <SelectValue placeholder="Sort By" />
-                    <ArrowUpDown className="size-5" />
+                    <ArrowUpDown className="size-4.5" />
                   </div>
                 </SelectTrigger>
                 <SelectContent>

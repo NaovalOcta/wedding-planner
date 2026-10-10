@@ -2,12 +2,12 @@ import { Button } from "@/components/ui/button";
 import { ChecklistArrayProps, ChecklistItem } from "@/types/project/checklist";
 import { TableContentProps, TaskTableContentProps } from "@/types/project/table-content";
 import { Link, router, usePage } from "@inertiajs/react";
-import { ChevronRight, CirclePlus, PanelLeftOpen } from "lucide-react";
+import { ChevronRight, CirclePlus, PanelLeftOpen, Pencil, Trash2Icon } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import ChecklistForm from "@/pages/project/checklist/checklist-form";
+import ChecklistForm from "@/components/project/checklist/checklist-form";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
 import { TaskItem } from "@/types/project/checklist-task";
-import TaskForm from "@/pages/project/checklist/task-form";
+import TaskForm from "@/components/project/checklist/task/task-form";
 
 export default function TaskTableContent({ checklist, selectedIds, toggleSelect, tasks }: TableContentProps) {
   // Check if User is Admin
@@ -84,7 +84,7 @@ export default function TaskTableContent({ checklist, selectedIds, toggleSelect,
         <tr
           key={task.task_id}
           className={
-            `divide-x divide-border transition-colors hover:bg-muted/30`}
+            `divide-x divide-border text-xs transition-colors hover:bg-muted/30`}
         >
           <td className="w-15 px-5 py-3.5 font-semibold">
             <Input
@@ -113,9 +113,19 @@ export default function TaskTableContent({ checklist, selectedIds, toggleSelect,
                   size="sm"
                   className="invisible group-hover:visible hover:text-accent text-muted-foreground cursor-pointer"
                   onClick={() => handleOpenTaskForm(task)}
-                  title="Open Task"
+                  title="Edit Task"
                 >
-                  <PanelLeftOpen />
+                  <Pencil className="size-4.5" />
+                </Button>
+                {/* Delete Button */}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="invisible group-hover:visible hover:text-red-500 text-muted-foreground cursor-pointer"
+                  onClick={() => handleDelete(checklist.checklist_id)}
+                  title="Hapus Checklist"
+                >
+                  <Trash2Icon className="size-4.5" />
                 </Button>
               </div>
             </div>

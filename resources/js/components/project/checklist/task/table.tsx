@@ -95,43 +95,43 @@ export default function TaskTable({ checklist }: ChecklistProps) {
 
                 {/* Bungkus teks dengan <div> yang memiliki resize-x */}
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-100 w-80 px-5 py-3.5">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-80 w-80 px-5 py-3.5">
                     Title
                   </div>
                 </th>
 
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-80 px-5 py-3.5">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
                     Description
                   </div>
                 </th>
 
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-32 w-45 px-5 py-3.5">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-35 w-35 px-5 py-3.5">
                     Status
                   </div>
                 </th>
 
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-32 w-45 px-5 py-3.5">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-30 px-5 py-3.5">
                     Priority
                   </div>
                 </th>
 
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-36 w-45 px-5 py-3.5">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
                     Created Date
                   </div>
                 </th>
 
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-36 w-45 px-5 py-3.5">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
                     Due Date
                   </div>
                 </th>
 
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-45 px-5 py-3.5">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
                     Completed Date
                   </div>
                 </th>
