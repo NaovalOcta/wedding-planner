@@ -219,3 +219,34 @@ test('a cleanup failure leaves the committed profile photo state authoritative',
 
     expect($user->fresh()->profile_photo)->toBe('profile-photos/new-photo.jpg');
 });
+
+test('a stale photo replacement uses the locked latest photo instead of deleting a stale path', function () {
+    Storage::fake('public');
+    $stalePath = 'profile-photos/stale-photo.jpg';
+    $latestPath = 'profile-photos/latest-photo.jpg';
+    Storage::disk('public')->put($stalePath, 'unrelated retained photo');
+    Storage::disk('public')->put($latestPath, 'latest photo');
+    $user = User::factory()->create(['profile_photo' => $stalePath]);
+    User::query()->whereKey($user->id)->update(['profile_photo' => $latestPath]);
+
+    $this->actingAs($user)->put(route('profile-photo.update'), ['photo' => UploadedFile::fake()->image('new.jpg')])
+        ->assertSessionHasNoErrors();
+
+    Storage::disk('public')->assertExists($stalePath);
+    Storage::disk('public')->assertMissing($latestPath);
+    Storage::disk('public')->assertExists($user->fresh()->profile_photo);
+});
+
+test('removing a shared persisted photo preserves the other account file', function () {
+    Storage::fake('public');
+    $path = 'profile-photos/shared-photo.jpg';
+    Storage::disk('public')->put($path, 'shared photo');
+    $user = User::factory()->create(['profile_photo' => $path]);
+    $other = User::factory()->create(['profile_photo' => $path]);
+
+    $this->actingAs($user)->delete(route('profile-photo.destroy'))->assertSessionHasNoErrors();
+
+    expect($user->fresh()->profile_photo)->toBeNull();
+    expect($other->fresh()->profile_photo)->toBe($path);
+    Storage::disk('public')->assertExists($path);
+});

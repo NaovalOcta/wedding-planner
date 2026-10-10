@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\GoogleAuthenticationController;
 use App\Http\Controllers\Settings\AccountDeactivationController;
 use App\Http\Controllers\Settings\PermanentAccountDeletionController;
 use App\Http\Controllers\Settings\ProfileController;
@@ -24,6 +25,9 @@ Route::middleware(['auth'])->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('settings/password/google-confirmation', [GoogleAuthenticationController::class, 'redirectForFirstLocalPassword'])
+        ->middleware('throttle:6,1')->block(120, 10)
+        ->name('user-password.google-confirmation');
     Route::get('settings/security', [SecurityController::class, 'edit'])
         ->middleware(RequireLocalPasswordConfirmation::class)
         ->name('security.edit');
@@ -32,7 +36,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('throttle:6,1')
         ->name('user-password.update');
     Route::post('settings/password', [SecurityController::class, 'store'])
-        ->middleware('throttle:6,1')
+        ->middleware('throttle:6,1')->block(120, 10)
         ->name('user-password.store');
 
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');

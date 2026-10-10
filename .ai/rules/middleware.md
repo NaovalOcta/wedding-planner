@@ -1,9 +1,13 @@
 ---
 paths:
   - 'app/{Actions/Auth/PermanentlyDeleteAccount.php,Http/Controllers/Settings/**,Http/Middleware/RequireLocalPasswordConfirmation.php}'
+  - 'app/Http/Requests/Settings/**'
+  - 'app/Jobs/CleanUpDeletedAccountProfilePhoto.php'
+  - 'routes/settings.php'
+  - 'bootstrap/app.php'
 ---
 
 # Middleware
 
 ## Preserve credential capability and current account-deletion dependencies
-Settings security confirmation delegates to Laravel RequirePassword only for users with an existing local password; Google-only users must be able to reach Set Local Password without confirming a nonexistent password. Mutations must not flash success if model persistence returns false. Permanent account deletion must remove wedding_invitations referencing the account as inviter/recipient or its owned Weddings inside the existing transaction before deleting RESTRICT parents; preserve unrelated invitations and foreign Weddings.
+For security.edit GET only, delegate RequirePassword for local-password users; keep auth, verified, active-account and mutation-specific eligibility/confirmation. Preserve exact invitation cleanup for persisted owned Weddings or target inviter/recipient and unrelated survivors. Failed model persistence must not produce success. Required profile-photo cleanup must be durably inserted on the same database Connection and transaction as permanent deletion; any required enqueue failure rolls back account/dependencies/sessions, with no success. Cleanup is asynchronous, bounded and safe; never claim file deletion from enqueue. Change/Reset rotate remember credentials and globally revoke target database sessions atomically; Change invalidates native current-account reset tokens. Failed writes preserve sessions/tokens. Native AuthenticateSession rejects revived old-credential sessions. First local password requires repeat stateful same-linked Google OAuth with expiring one-use session/subject/operation proof and locked null-password revalidation; preserve sessions/identity and do not force Google password re-entry. First successful authorized commit wins; stale losers cannot overwrite or revoke again. Email dispatch failure after checked save gives truthful partial success and native resend.

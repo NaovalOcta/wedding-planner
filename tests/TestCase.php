@@ -14,7 +14,8 @@ abstract class TestCase extends BaseTestCase
 
         if (! $app->environment('testing')
             || $app['config']->get('database.default') !== 'mysql'
-            || $app['config']->get('database.connections.mysql.database') !== 'wedding_planner_testing') {
+            || $app['config']->get('database.connections.mysql.database') !== 'wedding_planner_testing'
+            || $app['db']->connection()->selectOne('SELECT DATABASE() AS database_name')->database_name !== 'wedding_planner_testing') {
             throw new \LogicException(
                 'Tests may only run against the dedicated MySQL database [wedding_planner_testing].'
             );

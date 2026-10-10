@@ -1,9 +1,27 @@
 <?php
 
+use App\Actions\Auth\PermanentlyDeleteAccount;
 use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingMember;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
+
+test('a deletion confirmation cannot survive a credential change before its locked cleanup', function () {
+    $target = User::factory()->deactivatedAt(now()->subDays(31))->create();
+    $wedding = Wedding::factory()->create();
+    WeddingMember::factory()->owner()->for($target, 'user')->for($wedding)->create();
+    User::query()->whereKey($target->id)->update(['password' => Hash::make('changed-password')]);
+
+    expect(fn () => app(PermanentlyDeleteAccount::class)->handle($target))->toThrow(ValidationException::class);
+
+    $this->assertModelExists($target);
+    $this->assertModelExists($wedding);
+    $this->assertDatabaseHas('wedding_members', ['user_id' => $target->id, 'wedding_id' => $wedding->id]);
+    $this->assertDatabaseCount('jobs', 0);
+});
 
 test('eligible deletion removes owned Weddings and only foreign memberships', function () {
     $target = User::factory()->deactivatedAt(now()->subDays(31))->create();
@@ -87,4 +105,97 @@ test('an invalid ownership aggregate prevents deletion of the account and its in
     $this->assertModelExists($wedding);
     $this->assertDatabaseHas('wedding_invitations', ['id' => $invitationId]);
     $this->assertAuthenticatedAs($target);
+});
+
+test('a failed account deletion rolls back dependent cleanup and keeps the current session', function (bool $cancelDeletion) {
+    $this->freezeTime();
+    Exceptions::fake();
+    $target = User::factory()->googleOnly()->deactivatedAt(now()->subDays(31))->create();
+    $otherUser = User::factory()->create();
+    $ownedWedding = Wedding::factory()->create();
+    $foreignWedding = Wedding::factory()->create();
+    $ownedMembership = WeddingMember::factory()->owner()->for($target, 'user')->for($ownedWedding)->create();
+    $foreignMembership = WeddingMember::factory()->for($target, 'user')->for($foreignWedding)->create();
+    $foreignOwner = WeddingMember::factory()->owner()->for($otherUser, 'user')->for($foreignWedding)->create();
+    $identity = $target->authenticationIdentities()->firstOrFail();
+    $invitationId = DB::table('wedding_invitations')->insertGetId([
+        'wedding_id' => $ownedWedding->id,
+        'invited_user_id' => $otherUser->id,
+        'invited_by_user_id' => $target->id,
+        'code_hash' => str_repeat('c', 64),
+        'expires_at' => now()->addDay(),
+    ]);
+    DB::table('password_reset_tokens')->insert([
+        'email' => $target->email,
+        'token' => 'test-only-token-hash',
+        'created_at' => now(),
+    ]);
+    DB::table('sessions')->insert([
+        'id' => 'other-device-session',
+        'user_id' => $target->id,
+        'payload' => '',
+        'last_activity' => now()->timestamp,
+    ]);
+    User::deleting(static function () use ($cancelDeletion): false {
+        if ($cancelDeletion) {
+            return false;
+        }
+
+        throw new RuntimeException('Account deletion failed.');
+    });
+
+    $response = $this->actingAs($target)
+        ->withSession(['google_sensitive_confirmation_user_id' => $target->id])
+        ->delete(route('account.permanent-deletion.destroy'), ['confirm_permanent_deletion' => true]);
+
+    $this->assertModelExists($target);
+    $this->assertModelExists($ownedWedding);
+    $this->assertModelExists($foreignWedding);
+    $this->assertModelExists($ownedMembership);
+    $this->assertModelExists($foreignMembership);
+    $this->assertModelExists($foreignOwner);
+    $this->assertModelExists($identity);
+    $this->assertDatabaseHas('wedding_invitations', ['id' => $invitationId]);
+    $this->assertDatabaseHas('password_reset_tokens', ['email' => $target->email]);
+    $this->assertDatabaseHas('sessions', ['id' => 'other-device-session', 'user_id' => $target->id]);
+    $response->assertServerError();
+    $this->assertAuthenticatedAs($target);
+    Exceptions::assertReported(RuntimeException::class);
+})->with(['cancelled by model event' => [true], 'exception during deletion' => [false]]);
+
+test('member account deletion without owned Weddings preserves unrelated invitations on the same Wedding', function () {
+    $this->freezeTime();
+    $target = User::factory()->deactivatedAt(now()->subDays(31))->create();
+    $owner = User::factory()->create();
+    $recipient = User::factory()->create();
+    $wedding = Wedding::factory()->create();
+    $ownerMembership = WeddingMember::factory()->owner()->for($owner, 'user')->for($wedding)->create();
+    WeddingMember::factory()->for($target, 'user')->for($wedding)->create();
+    $relatedId = DB::table('wedding_invitations')->insertGetId([
+        'wedding_id' => $wedding->id,
+        'invited_user_id' => $target->id,
+        'invited_by_user_id' => $owner->id,
+        'code_hash' => str_repeat('d', 64),
+        'expires_at' => now()->addDay(),
+    ]);
+    $unrelatedId = DB::table('wedding_invitations')->insertGetId([
+        'wedding_id' => $wedding->id,
+        'invited_user_id' => $recipient->id,
+        'invited_by_user_id' => $owner->id,
+        'code_hash' => str_repeat('e', 64),
+        'expires_at' => now()->addDay(),
+    ]);
+
+    $this->actingAs($target)->delete(route('account.permanent-deletion.destroy'), [
+        'password' => 'password',
+        'confirm_permanent_deletion' => true,
+    ])->assertRedirect(route('login'));
+
+    $this->assertModelMissing($target);
+    $this->assertModelExists($wedding);
+    $this->assertModelExists($ownerMembership);
+    $this->assertModelExists($recipient);
+    $this->assertDatabaseMissing('wedding_invitations', ['id' => $relatedId]);
+    $this->assertDatabaseHas('wedding_invitations', ['id' => $unrelatedId]);
+    $this->assertGuest();
 });

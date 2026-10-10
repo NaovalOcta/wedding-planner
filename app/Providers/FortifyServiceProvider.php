@@ -22,14 +22,17 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
+use Laravel\Fortify\Actions\CompletePasswordReset;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
 use Laravel\Fortify\Contracts\LogoutResponse as LogoutResponseContract;
+use Laravel\Fortify\Contracts\PasswordResetResponse;
 use Laravel\Fortify\Contracts\RegisterResponse as RegisterResponseContract;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\VerifyEmailResponse as VerifyEmailResponseContract;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\Http\Controllers\NewPasswordController;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -38,6 +41,9 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(PasswordResetResponse::class, \App\Http\Responses\PasswordResetResponse::class);
+        $this->app->bind(NewPasswordController::class, \App\Http\Controllers\Auth\NewPasswordController::class);
+        $this->app->bind(CompletePasswordReset::class, \App\Actions\Fortify\CompletePasswordReset::class);
         $this->app->bind(\Laravel\Fortify\Http\Controllers\EmailVerificationPromptController::class, EmailVerificationPromptController::class);
         $this->app->bind(\Laravel\Fortify\Http\Controllers\EmailVerificationNotificationController::class, EmailVerificationNotificationController::class);
         $this->app->singleton(LoginResponseContract::class, LoginResponse::class);

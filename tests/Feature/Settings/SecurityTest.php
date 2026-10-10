@@ -7,6 +7,24 @@ use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 use Laravel\Socialite\Two\User as GoogleUser;
+use Tests\TestCase;
+
+beforeEach(function () {
+    config(['session.driver' => 'database']);
+});
+
+function firstPasswordProofFor(User $user, TestCase $test): array
+{
+    $test->withCookie(config('session.cookie'), app('session')->driver()->getId());
+
+    return ['first_local_password_proof' => [
+        'user_id' => $user->id,
+        'subject' => $user->authenticationIdentities()->where('provider', 'google')->value('provider_user_id'),
+        'session' => hash('sha256', app('session')->driver()->getId()),
+        'operation' => 'first_local_password',
+        'expires_at' => now()->addMinutes(5)->timestamp,
+    ]];
+}
 
 test('guests cannot change or add a local password', function () {
     $this->put(route('user-password.update'), [
@@ -127,7 +145,7 @@ test('password changes ignore a client supplied user identifier', function () {
 
     expect(Hash::check('new-password', $user->fresh()->password))->toBeTrue();
     expect($otherUser->fresh()->password)->toBe($otherPassword);
-    $this->assertAuthenticatedAs($user);
+    $this->assertGuest();
 });
 
 test('repeated password change attempts are throttled without changing the password', function () {
@@ -174,6 +192,7 @@ test('a failed first local password save leaves the Google-only account unchange
     User::saving(static fn (): false => false);
 
     $this->actingAs($user)
+        ->withSession(firstPasswordProofFor($user, $this))
         ->from(route('security.edit'))
         ->post(route('user-password.store'), [
             'password' => 'new-password',
@@ -183,6 +202,7 @@ test('a failed first local password save leaves the Google-only account unchange
 
     expect($user->fresh()->password)->toBeNull();
     expect($user->authenticationIdentities()->count())->toBe(1);
+    expect(app('session')->get('first_local_password_proof.user_id'))->toBe($user->id);
     Exceptions::assertReported(RuntimeException::class);
 });
 
@@ -200,11 +220,11 @@ test('password can be updated', function () {
 
     $response
         ->assertSessionHasNoErrors()
-        ->assertRedirect(route('security.edit'));
+        ->assertRedirect(route('login'));
 
     expect(Hash::check('new-password', $user->refresh()->password))->toBeTrue();
 
-    $this->post(route('logout'))->assertRedirect(route('login'));
+    $this->assertGuest();
 
     $this->post(route('login.store'), [
         'email' => $user->email,
@@ -279,6 +299,7 @@ test('an eligible Google-only user can add a local password without losing Googl
     $identity = $user->authenticationIdentities()->firstOrFail();
 
     $this->actingAs($user)
+        ->withSession(firstPasswordProofFor($user, $this))
         ->from(route('security.edit'))
         ->post(route('user-password.store'), [
             'password' => 'new-password',

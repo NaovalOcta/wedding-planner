@@ -14,6 +14,8 @@ test('deactivated accounts are redirected from normal access and can reactivate 
 });
 
 test('an account becomes eligible only strictly after the reactivation deadline', function () {
+    $this->freezeTime();
+
     expect(User::factory()->deactivatedAt(now()->subDays(30)->addSecond())->create()->isEligibleForPermanentDeletion())->toBeFalse();
     expect(User::factory()->deactivatedAt(now()->subDays(30)->subSecond())->create()->isEligibleForPermanentDeletion())->toBeTrue();
 });

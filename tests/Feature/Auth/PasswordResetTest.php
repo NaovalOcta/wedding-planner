@@ -4,12 +4,31 @@ use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 
 beforeEach(function () {
     $this->skipUnlessFortifyHas(Features::resetPasswords());
+    config(['session.driver' => 'database']);
 });
+
+test('successful reset explains global login requirements while preserving native browser and JSON response shapes', function (bool $json) {
+    $user = User::factory()->create();
+    $token = Password::createToken($user);
+    $input = ['email' => $user->email, 'token' => $token, 'password' => 'reset-password', 'password_confirmation' => 'reset-password'];
+
+    if ($json) {
+        $this->postJson(route('password.update'), $input)->assertOk()
+            ->assertExactJson(['message' => 'Password reset. Please log in again on all devices.']);
+    } else {
+        $this->post(route('password.update'), $input)->assertRedirect(route('login'))
+            ->assertSessionHas('status', 'Password reset. Please log in again on all devices.');
+    }
+
+    expect(Hash::check('reset-password', $user->fresh()->password))->toBeTrue();
+    expect(Password::tokenExists($user->fresh(), $token))->toBeFalse();
+})->with(['browser' => [false], 'JSON' => [true]]);
 
 function passwordResetTokenFor(User $user): string
 {

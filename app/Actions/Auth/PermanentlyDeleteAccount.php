@@ -2,24 +2,77 @@
 
 namespace App\Actions\Auth;
 
+use App\Jobs\CleanUpDeletedAccountProfilePhoto;
 use App\Models\User;
+use Illuminate\Queue\DatabaseQueue;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Throwable;
 
 class PermanentlyDeleteAccount
 {
     /**
      * Delete an eligible account and its owned Wedding aggregates atomically.
      */
-    public function handle(User $user): void
+    public function handle(User $user): bool
     {
-        DB::transaction(function () use ($user): void {
+        return DB::transaction(function () use ($user): bool {
             $account = User::query()->lockForUpdate()->findOrFail($user->id);
+
+            if ($account->password !== $user->password) {
+                throw ValidationException::withMessages([
+                    'account' => __('Account credentials changed. Please log in again before confirming permanent deletion.'),
+                ]);
+            }
 
             if (! $account->isEligibleForPermanentDeletion()) {
                 throw ValidationException::withMessages([
                     'account' => __('This account is not eligible for permanent deletion.'),
                 ]);
+            }
+
+            $photoCleanupQueued = false;
+
+            if ($account->profile_photo !== null) {
+                try {
+                    if (User::query()->whereKeyNot($account->id)->where('profile_photo', $account->profile_photo)->exists()) {
+                        throw new RuntimeException('Profile photo cleanup target is shared.');
+                    }
+
+                    $fingerprint = CleanUpDeletedAccountProfilePhoto::fingerprint($account->profile_photo);
+                } catch (Throwable) {
+                    report(new RuntimeException('Account deletion profile photo inspection failed [unsafe_or_uninspectable_target].'));
+
+                    throw ValidationException::withMessages([
+                        'account' => "Penghapusan akun belum berhasil\n\nKami belum dapat menyelesaikan penghapusan akun Anda karena terdapat kendala saat memeriksa file foto profil.\n\nAkun dan data Anda belum dihapus. Silakan coba kembali nanti atau hubungi tim dukungan melalui email resmi aplikasi.",
+                    ]);
+                }
+
+                try {
+                    $job = new CleanUpDeletedAccountProfilePhoto($account->profile_photo, $fingerprint);
+                    $queue = Queue::connection('database');
+
+                    if (! $queue instanceof DatabaseQueue || $queue->getDatabase() !== $account->getConnection()) {
+                        throw new RuntimeException('Transactional profile photo cleanup is unavailable.');
+                    }
+
+                    $jobId = Bus::dispatchToQueue($job->onConnection('database')->onQueue('account-profile-photo-cleanup'));
+
+                    if ($jobId === null || $jobId === false || $jobId === '') {
+                        throw new RuntimeException('Profile photo cleanup could not be recorded.');
+                    }
+
+                    $photoCleanupQueued = true;
+                } catch (Throwable) {
+                    report(new RuntimeException('Required account profile photo cleanup could not be recorded safely.'));
+
+                    throw ValidationException::withMessages([
+                        'account' => __('Account deletion could not be completed safely. Your account remains intact. Please try again or contact support.'),
+                    ]);
+                }
             }
 
             $memberships = DB::table('wedding_members')
@@ -95,7 +148,11 @@ class PermanentlyDeleteAccount
             DB::table('sessions')->where('user_id', $account->id)->delete();
             DB::table('notifications')->where('user_id', $account->id)->delete();
 
-            $account->delete();
+            if (! $account->delete()) {
+                throw new RuntimeException('Account could not be permanently deleted.');
+            }
+
+            return $photoCleanupQueued;
         });
     }
 }

@@ -26,12 +26,14 @@ class PermanentAccountDeletionController extends Controller
         PermanentlyDeleteAccountRequest $request,
         PermanentlyDeleteAccount $permanentlyDeleteAccount,
     ): RedirectResponse {
-        $permanentlyDeleteAccount->handle($request->user());
+        $photoCleanupQueued = $permanentlyDeleteAccount->handle($request->user());
 
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login')->with('status', __('Your account was permanently deleted.'));
+        return redirect()->route('login')->with('status', $photoCleanupQueued
+            ? "Akun berhasil dihapus\n\nAkun Anda telah berhasil dihapus secara permanen. Penghapusan file foto profil sedang diproses secara otomatis oleh sistem.\n\nJika terjadi kendala, sistem akan mencoba kembali.\n\nJika Anda membutuhkan bantuan lebih lanjut, silakan hubungi tim dukungan melalui email resmi aplikasi."
+            : __('Your account was permanently deleted.'));
     }
 }

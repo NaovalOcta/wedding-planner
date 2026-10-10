@@ -3,6 +3,7 @@
 use App\Actions\Auth\ResolveGoogleUser;
 use App\Models\User;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Socialite\Two\User as GoogleUser;
@@ -256,6 +257,40 @@ test('a failed profile save does not send a verification notification', function
 
     expect($user->fresh()->email)->toBe($originalEmail);
     Notification::assertNothingSent();
+});
+
+test('a verification dispatch failure leaves the changed email unverified and permits a resend', function () {
+    Exceptions::fake();
+    $user = User::factory()->create();
+    Notification::shouldReceive('send')->once()
+        ->withArgs(fn (User $recipient, VerifyEmail $notification): bool => $recipient->is($user)
+            && $recipient->email === 'dispatch-failed@example.com')
+        ->andThrow(new RuntimeException('Verification dispatch failed.'));
+
+    $this->actingAs($user)->patch(route('profile.update'), [
+        'name' => $user->name,
+        'email' => 'dispatch-failed@example.com',
+    ])->assertRedirect(route('profile.edit'))
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('inertia.flash_data.toast', [
+            'type' => 'warning',
+            'message' => 'Email updated but verification could not be sent. Please resend the verification email.',
+        ]);
+
+    expect($user->fresh()->email)->toBe('dispatch-failed@example.com');
+    expect($user->fresh()->hasVerifiedEmail())->toBeFalse();
+    $this->assertAuthenticatedAs($user);
+    $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
+    Exceptions::assertReported(RuntimeException::class);
+
+    Notification::fake();
+
+    $this->post(route('verification.send'))
+        ->assertRedirect()
+        ->assertSessionHas('status', 'verification-link-sent');
+
+    Notification::assertSentTo($user, VerifyEmail::class, fn (VerifyEmail $notification, array $channels): bool => $channels === ['mail']);
+    expect($user->fresh()->hasVerifiedEmail())->toBeFalse();
 });
 
 test('profile update ignores unexpected sensitive fields', function () {

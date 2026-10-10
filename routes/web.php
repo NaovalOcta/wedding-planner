@@ -18,13 +18,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('/admin/dashboard', 'dashboard')->name('dashboard');
 });
 
-Route::get('auth/google', [GoogleAuthenticationController::class, 'redirect'])->name('auth.google.redirect');
-Route::get('auth/google/callback', [GoogleAuthenticationController::class, 'callback'])->name('auth.google.callback');
+Route::get('auth/google', [GoogleAuthenticationController::class, 'redirect'])->block(120, 10)->name('auth.google.redirect');
+Route::get('auth/google/callback', [GoogleAuthenticationController::class, 'callback'])->block(120, 10)->name('auth.google.callback');
 
 Route::middleware(['auth'])->group(function () {
     Route::get('account/reactivate', [AccountReactivationController::class, 'show'])->name('account.reactivate.show');
     Route::post('account/reactivate', [AccountReactivationController::class, 'store'])->name('account.reactivate.store');
-    Route::get('account/google-reauthenticate', [GoogleAuthenticationController::class, 'redirectForSensitiveAction'])->name('auth.google.sensitive.redirect');
+    Route::get('account/google-reauthenticate', [GoogleAuthenticationController::class, 'redirectForSensitiveAction'])->block(120, 10)->name('auth.google.sensitive.redirect');
 });
 
 require __DIR__.'/settings.php';

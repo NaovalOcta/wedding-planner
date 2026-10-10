@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Enums\AccountStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfilePhotoUpdateRequest;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -19,7 +21,6 @@ class ProfilePhotoController extends Controller
     public function update(ProfilePhotoUpdateRequest $request): RedirectResponse
     {
         $user = $request->user();
-        $oldPath = $user->profile_photo;
         $disk = Storage::disk('public');
         $newPath = $disk->putFile('profile-photos', $request->file('photo'));
 
@@ -28,11 +29,18 @@ class ProfilePhotoController extends Controller
         }
 
         try {
-            $user->profile_photo = $newPath;
+            $oldPath = $user->getConnection()->transaction(function () use ($user, $newPath): ?string {
+                $account = User::query()->lockForUpdate()->findOrFail($user->id);
+                abort_unless($account->account_status === AccountStatus::Active, 403);
+                $oldPath = $account->profile_photo;
+                $account->profile_photo = $newPath;
 
-            if (! $user->save()) {
-                throw new RuntimeException('Profile photo could not be saved.');
-            }
+                if (! $account->save()) {
+                    throw new RuntimeException('Profile photo could not be saved.');
+                }
+
+                return $oldPath;
+            });
         } catch (Throwable $exception) {
             $this->cleanUpPhoto($newPath);
 
@@ -54,21 +62,25 @@ class ProfilePhotoController extends Controller
     public function destroy(Request $request): RedirectResponse
     {
         $user = $request->user();
-        $oldPath = $user->profile_photo;
+        $oldPath = $user->getConnection()->transaction(function () use ($user): ?string {
+            $account = User::query()->lockForUpdate()->findOrFail($user->id);
+            abort_unless($account->account_status === AccountStatus::Active, 403);
+            $oldPath = $account->profile_photo;
 
-        if ($oldPath === null) {
-            Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile photo removed.')]);
+            if ($oldPath !== null) {
+                $account->profile_photo = null;
 
-            return to_route('profile.edit');
+                if (! $account->save()) {
+                    throw new RuntimeException('Profile photo could not be removed.');
+                }
+            }
+
+            return $oldPath;
+        });
+
+        if ($oldPath !== null) {
+            $this->cleanUpPhoto($oldPath);
         }
-
-        $user->profile_photo = null;
-
-        if (! $user->save()) {
-            throw new RuntimeException('Profile photo could not be removed.');
-        }
-
-        $this->cleanUpPhoto($oldPath);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile photo removed.')]);
 
@@ -81,6 +93,10 @@ class ProfilePhotoController extends Controller
     private function cleanUpPhoto(string $path): void
     {
         try {
+            if (User::query()->where('profile_photo', $path)->exists()) {
+                return;
+            }
+
             if (! Storage::disk('public')->delete($path)) {
                 throw new RuntimeException('Profile photo cleanup failed.');
             }

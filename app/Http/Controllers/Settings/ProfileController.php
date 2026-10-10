@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
+use Throwable;
 
 class ProfileController extends Controller
 {
@@ -52,7 +53,17 @@ class ProfileController extends Controller
         }
 
         if ($emailChanged) {
-            $user->sendEmailVerificationNotification();
+            try {
+                $user->sendEmailVerificationNotification();
+            } catch (Throwable) {
+                report(new RuntimeException('Profile verification notification could not be dispatched.'));
+                Inertia::flash('toast', [
+                    'type' => 'warning',
+                    'message' => __('Email updated but verification could not be sent. Please resend the verification email.'),
+                ]);
+
+                return to_route('profile.edit');
+            }
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
