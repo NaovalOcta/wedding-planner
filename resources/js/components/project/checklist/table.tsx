@@ -66,7 +66,7 @@ export default function ChecklistTable({ checklists }: ChecklistArrayProps) {
           >
             <div>
               <i className="fa-solid fa-check mr-2"></i>
-              Select All
+              Pilih Semua
             </div>
           </Button>
         </div>

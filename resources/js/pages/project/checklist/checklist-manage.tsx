@@ -59,7 +59,7 @@ export default function ManageChecklist() {
           />
           <div className="w-auto gap-5 flex flex-col sm:flex-row items-start sm:items-center ">
             {/* Filter */}
-            <div className="w-full min-w-0 sm:min-w-50 max-w-50 gap-2 flex items-start">
+            <div className="w-full min-w-0 sm:min-w-55 max-w-55 gap-2 flex items-start">
               <Select name="filter_status">
                 <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <div className="w-full gap-5 flex justify-between items-center">
@@ -68,7 +68,7 @@ export default function ManageChecklist() {
                   </div>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all" className="cursor-pointer">All</SelectItem>
+                  <SelectItem value="all" className="cursor-pointer">Semua</SelectItem>
                   <SelectItem value="todo" className="cursor-pointer">To Do</SelectItem>
                   <SelectItem value="in progress" className="cursor-pointer">In Progress</SelectItem>
                   <SelectItem value="completed" className="cursor-pointer">Completed</SelectItem>
@@ -90,13 +90,15 @@ export default function ManageChecklist() {
                   </div>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all" className="cursor-pointer">All</SelectItem>
-                  <SelectItem value="newest" className="cursor-pointer">Date (Newest)</SelectItem>
-                  <SelectItem value="oldest" className="cursor-pointer">Date (Oldest)</SelectItem>
-                  <SelectItem value="due_date_asc" className="cursor-pointer">Due Date (Asc)</SelectItem>
-                  <SelectItem value="due_date_desc" className="cursor-pointer">Due Date (Desc)</SelectItem>
-                  <SelectItem value="priority_asc" className="cursor-pointer">Priority (Asc)</SelectItem>
-                  <SelectItem value="priority_desc" className="cursor-pointer">Priority (Desc)</SelectItem>
+                  <SelectItem value="all" className="cursor-pointer">Semua</SelectItem>
+                  <SelectItem value="name_asc" className="cursor-pointer">Nama (A - Z)</SelectItem>
+                  <SelectItem value="name_desc" className="cursor-pointer">Nama (Z - A)</SelectItem>
+                  <SelectItem value="newest" className="cursor-pointer">Tanggal (Terbaru)</SelectItem>
+                  <SelectItem value="oldest" className="cursor-pointer">Tanggal (Terlama)</SelectItem>
+                  <SelectItem value="due_date_asc" className="cursor-pointer">Tenggat Waktu (Asc)</SelectItem>
+                  <SelectItem value="due_date_desc" className="cursor-pointer">Tenggat Waktu (Desc)</SelectItem>
+                  <SelectItem value="priority_asc" className="cursor-pointer">Prioritas (Asc)</SelectItem>
+                  <SelectItem value="priority_desc" className="cursor-pointer">Prioritas (Desc)</SelectItem>
                 </SelectContent>
               </Select>
             </div>

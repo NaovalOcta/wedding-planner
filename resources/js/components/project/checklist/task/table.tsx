@@ -60,7 +60,7 @@ export default function TaskTable({ checklist }: ChecklistProps) {
           >
             <div>
               <i className="fa-solid fa-check mr-2"></i>
-              Select All
+              Pilih Semua
             </div>
           </Button>
         </div>

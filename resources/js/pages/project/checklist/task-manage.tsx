@@ -10,8 +10,14 @@ import { useDrawerForm } from '@/hooks/use-drawer-form';
 import { TaskItem } from '@/types/project/checklist-task';
 import TaskForm from '../../../components/project/checklist/task/task-form';
 import TaskTable from '@/components/project/checklist/task/table';
+import { Link } from '@inertiajs/react';
+import { checklist as project_checklist } from '@/routes/project';
 
 export default function ManageTask() {
+  // Get current url
+  const { url } = usePage();
+  // Identify role from URL
+  const role = url.includes('member') ? 'member' : 'admin';
   // Used as global state to open drawer for all components
   const { open } = useDrawerForm();
 
@@ -32,6 +38,20 @@ export default function ManageTask() {
     <>
       <Head title="Manage Project" />
       <div className="m-5 sm:m-10 space-y-5">
+        <div>
+          <Link
+            href={project_checklist({
+              role: role,
+              id: 1
+            })}
+            className="gap-5 flex items-center justify-start rounded-lg text-muted-foreground hover:text-accent"
+          >
+            <i className="fa-solid fa-arrow-left" />
+            <span>
+              Checklist Management
+            </span>
+          </Link>
+        </div>
         {/* Header Section */}
         <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-center text-center lg:text-start">
           <div>
@@ -60,7 +80,7 @@ export default function ManageTask() {
           />
           <div className="w-auto gap-5 flex flex-col sm:flex-row items-start sm:items-center ">
             {/* Filter */}
-            <div className="w-full min-w-0 sm:min-w-50 max-w-50 gap-2 flex items-start">
+            <div className="w-full min-w-0 sm:min-w-55 max-w-55 gap-2 flex items-start">
               <Select name="filter_status">
                 <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <div className="w-full gap-5 flex justify-between items-center">

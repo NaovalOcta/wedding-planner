@@ -53,7 +53,7 @@ export default function DropdownTask({
   };
 
   // Handle Open Task Form with Drawer
-  const handleOpenTaskForm = (task: TaskItem): void => {
+  const handleEditTaskForm = (task: TaskItem): void => {
     open<TaskItem>({
       title: task.title,
       description: task.description ?? '━',
@@ -63,6 +63,18 @@ export default function DropdownTask({
           task={task}
         />
       )
+    })
+  }
+
+  /**
+   * Format Date to Indonesia Date format
+   * Example: 09 Jan 2026
+   */
+  const handleDateFormat = (date: Date) => {
+    return date.toLocaleDateString("id-ID", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
     })
   }
 
@@ -77,7 +89,7 @@ export default function DropdownTask({
               <tr
                 key={index}
                 className="divide-x divide-border text-xs border-l-2 border-primary/40 bg-stone-200/60">
-                {/* EmptyCheckbox */}
+                {/* Empty Checkbox */}
                 <td className="w-15 px-5 py-3.5 font-semibold">
                   <Input
                     type="checkbox"
@@ -98,10 +110,13 @@ export default function DropdownTask({
                         variant="outline"
                         size="sm"
                         className="invisible group-hover:visible hover:text-accent text-muted-foreground cursor-pointer"
-                        onClick={() => handleOpenTaskForm(task)}
                         title="Edit Task"
+                        onClick={() => handleEditTaskForm(task)}
+                        asChild
                       >
-                        <Pencil className="size-4.5" />
+                        <span>
+                          <Pencil className="size-4.5" />
+                        </span>
                       </Button>
                       {/* Delete Button */}
                       <Button
@@ -116,13 +131,13 @@ export default function DropdownTask({
                     </div>
                   </div>
                 </td>
-                {/* Description */}
+                {/* Deskripsi */}
                 <td
                   className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground"
-                  title={task.description ?? ""}
                 >
                   {task.description || "━"}
                 </td>
+
                 {/* Status */}
                 <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground ">
                   <div className={`py-0.5 gap-2 flex items-center justify-center text-white rounded-sm capitalize ${getStatusColor(task.status || "todo")}`}>
@@ -142,7 +157,7 @@ export default function DropdownTask({
                 <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <i className="fa-regular fa-calendar-days fa-fw text-xs" />
-                    <span>{task.created_at.toDateString() || '━'}</span>
+                    <span>{task.created_at ? handleDateFormat(task.created_at) : '━'}</span>
                   </div>
                 </td>
 
@@ -150,7 +165,7 @@ export default function DropdownTask({
                 <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <i className="fa-regular fa-calendar-days fa-fw text-xs" />
-                    <span>{task.due_date?.toDateString() || '━'}</span>
+                    <span>{task.due_date ? handleDateFormat(task.due_date) : '━'}</span>
                   </div>
                 </td>
 
@@ -158,7 +173,7 @@ export default function DropdownTask({
                 <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <i className="fa-regular fa-calendar-days fa-fw text-xs" />
-                    <span>{task.completed_at?.toDateString() || '━'}</span>
+                    <span>{task.completed_at ? handleDateFormat(task.completed_at) : '━'}</span>
                   </div>
                 </td>
               </tr>
