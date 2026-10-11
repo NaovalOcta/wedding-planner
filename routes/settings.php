@@ -6,7 +6,6 @@ use App\Http\Controllers\Settings\PermanentAccountDeletionController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\ProfilePhotoController;
 use App\Http\Controllers\Settings\SecurityController;
-use App\Http\Middleware\RequireLocalPasswordConfirmation;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth'])->group(function () {
@@ -28,9 +27,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('settings/password/google-confirmation', [GoogleAuthenticationController::class, 'redirectForFirstLocalPassword'])
         ->middleware('throttle:6,1')->block(120, 10)
         ->name('user-password.google-confirmation');
-    Route::get('settings/security', [SecurityController::class, 'edit'])
-        ->middleware(RequireLocalPasswordConfirmation::class)
-        ->name('security.edit');
+    Route::get('settings/security', [SecurityController::class, 'edit'])->name('security.edit');
 
     Route::put('settings/password', [SecurityController::class, 'update'])
         ->middleware('throttle:6,1')

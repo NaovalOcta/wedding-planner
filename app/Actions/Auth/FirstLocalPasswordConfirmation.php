@@ -91,4 +91,15 @@ class FirstLocalPasswordConfirmation
             throw ValidationException::withMessages(['account' => __('Confirm your linked Google account before adding a local password.')]);
         }
     }
+
+    public function isReady(Request $request, User $user): bool
+    {
+        try {
+            $this->validate($request, $user);
+
+            return true;
+        } catch (ValidationException) {
+            return false;
+        }
+    }
 }

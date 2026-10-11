@@ -117,7 +117,7 @@ test('switching OAuth intent clears first password state and retains existing en
     $this->assertAuthenticatedAs($user);
 })->with(['auth.google.redirect', 'auth.google.sensitive.redirect']);
 
-test('OAuth session lock timeout returns retryable failure before provider and session mutation', function () {
+test('OAuth session lock timeout returns retryable failure before provider and session mutation', function (string $route) {
     $user = User::factory()->googleOnly()->create();
     $sessionId = app('session')->driver()->getId();
     $this->withCookie(config('session.cookie'), $sessionId);
@@ -130,11 +130,13 @@ test('OAuth session lock timeout returns retryable failure before provider and s
     Cache::shouldReceive('lock')->with('session:'.$sessionId, 120)->once()->andReturn($lock);
     Socialite::shouldReceive('driver')->never();
 
-    $this->get(route('auth.google.callback'))->assertServiceUnavailable()->assertHeader('Retry-After', '10');
+    $response = $route === 'user-password.store' ? $this->post(route($route), []) : $this->get(route($route));
+    $response->assertServiceUnavailable()->assertHeader('Retry-After', '10')
+        ->assertContent('Permintaan belum dapat diproses. Silakan coba kembali.');
 
     expect(session('first_local_password_pending.operation_id'))->toBe('retained');
     expect($user->fresh()->password)->toBeNull();
-});
+})->with(['OAuth callback' => ['auth.google.callback'], 'first local password mutation' => ['user-password.store']]);
 
 test('first password confirmation uses only the same linked Google subject and never creates an account', function (bool $matching) {
     $user = User::factory()->googleOnly()->create();

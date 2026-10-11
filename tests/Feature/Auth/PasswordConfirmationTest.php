@@ -20,3 +20,22 @@ test('password confirmation requires authentication', function () {
 
     $response->assertRedirect(route('login'));
 });
+
+test('valid password confirmation returns to the intended security page', function (): void {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->withSession(['url.intended' => route('security.edit')])
+        ->post(route('password.confirm.store'), ['password' => 'password'])
+        ->assertRedirect(route('security.edit'))
+        ->assertSessionHas('auth.password_confirmed_at');
+});
+
+test('incorrect password does not confirm access to security', function (): void {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->from(route('password.confirm'))
+        ->post(route('password.confirm.store'), ['password' => 'incorrect-password'])
+        ->assertRedirect(route('password.confirm'))
+        ->assertSessionHasErrors('password')
+        ->assertSessionMissing('auth.password_confirmed_at');
+});

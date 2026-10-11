@@ -6,6 +6,7 @@ use App\Enums\AccountStatus;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class ReactivateAccount
 {
@@ -23,10 +24,12 @@ class ReactivateAccount
                 ]);
             }
 
-            $account->forceFill([
+            if (! $account->forceFill([
                 'account_status' => AccountStatus::Active,
                 'deactivated_at' => null,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Account reactivation could not be saved.');
+            }
 
             return $account;
         });

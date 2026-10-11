@@ -2,6 +2,9 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
+
+Schedule::command('accounts:delete-expired')->hourly()->timezone('UTC')->withoutOverlapping(60);
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

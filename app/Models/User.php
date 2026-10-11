@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\AccountStatus;
+use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -13,6 +14,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 /**
  * @property int $id
@@ -76,11 +78,18 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function profilePhotoUrl(): ?string
     {
-        if ($this->profile_photo === null) {
+        if ($this->profile_photo === null
+            || preg_match('/\Aprofile-photos\/[A-Za-z0-9]{40}\.(?:jpg|jpeg|png|webp)\z/D', $this->profile_photo) !== 1) {
             return null;
         }
 
-        return Storage::disk('public')->url($this->profile_photo);
+        try {
+            $disk = Storage::disk('public');
+
+            return $disk->exists($this->profile_photo) ? $disk->url($this->profile_photo) : null;
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**
@@ -88,19 +97,28 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function mayReactivate(): bool
     {
+        $deadline = $this->reactivationDeadline();
+
         return $this->account_status === AccountStatus::Deactivated
-            && $this->deactivated_at !== null
-            && now()->lessThanOrEqualTo($this->deactivated_at->addDays((int) config('account.reactivation_window_days')));
+            && $deadline !== null
+            && now('UTC')->lessThanOrEqualTo($deadline);
     }
 
     /**
-     * Determine whether the account is eligible for explicit permanent deletion.
+     * Determine whether the account is eligible for permanent deletion.
      */
     public function isEligibleForPermanentDeletion(): bool
     {
+        $deadline = $this->reactivationDeadline();
+
         return $this->account_status === AccountStatus::Deactivated
-            && $this->deactivated_at !== null
-            && now()->greaterThan($this->deactivated_at->addDays((int) config('account.reactivation_window_days')));
+            && $deadline !== null
+            && now('UTC')->greaterThan($deadline);
+    }
+
+    public function reactivationDeadline(): ?CarbonImmutable
+    {
+        return $this->deactivated_at?->toImmutable()->utc()->addDays((int) config('account.reactivation_window_days'));
     }
 
     /**

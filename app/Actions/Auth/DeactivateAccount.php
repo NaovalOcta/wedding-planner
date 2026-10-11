@@ -6,6 +6,7 @@ use App\Enums\AccountStatus;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class DeactivateAccount
 {
@@ -17,16 +18,24 @@ class DeactivateAccount
         DB::transaction(function () use ($user): void {
             $account = User::query()->lockForUpdate()->findOrFail($user->id);
 
+            if ($account->password !== $user->password) {
+                throw ValidationException::withMessages([
+                    'account' => __('Account credentials changed. Please log in again before confirming deactivation.'),
+                ]);
+            }
+
             if ($account->account_status !== AccountStatus::Active) {
                 throw ValidationException::withMessages([
                     'account' => __('This account is already deactivated.'),
                 ]);
             }
 
-            $account->forceFill([
+            if (! $account->forceFill([
                 'account_status' => AccountStatus::Deactivated,
                 'deactivated_at' => now(),
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Account deactivation could not be saved.');
+            }
         });
     }
 }

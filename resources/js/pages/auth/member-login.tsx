@@ -1,3 +1,4 @@
+import AccountStatusMessage from '@/components/account-status-message';
 import { Form, Head, usePage } from '@inertiajs/react';
 import { redirect } from '@/routes/auth/google';
 import InputError from '@/components/input-error';
@@ -132,9 +133,7 @@ export default function MemberLogin({ status, canResetPassword }: Props) {
       </div>
 
       {status && (
-        <div className="mb-4 text-center text-sm font-medium text-green-600">
-          {status}
-        </div>
+        <AccountStatusMessage message={status} className="mb-4 text-center text-sm font-medium text-green-600" />
       )}
     </>
   );

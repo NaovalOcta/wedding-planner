@@ -18,6 +18,7 @@ class AccountReactivationController extends Controller
         return Inertia::render('auth/reactivate-account', [
             'canReactivate' => $request->user()->mayReactivate(),
             'canPermanentlyDelete' => $request->user()->isEligibleForPermanentDeletion(),
+            'reactivationDeadline' => $request->user()->reactivationDeadline()?->toIso8601String(),
             'requiresGoogleReauthentication' => ! $request->user()->hasPasswordCapability(),
             'status' => $request->session()->get('status'),
         ]);

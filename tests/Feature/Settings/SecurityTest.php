@@ -78,7 +78,7 @@ test('security page is displayed', function () {
         );
 });
 
-test('security page requires password confirmation when enabled', function () {
+test('local-password users can view security without password confirmation', function () {
     $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
 
     $user = User::factory()->create();
@@ -88,10 +88,9 @@ test('security page requires password confirmation when enabled', function () {
         'confirmPassword' => true,
     ]);
 
-    $response = $this->actingAs($user)
-        ->get(route('security.edit'));
-
-    $response->assertRedirect(route('password.confirm'));
+    $this->actingAs($user)
+        ->get(route('security.edit'))
+        ->assertOk();
 });
 
 test('security page renders without two factor when feature is disabled', function () {
@@ -116,15 +115,74 @@ test('Google-only users can access security before adding their first local pass
     $this->actingAs($user)
         ->get(route('security.edit'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('settings/security'));
+        ->assertInertia(fn (Assert $page) => $page->component('settings/security')
+            ->where('hasLocalPassword', false)->where('canSetLocalPassword', true)
+            ->where('firstLocalPasswordConfirmationReady', false)->where('status', null));
 });
 
-test('users with a local password must confirm it before viewing security', function () {
+test('security exposes local capability without a first password action', function (): void {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()])
+        ->get(route('security.edit'))->assertInertia(fn (Assert $page) => $page
+        ->where('hasLocalPassword', true)->where('canSetLocalPassword', false)
+        ->where('firstLocalPasswordConfirmationReady', false)
+        ->missing('auth.user.password')->missing('auth.user.remember_token'));
+});
+
+test('a passwordless account without a linked Google subject cannot add a local password', function (): void {
+    $user = User::factory()->googleOnly()->create();
+    $user->authenticationIdentities()->delete();
+
+    $this->actingAs($user)->get(route('security.edit'))->assertInertia(fn (Assert $page) => $page
+        ->where('hasLocalPassword', false)->where('canSetLocalPassword', false)
+        ->where('firstLocalPasswordConfirmationReady', false));
+});
+
+test('security reads proof readiness without consuming extending or exposing it', function (string $condition, bool $ready): void {
+    $this->freezeTime();
+    $user = User::factory()->googleOnly()->create();
+    $proof = firstPasswordProofFor($user, $this)['first_local_password_proof'];
+    $proof['operation_id'] = 'private-operation-value';
+    $proof = match ($condition) {
+        'expired' => [...$proof, 'expires_at' => now()->timestamp],
+        'other user' => [...$proof, 'user_id' => $user->id + 1],
+        'other subject' => [...$proof, 'subject' => 'different-linked-subject'],
+        'other session' => [...$proof, 'session' => 'different-session-hash'],
+        'other operation' => [...$proof, 'operation' => 'sensitive'],
+        'invalid expiry' => [...$proof, 'expires_at' => 'future'],
+        'malformed' => ['user_id' => $user->id],
+        default => $proof,
+    };
+
+    foreach (range(1, 2) as $visit) {
+        $this->actingAs($user)->withSession(['first_local_password_proof' => $proof, 'status' => 'Google identity confirmed.'])
+            ->get(route('security.edit'))->assertInertia(fn (Assert $page) => $page
+            ->where('canSetLocalPassword', true)->where('firstLocalPasswordConfirmationReady', $ready)
+            ->where('status', 'Google identity confirmed.')
+            ->missing('first_local_password_proof')->missing('first_local_password_pending')
+            ->missing('subject')->missing('session')->missing('operation_id')->missing('state_hash')
+            ->missing('auth.user.authentication_identities')->missing('auth.user.password'))
+            ->assertSessionHas('first_local_password_proof', $proof);
+    }
+})->with([
+    'valid proof' => ['valid', true],
+    'expiry boundary' => ['expired', false],
+    'different account' => ['other user', false],
+    'different Google subject' => ['other subject', false],
+    'different session' => ['other session', false],
+    'different operation' => ['other operation', false],
+    'invalid expiry type' => ['invalid expiry', false],
+    'malformed proof' => ['malformed', false],
+]);
+
+test('local-password users can view security without a confirmed-password session', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
         ->get(route('security.edit'))
-        ->assertRedirect(route('password.confirm'));
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('settings/security'));
 });
 
 test('guests cannot view security', function () {
@@ -324,7 +382,7 @@ test('an eligible Google-only user can add a local password without losing Googl
         'email_verified' => true,
     ]))->id)->toBe($user->id);
 
-    $this->get(route('security.edit'))->assertRedirect(route('password.confirm'));
+    $this->get(route('security.edit'))->assertOk();
     $this->post(route('user-password.store'), [
         'password' => 'replacement-password',
         'password_confirmation' => 'replacement-password',

@@ -1,0 +1,70 @@
+.settings-presentation {
+    --primary: #b1639e;
+    --accent: #b1639e;
+    --accent-foreground: oklch(100% 0.00011 271.152);
+    --border: #dcd4d7;
+}
+
+.settings-presentation [data-slot='input'] {
+    height: 2.75rem;
+    border-radius: var(--radius-lg);
+    background: white;
+}
+
+.settings-presentation [data-slot='input']:focus-visible {
+    border-color: var(--accent);
+}
+
+.settings-presentation header > h2 {
+    font-weight: 600;
+}
+
+.dark .settings-presentation {
+    --primary: oklch(0.985 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --border: oklch(0.269 0 0);
+}
+
+.settings-presentation [data-slot='button'] {
+    border-radius: var(--radius-lg);
+    white-space: normal;
+    height: auto;
+}
+
+.settings-presentation [data-settings-nav] {
+    border-radius: var(--radius-md);
+    white-space: nowrap;
+}
+
+.settings-presentation [data-settings-action] {
+    height: auto;
+    padding: 0;
+    background: transparent;
+}
+
+.settings-presentation [data-settings-action]:hover,
+.settings-presentation [data-settings-action]:focus-visible {
+    color: var(--color-red-600);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+
+.dark .settings-presentation [data-settings-action]:hover,
+.dark .settings-presentation [data-settings-action]:focus-visible {
+    color: var(--color-red-400);
+}
+
+@media (min-width: 640px) {
+    .settings-presentation [data-slot='button'] {
+        height: 2.75rem;
+    }
+
+    .settings-presentation [data-settings-nav] {
+        height: 2rem;
+    }
+
+    .settings-presentation [data-settings-action] {
+        height: auto;
+    }
+}

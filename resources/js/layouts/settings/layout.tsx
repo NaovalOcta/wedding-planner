@@ -1,62 +1,55 @@
 import { Link } from '@inertiajs/react';
+import { Lock, User } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
+import '../../../css/settings.css';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { cn, toUrl } from '@/lib/utils';
-import { edit as editAppearance } from '@/routes/appearance';
-import { edit } from '@/routes/profile';
-import { edit as editSecurity } from '@/routes/security';
+import { edit as profileEdit } from '@/routes/profile';
+import { edit as securityEdit } from '@/routes/security';
 import type { NavItem } from '@/types';
 
 const sidebarNavItems: NavItem[] = [
-    {
-        title: 'Profile',
-        href: edit(),
-        icon: null,
-    },
-    {
-        title: 'Security',
-        href: editSecurity(),
-        icon: null,
-    },
-    {
-        title: 'Appearance',
-        href: editAppearance(),
-        icon: null,
-    },
+    { title: 'Profile', href: profileEdit(), icon: User },
+    { title: 'Security', href: securityEdit(), icon: Lock },
 ];
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
 
     return (
-        <div className="px-4 py-6">
-            <Heading
-                title="Settings"
-                description="Manage your profile and account settings"
-            />
-
-            <div className="flex flex-col lg:flex-row lg:space-x-12">
-                <aside className="w-full max-w-xl lg:w-48">
+        <div className="settings-presentation flex h-screen w-full flex-col overflow-hidden bg-white lg:flex-row">
+            <div className="border-border w-full shrink-0 border-b bg-white p-4 shadow-xs lg:w-70 lg:border-r-2 lg:border-b-0 lg:p-7">
+                <div className="mb-4 lg:mb-6">
+                    <Heading
+                        title="Settings"
+                        description="Configure your preferences here"
+                    />
+                </div>
+                <aside>
                     <nav
-                        className="flex flex-col space-y-1 space-x-0"
                         aria-label="Settings"
+                        className="no-scrollbar flex flex-row space-x-2 overflow-x-auto pb-1 lg:flex-col lg:space-y-1 lg:space-x-0 lg:pb-0"
                     >
-                        {sidebarNavItems.map((item, index) => (
+                        {sidebarNavItems.map((item) => (
                             <Button
-                                key={`${toUrl(item.href)}-${index}`}
+                                key={toUrl(item.href)}
                                 size="sm"
                                 variant="ghost"
                                 asChild
-                                className={cn('w-full justify-start', {
-                                    'bg-muted': isCurrentOrParentUrl(item.href),
-                                })}
+                                data-settings-nav
+                                className={cn(
+                                    'text-foreground hover:bg-sidebar-accent justify-start whitespace-nowrap lg:w-full',
+                                    {
+                                        'bg-accent hover:bg-accent text-white hover:text-white':
+                                            isCurrentOrParentUrl(item.href),
+                                    },
+                                )}
                             >
                                 <Link href={item.href}>
                                     {item.icon && (
-                                        <item.icon className="h-4 w-4" />
+                                        <item.icon className="mr-2 h-4 w-4 shrink-0" />
                                     )}
                                     {item.title}
                                 </Link>
@@ -64,15 +57,10 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                         ))}
                     </nav>
                 </aside>
-
-                <Separator className="my-6 lg:hidden" />
-
-                <div className="flex-1 md:max-w-2xl">
-                    <section className="max-w-xl space-y-12">
-                        {children}
-                    </section>
-                </div>
             </div>
+            <section className="bg-background h-full w-full flex-1 overflow-y-auto p-0 md:p-10">
+                {children}
+            </section>
         </div>
     );
 }

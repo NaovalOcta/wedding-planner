@@ -24,10 +24,20 @@ class SecurityController extends Controller
     /**
      * Show the user's security settings page.
      */
-    public function edit(TwoFactorAuthenticationRequest $request): Response
+    public function edit(TwoFactorAuthenticationRequest $request, FirstLocalPasswordConfirmation $confirmation): Response
     {
+        $user = $request->user();
+        $hasLocalPassword = $user->hasPasswordCapability();
+        $canSetLocalPassword = ! $hasLocalPassword
+            && $user->account_status === AccountStatus::Active
+            && $user->hasVerifiedEmail()
+            && $user->authenticationIdentities()->where('provider', 'google')->where('provider_user_id', '!=', '')->exists();
         $props = [
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
+            'hasLocalPassword' => $hasLocalPassword,
+            'canSetLocalPassword' => $canSetLocalPassword,
+            'firstLocalPasswordConfirmationReady' => $canSetLocalPassword && $confirmation->isReady($request, $user),
+            'status' => $request->session()->get('status'),
         ];
 
         return Inertia::render('settings/security', $props);
