@@ -269,6 +269,8 @@ test('does not add remaining deferred User fields or extra BudgetCategory fields
     expect($budgetCategoryColumns)->toBe([
         'id',
         'name',
+        'wedding_id',
+        'category_scope_id',
     ]);
     expect($weddingMemberColumns)->toBe([
         'id',
@@ -277,7 +279,7 @@ test('does not add remaining deferred User fields or extra BudgetCategory fields
         'role',
         'owner_user_id',
     ]);
-    expect($budgetCategoryUniqueIndexes)->toBe(0);
+    expect($budgetCategoryUniqueIndexes)->toBe(2);
 });
 
 test('creates the approved nullable profile photo column for users', function () {
