@@ -1,6 +1,8 @@
 <?php
 
 use App\Actions\Auth\PermanentlyDeleteAccount;
+use App\Models\Checklist;
+use App\Models\Task;
 use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingInvitation;
@@ -51,6 +53,12 @@ test('eligible deletion removes owned Weddings and only foreign memberships', fu
         ->for($collaborator, 'invitedBy')
         ->create();
 
+    $ownedChecklist = Checklist::factory()->for($ownedWedding)->create();
+    $ownedGroupedTask = Task::factory()->grouped($ownedChecklist)->create();
+    $ownedStandaloneTask = Task::factory()->for($ownedWedding)->create();
+    $foreignChecklist = Checklist::factory()->for($foreignWedding)->create();
+    $foreignTask = Task::factory()->grouped($foreignChecklist)->create();
+
     $this->actingAs($target)->delete(route('account.permanent-deletion.destroy'), [
         'password' => 'password',
         'confirm_permanent_deletion' => true,
@@ -62,6 +70,11 @@ test('eligible deletion removes owned Weddings and only foreign memberships', fu
     $this->assertDatabaseHas('wedding_members', ['user_id' => $collaborator->id, 'wedding_id' => $foreignWedding->id]);
     $this->assertDatabaseMissing('wedding_members', ['user_id' => $target->id, 'wedding_id' => $foreignWedding->id]);
     $this->assertModelExists($unrelatedInvitation);
+    $this->assertModelMissing($ownedChecklist);
+    $this->assertModelMissing($ownedGroupedTask);
+    $this->assertModelMissing($ownedStandaloneTask);
+    $this->assertModelExists($foreignChecklist);
+    $this->assertModelExists($foreignTask);
     expect(WeddingInvitation::query()->count())->toBe(1);
 });
 

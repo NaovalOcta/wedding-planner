@@ -1,0 +1,59 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\Checklists\StoreChecklistRequest;
+use App\Http\Requests\Checklists\UpdateChecklistRequest;
+use App\Models\Checklist;
+use App\Models\Wedding;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class ChecklistController extends Controller
+{
+    public function index(Wedding $wedding): Response
+    {
+        Gate::authorize('viewAny', [Checklist::class, $wedding]);
+
+        return Inertia::render('checklists/index', [
+            'wedding' => $wedding,
+            'checklists' => $wedding->checklists()->withCount('tasks')->get(),
+            'permissions' => ['create' => Gate::allows('create', [Checklist::class, $wedding])],
+        ]);
+    }
+
+    public function show(Wedding $wedding, Checklist $checklist): Response
+    {
+        Gate::authorize('view', $checklist);
+
+        return Inertia::render('checklists/show', [
+            'wedding' => $wedding,
+            'checklist' => $wedding->checklists()->withCount('tasks')->findOrFail($checklist->id),
+            'permissions' => ['update' => Gate::allows('update', $checklist), 'delete' => Gate::allows('delete', $checklist)],
+        ]);
+    }
+
+    public function store(StoreChecklistRequest $request, Wedding $wedding): RedirectResponse
+    {
+        $checklist = $wedding->checklists()->create($request->checklistData());
+
+        return to_route('weddings.checklists.show', [$wedding, $checklist]);
+    }
+
+    public function update(UpdateChecklistRequest $request, Wedding $wedding, Checklist $checklist): RedirectResponse
+    {
+        $checklist->update($request->checklistData());
+
+        return to_route('weddings.checklists.show', [$wedding, $checklist]);
+    }
+
+    public function destroy(Wedding $wedding, Checklist $checklist): RedirectResponse
+    {
+        Gate::authorize('delete', $checklist);
+        $checklist->delete();
+
+        return to_route('weddings.checklists.index', $wedding);
+    }
+}

@@ -5,8 +5,10 @@ use App\Http\Controllers\Auth\GoogleAuthenticationController;
 use App\Http\Controllers\Auth\LoginEntryController;
 use App\Http\Controllers\BudgetCategoryController;
 use App\Http\Controllers\BudgetController;
+use App\Http\Controllers\ChecklistController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\RedeemWeddingInvitationController;
+use App\Http\Controllers\TaskController;
 use App\Http\Controllers\WeddingController;
 use App\Http\Controllers\WeddingInvitationController;
 use App\Http\Controllers\WeddingMembershipController;
@@ -37,6 +39,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('weddings/{wedding}/budgets/{budget}/expenses/{expense}', [ExpenseController::class, 'destroy'])->name('weddings.budgets.expenses.destroy');
     });
 
+    Route::resource('weddings.checklists', ChecklistController::class)->only(['index', 'show', 'store', 'update', 'destroy'])->scoped();
+    Route::resource('weddings.tasks', TaskController::class)->only(['index', 'show', 'store', 'update', 'destroy'])->scoped();
     Route::get('weddings/onboarding', [WeddingController::class, 'create'])->name('weddings.onboarding.create');
     Route::post('weddings', [WeddingController::class, 'store'])->name('weddings.store');
     Route::get('weddings/{wedding}', [WeddingController::class, 'show'])->name('weddings.show');

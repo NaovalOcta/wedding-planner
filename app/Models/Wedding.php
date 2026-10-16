@@ -63,6 +63,18 @@ class Wedding extends Model
         return $this->hasMany(BudgetCategory::class);
     }
 
+    /** @return HasMany<Checklist, $this> */
+    public function checklists(): HasMany
+    {
+        return $this->hasMany(Checklist::class);
+    }
+
+    /** @return HasMany<Task, $this> */
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(Task::class);
+    }
+
     /**
      * Get the attributes that should be cast.
      *
