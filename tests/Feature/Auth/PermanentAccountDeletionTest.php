@@ -3,6 +3,7 @@
 use App\Actions\Auth\PermanentlyDeleteAccount;
 use App\Models\User;
 use App\Models\Wedding;
+use App\Models\WeddingInvitation;
 use App\Models\WeddingMember;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -28,9 +29,27 @@ test('eligible deletion removes owned Weddings and only foreign memberships', fu
     $collaborator = User::factory()->create();
     $ownedWedding = Wedding::factory()->create();
     $foreignWedding = Wedding::factory()->create();
+    $unrelatedWedding = Wedding::factory()->create();
+    $unrelatedOwner = User::factory()->create();
     WeddingMember::factory()->owner()->create(['user_id' => $target->id, 'wedding_id' => $ownedWedding->id]);
     WeddingMember::factory()->create(['user_id' => $target->id, 'wedding_id' => $foreignWedding->id]);
     WeddingMember::factory()->owner()->create(['user_id' => $collaborator->id, 'wedding_id' => $foreignWedding->id]);
+    WeddingMember::factory()->owner()->create(['user_id' => $unrelatedOwner->id, 'wedding_id' => $unrelatedWedding->id]);
+    WeddingInvitation::factory()
+        ->for($foreignWedding)
+        ->for($target, 'invitedUser')
+        ->for($collaborator, 'invitedBy')
+        ->create();
+    WeddingInvitation::factory()
+        ->for($ownedWedding)
+        ->for($collaborator, 'invitedUser')
+        ->for($target, 'invitedBy')
+        ->create();
+    $unrelatedInvitation = WeddingInvitation::factory()
+        ->for($unrelatedWedding)
+        ->for($unrelatedOwner, 'invitedUser')
+        ->for($collaborator, 'invitedBy')
+        ->create();
 
     $this->actingAs($target)->delete(route('account.permanent-deletion.destroy'), [
         'password' => 'password',
@@ -42,6 +61,8 @@ test('eligible deletion removes owned Weddings and only foreign memberships', fu
     $this->assertDatabaseHas('weddings', ['id' => $foreignWedding->id]);
     $this->assertDatabaseHas('wedding_members', ['user_id' => $collaborator->id, 'wedding_id' => $foreignWedding->id]);
     $this->assertDatabaseMissing('wedding_members', ['user_id' => $target->id, 'wedding_id' => $foreignWedding->id]);
+    $this->assertModelExists($unrelatedInvitation);
+    expect(WeddingInvitation::query()->count())->toBe(1);
 });
 
 test('permanent deletion removes dependent invitations and preserves unrelated invitations', function (string $dependency) {

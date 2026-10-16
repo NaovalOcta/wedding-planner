@@ -76,7 +76,7 @@ test('registration retry binds the selected entry to the new unverified user', f
     $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), [
         'id' => $user->id, 'hash' => sha1($user->email),
     ]);
-    $this->get($url)->assertRedirect(route('dashboard').'?verified=1')
+    $this->get($url)->assertRedirect(route($entry === 'owner' ? 'weddings.onboarding.create' : 'dashboard').'?verified=1')
         ->assertSessionHas('authentication_entry.handoff.entry', $entry)
         ->assertSessionHas('authentication_entry.handoff.user_id', $user->id)
         ->assertSessionMissing('authentication_entry.pending');

@@ -34,6 +34,6 @@ class AccountReactivationController extends Controller
         $request->session()->regenerate();
         $context->promote($request, $user);
 
-        return redirect()->to($destination->for($user));
+        return redirect()->to($destination->for($user, $request));
     }
 }

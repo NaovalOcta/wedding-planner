@@ -22,6 +22,14 @@ test('uses the conventional wedding model mapping', function () {
     expect($wedding->getIncrementing())->toBeTrue();
 });
 
+test('uses approved wedding factory defaults', function () {
+    $wedding = Wedding::factory()->create();
+
+    expect($wedding->status)->toBe('Planning');
+    expect($wedding->rsvp_deadline_days_before)->toBe(15);
+    expect($wedding->onboarding_status)->toBe('completed');
+});
+
 test('casts wedding attributes and date range values', function () {
     $wedding = Wedding::factory()->create([
         'wedding_date' => '2027-06-12',

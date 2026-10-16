@@ -118,7 +118,7 @@ test('all already verified branches promote matching context without consuming i
     if ($json) {
         $response->assertNoContent();
     } else {
-        $response->assertRedirect(route('dashboard').($branch === 'signed' ? '?verified=1' : ''));
+        $response->assertRedirect(route($entry === 'owner' ? 'weddings.onboarding.create' : 'dashboard').($branch === 'signed' ? '?verified=1' : ''));
     }
     $response->assertSessionHas('authentication_entry.handoff', ['entry' => $entry, 'user_id' => $user->id])
         ->assertSessionMissing('authentication_entry.pending');

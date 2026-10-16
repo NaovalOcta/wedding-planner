@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
     'wedding_name',
@@ -28,6 +29,8 @@ class Wedding extends Model
     /** @use HasFactory<WeddingFactory> */
     use HasFactory;
 
+    use SoftDeletes;
+
     /**
      * Get the memberships associated with the wedding.
      *
@@ -36,6 +39,16 @@ class Wedding extends Model
     public function memberships(): HasMany
     {
         return $this->hasMany(WeddingMember::class);
+    }
+
+    /**
+     * Get the invitations associated with the wedding.
+     *
+     * @return HasMany<WeddingInvitation, $this>
+     */
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(WeddingInvitation::class);
     }
 
     /**

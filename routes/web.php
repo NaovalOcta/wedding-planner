@@ -3,6 +3,10 @@
 use App\Http\Controllers\Auth\AccountReactivationController;
 use App\Http\Controllers\Auth\GoogleAuthenticationController;
 use App\Http\Controllers\Auth\LoginEntryController;
+use App\Http\Controllers\RedeemWeddingInvitationController;
+use App\Http\Controllers\WeddingController;
+use App\Http\Controllers\WeddingInvitationController;
+use App\Http\Controllers\WeddingMembershipController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login.owner'))->name('auth.login');
@@ -14,8 +18,30 @@ Route::middleware('guest:web')->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('/admin/manage-project', 'wedding_projects/admin/manage-project')->name('admin.manage_project');
-    Route::inertia('/admin/dashboard', 'dashboard')->name('dashboard');
+    Route::inertia('/admin/manage-project', 'wedding_projects/manage-project')->name('admin.manage_project');
+    Route::get('/admin/dashboard', [WeddingController::class, 'dashboard'])->name('dashboard');
+    Route::redirect('/dashboard', '/admin/dashboard')->name('dashboard.compatibility');
+    Route::get('weddings/onboarding', [WeddingController::class, 'create'])->name('weddings.onboarding.create');
+    Route::post('weddings', [WeddingController::class, 'store'])->name('weddings.store');
+    Route::get('weddings/{wedding}', [WeddingController::class, 'show'])->name('weddings.show');
+    Route::get('invited-projects', [WeddingController::class, 'invitedIndex'])->name('invited-projects.index');
+    Route::get('invited-projects/{wedding}', [WeddingController::class, 'invitedShow'])->name('invited-projects.show');
+    Route::get('weddings/{wedding}/onboarding', [WeddingController::class, 'editOnboarding'])->name('weddings.onboarding.edit');
+    Route::post('weddings/{wedding}/onboarding', [WeddingController::class, 'completeOnboarding'])->name('weddings.onboarding.complete');
+    Route::match(['put', 'patch'], 'weddings/{wedding}', [WeddingController::class, 'update'])->name('weddings.update');
+    Route::post('weddings/{wedding}/cancel', [WeddingController::class, 'cancel'])->name('weddings.cancel');
+    Route::post('weddings/{wedding}/restore', [WeddingController::class, 'restore'])->name('weddings.restore');
+    Route::delete('weddings/{wedding}', [WeddingController::class, 'destroy'])->name('weddings.destroy');
+    Route::post('weddings/{wedding}/invitations', [WeddingInvitationController::class, 'store'])
+        ->middleware('throttle:wedding-invitations')
+        ->name('weddings.invitations.store');
+    Route::delete('weddings/{wedding}/invitations/{invitation}', [WeddingInvitationController::class, 'destroy'])
+        ->scopeBindings()
+        ->name('weddings.invitations.destroy');
+    Route::post('wedding-invitations/redeem', [RedeemWeddingInvitationController::class, 'store'])
+        ->name('wedding-invitations.redeem');
+    Route::delete('weddings/{wedding}/membership', [WeddingMembershipController::class, 'destroy'])
+        ->name('weddings.membership.destroy');
 });
 
 Route::get('auth/google', [GoogleAuthenticationController::class, 'redirect'])->block(120, 10)->name('auth.google.redirect');

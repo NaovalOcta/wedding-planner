@@ -43,7 +43,7 @@ test('Google registration inherits the selected entry without creating wedding a
     $this->get(route('login.'.$entry));
     $this->get(route('register'))->assertSessionHas('authentication_entry.pending.entry', $entry);
     $this->get(route('auth.google.redirect'))->assertRedirect();
-    $this->get(route('auth.google.callback'))->assertRedirect(route('dashboard'))
+    $this->get(route('auth.google.callback'))->assertRedirect(route($entry === 'owner' ? 'weddings.onboarding.create' : 'dashboard'))
         ->assertSessionHas('authentication_entry.handoff.entry', $entry)->assertSessionMissing('authentication_entry.pending');
     $user = User::query()->where('email', 'google@example.com')->firstOrFail();
     $this->assertAuthenticatedAs($user);

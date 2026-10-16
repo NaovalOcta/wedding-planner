@@ -18,17 +18,19 @@ class VerifyEmailResponse implements VerifyEmailResponseContract
     public function toResponse(mixed $request): Response
     {
         $this->context->promote($request, $request->user());
-        $target = $this->destination->for($request->user());
-        $intended = $request->session()->pull('url.intended');
 
         if ($request->wantsJson()) {
             return new JsonResponse('', 204);
         }
 
-        if ($target === route('dashboard') && in_array($intended, [route('dashboard'), route('dashboard', absolute: false)], true)) {
-            return redirect()->to($target);
+        $intended = $request->session()->pull('url.intended');
+
+        if ($this->destination->acceptsIntended($request->user(), $request, $intended)) {
+            return redirect()->to($intended);
         }
 
-        return redirect()->to($target.($request->routeIs('verification.verify') && $target === route('dashboard') ? '?verified=1' : ''));
+        $target = $this->destination->for($request->user(), $request);
+
+        return redirect()->to($target.($request->routeIs('verification.verify') ? '?verified=1' : ''));
     }
 }

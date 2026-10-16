@@ -9,3 +9,5 @@ Schedule::command('accounts:delete-expired')->hourly()->timezone('UTC')->without
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Schedule::command('weddings:sync-lifecycle')->dailyAt('00:01')->timezone('Asia/Jakarta');

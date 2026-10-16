@@ -89,7 +89,7 @@ test('entry login remembers the user only when requested', function (string $rou
     $user = User::factory()->create();
     $this->get(route($route));
     $response = $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password', 'remember' => $remember]);
-    $response->assertRedirect(route('dashboard'));
+    $response->assertRedirect(route($route === 'login.owner' ? 'weddings.onboarding.create' : 'dashboard'));
     $this->assertAuthenticatedAs($user);
     $cookie = auth()->getRecallerName();
     if ($remember) {
