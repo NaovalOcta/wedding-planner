@@ -54,20 +54,27 @@ export default function ChecklistTable({ checklists }: ChecklistArrayProps) {
           >
             <div>
               <i className="fa-solid fa-trash mr-2"></i>
-              Hapus {selectedIds.length} item
+              Delete {selectedIds.length} item
             </div>
           </Button>
           {/* Select All Checklist - Button */}
           <Button
             variant="outline"
             size="sm"
-            onClick={() => handleSelectAll(true)}
+            onClick={() => handleSelectAll(!allChecked)}
             asChild
           >
-            <div>
-              <i className="fa-solid fa-check mr-2"></i>
-              Pilih Semua
-            </div>
+            {allChecked ?
+              <div>
+                <i className="fa-solid fa-square mr-2"></i>
+                Deselect All
+              </div>
+              :
+              <div>
+                <i className="fa-solid fa-square-check mr-2"></i>
+                Select All
+              </div>
+            }
           </Button>
         </div>
       </div>
@@ -87,7 +94,6 @@ export default function ChecklistTable({ checklists }: ChecklistArrayProps) {
                   />
                 </th>
 
-                {/* Bungkus teks dengan <div> yang memiliki resize-x */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-85 w-85 px-5 py-3.5">
                     Title
@@ -100,7 +106,7 @@ export default function ChecklistTable({ checklists }: ChecklistArrayProps) {
                   </div>
                 </th>
 
-                <th className="p-0 font-semibold">
+                <th className="max-w-45 p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-35 w-35 px-5 py-3.5">
                     Status
                   </div>

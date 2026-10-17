@@ -1,4 +1,4 @@
-import { TaskItem } from "@/types/project/checklist-task";
+import { TaskItem } from "@/types/project/task";
 
 export const taskDummy: TaskItem[] = [
   {

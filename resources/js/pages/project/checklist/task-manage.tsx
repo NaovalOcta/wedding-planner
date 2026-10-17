@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem } from '@/components/ui/select';
 import { SelectTrigger, SelectValue } from '@radix-ui/react-select';
 import { ArrowLeft, ArrowUpDown, Filter } from 'lucide-react';
 import { useDrawerForm } from '@/hooks/use-drawer-form';
-import { TaskItem } from '@/types/project/checklist-task';
+import { TaskItem } from '@/types/project/task';
 import TaskForm from '../../../components/project/checklist/task/task-form';
 import TaskTable from '@/components/project/checklist/task/table';
 import { checklist as project_checklist } from '@/routes/project';
@@ -23,7 +23,7 @@ export default function ManageTask() {
   const handleCreateWithDrawer = (): void => {
     open<TaskItem>({
       title: "Create New Task",
-      description: "Silahkan lengkapi data dibawah untuk membuat checklist baru",
+      description: "Silahkan lengkapi data dibawah untuk membuat task baru",
       render: ({ close }) => (
         <TaskForm
           close={close}
@@ -42,7 +42,7 @@ export default function ManageTask() {
               role: role,
               id: 1
             })}
-            className="gap-5 flex items-center justify-start rounded-lg text-muted-foreground hover:text-accent"
+            className="w-fit gap-5 flex items-center justify-start rounded-lg text-muted-foreground hover:text-accent"
           >
             <i className="fa-solid fa-arrow-left" />
             <span>
@@ -50,21 +50,6 @@ export default function ManageTask() {
             </span>
           </Link>
         </div>
-        {/* Header Section */}
-        <Button
-          variant="action"
-          size="noinset"
-          className="text-muted-foreground"
-          asChild
-        >
-          <Link href={project_checklist({
-            role: 'admin',
-            id: '1'
-          })}>
-            <ArrowLeft className="size-5 mr-2" />
-            Back to Checklist Management
-          </Link>
-        </Button>
         <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-center text-center lg:text-start">
           <div>
             <h1 className="text-3xl text-foreground font-semibold">Task Management</h1>

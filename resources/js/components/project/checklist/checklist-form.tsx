@@ -40,7 +40,7 @@ export default function ChecklistForm({
       {/* Title */}
       <div>
         <label htmlFor="title" className="block text-sm font-medium mb-1">
-          Title
+          Title <span className="text-red-500">*</span>
         </label>
         <Input
           id="title"

@@ -20,7 +20,7 @@ class BudgetController extends Controller
     ]);
   }
 
-  public function delete(Request $request, $role, $id, $budget_id): void
+  public function delete(Request $request, $ids): void
   {
     // $idArray = explode(',', $ids);
     

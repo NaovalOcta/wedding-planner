@@ -4,7 +4,7 @@ import { usePage } from "@inertiajs/react";
 import { Pencil, Trash2Icon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
-import { TaskItem } from "@/types/project/checklist-task";
+import { TaskItem } from "@/types/project/task";
 import TaskForm from "@/components/project/checklist/task/task-form";
 
 export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: TaskTableContentProps) {

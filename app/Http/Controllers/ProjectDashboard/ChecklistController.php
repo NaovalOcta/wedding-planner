@@ -20,7 +20,7 @@ class ChecklistController extends Controller
     ]);
   }
 
-  public function delete(Request $request, $role, $ids): void
+  public function delete(Request $request, $ids): void
   {
     // $idArray = explode(',', $ids);
     

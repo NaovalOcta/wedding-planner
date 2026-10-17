@@ -2,13 +2,13 @@ import { Button } from "@/components/ui/button";
 import { ChecklistItem } from "@/types/project/checklist";
 import { Link, usePage } from "@inertiajs/react";
 import { ChevronRight, CirclePlus, Pencil, Trash2Icon } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import DropdownTask from "./dropdown-task";
 import { Input } from "@/components/ui/input";
-import ChecklistForm from "./checklist-form";
+import ChecklistForm from "@/components/project/checklist/checklist-form";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
-import { TaskItem } from "@/types/project/checklist-task";
-import TaskForm from "./task/task-form";
+import { TaskItem } from "@/types/project/task";
+import TaskForm from "@/components/project/checklist/task/task-form";
 import { ChecklistTableProps } from "@/types/project/checklist";
 import { task as checklist_task } from "@/routes/project/checklist";
 import { ChecklistTableContentProps } from "@/types/project/table-content";
@@ -68,6 +68,19 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
     }
   };
 
+  // Handle Open Task Form with Drawer
+  const handleCreateTaskForm = (): void => {
+    open<TaskItem>({
+      title: 'Create New Task',
+      description: 'Silahkan lengkapi data dibawah untuk membuat task baru',
+      render: ({ close }) => (
+        <TaskForm
+          close={close}
+        />
+      )
+    })
+  }
+
   // Handle Open Checklist Form with Drawer
   const handleOpenChecklistForm = (checklist: ChecklistItem): void => {
     open<ChecklistItem>({
@@ -82,24 +95,11 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
     })
   }
 
-  // Handle Open Task Form with Drawer
-  const handleCreateTaskForm = (): void => {
-    open<TaskItem>({
-      title: 'Create New Task',
-      description: 'Silahkan lengkapi data dibawah untuk membuat task baru',
-      render: ({ close }) => (
-        <TaskForm
-          close={close}
-        />
-      )
-    })
-  }
-
   const tableChecklistContent = (
     { checklist, isExpanded, selectedIds, toggleSelect, tasks }: ChecklistTableContentProps
   ) => {
     return (
-      <>
+      <Fragment key={checklist.checklist_id}>
         <tr
           key={checklist.checklist_id}
           className={
@@ -154,7 +154,7 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
                   }>
                     <div className="flex flex-col">
                       {checklist.title}
-                      <span className="font-normal text-muted-foreground">
+                      <span className="text-sm font-normal text-muted-foreground">
                         <span className="capitalize">
                           {tasks.filter((task) => task.status === "completed").length}
                         </span>
@@ -204,7 +204,7 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
             </div>
           </td>
 
-          {/* Deskripsi */}
+          {/* Description */}
           <td
             className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground"
             title={checklist.description || ""}
@@ -217,7 +217,7 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
             className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground "
             title={`${checkChecklistProgress(checklist) || ""}`}
           >
-            <div className={`py-0.5 gap-2 flex items-center justify-center text-white rounded-sm capitalize ${getStatusColor(checkChecklistProgress(checklist))}`}>
+            <div className={`max-w-45 py-0.5 gap-2 flex items-center justify-center text-white rounded-sm capitalize ${getStatusColor(checkChecklistProgress(checklist))}`}>
               {checkChecklistProgress(checklist)}
             </div>
           </td>
@@ -227,7 +227,7 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
             <span>━</span>
           </td>
 
-          {/* Tanggal Dibuat */}
+          {/* Created Date */}
           <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
             <div className="flex items-center gap-2">
               <i className="fa-regular fa-calendar-days fa-fw text-xs" />
@@ -239,12 +239,12 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
             </div>
           </td>
 
-          {/* Tanggal Deadline */}
+          {/* Deadline */}
           <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
             <span>━</span>
           </td>
 
-          {/* Tanggal Diselesaikan */}
+          {/* Completed Date */}
           <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
             <span>━</span>
           </td>
@@ -256,7 +256,7 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
           toggleSelect={toggleSelect}
           tasks={tasks}
         />
-      </>
+      </Fragment>
     )
   }
 

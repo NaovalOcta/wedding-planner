@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { LayoutGrid, ListCheck, DollarSignIcon } from 'lucide-react';
+import { LayoutGrid, ListCheck, DollarSignIcon, Users } from 'lucide-react';
 import AppLogo from '@/components/project/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -18,7 +18,8 @@ import type { Auth, NavItem } from '@/types';
 import {
   dashboard as project_dashboard,
   checklist as manage_checklist,
-  budget as manage_budget
+  budget as manage_budget,
+  vendor as manage_vendor
 } from '@/routes/project';
 
 type PageProps = {
@@ -31,11 +32,15 @@ export function AppSidebar() {
   const { auth } = usePage<PageProps>().props;
   const { url } = usePage();
   const role = url.includes('member') ? 'member' : 'admin';
+  const projectDummyId = 0;
 
   const mainNavItems: NavItem[] = [
     {
       title: 'Dashboard',
-      href: project_dashboard({ role: "admin", id: '1' }),
+      href: project_dashboard({
+        role: role,
+        id: projectDummyId
+      }),
       icon: LayoutGrid,
       isActive: url.includes('dashboard')
     },
@@ -43,7 +48,7 @@ export function AppSidebar() {
       title: 'Checklist',
       href: manage_checklist({
         role: role,
-        id: auth.user.id
+        id: projectDummyId
       }),
       icon: ListCheck,
       isActive: url.includes('checklist')
@@ -52,10 +57,19 @@ export function AppSidebar() {
       title: 'Budget',
       href: manage_budget({
         role: role,
-        id: auth.user.id
+        id: projectDummyId
       }),
       icon: DollarSignIcon,
       isActive: url.includes('budget')
+    },
+    {
+      title: 'Vendor',
+      href: manage_vendor({
+        role: role,
+        id: projectDummyId
+      }),
+      icon: Users,
+      isActive: url.includes('vendor')
     }
   ];
 

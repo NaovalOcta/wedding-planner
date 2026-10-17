@@ -6,6 +6,7 @@ use App\Http\Controllers\ProjectDashboard\BudgetController;
 use App\Http\Controllers\ProjectDashboard\DashboardController;
 use App\Http\Controllers\ProjectDashboard\ChecklistController;
 use App\Http\Controllers\ProjectDashboard\TaskController;
+use App\Http\Controllers\ProjectDashboard\VendorController;
 
 /**
  * AUTHENTICATION FEATURE
@@ -39,15 +40,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
   // CHECKLIST
   Route::get('/{role}/project/{id}/checklist', [ChecklistController::class, 'show'])->name('project.checklist');
-  Route::delete('/{role}/project/{ids}/checklist/tasks/delete', [ChecklistController::class, 'delete'])->name('checklist.tasks.delete');
+  Route::delete('/checklist/{ids}/delete', [ChecklistController::class, 'delete'])->name('checklist.tasks.delete');
   
   // TASK
   Route::get('/{role}/project/{id}/checklist/{checklist_id}/task', [TaskController::class, 'show'])->name('project.checklist.task');
-  Route::delete('/{role}/project/{ids}/checklist/task/{task_id}/delete', [TaskController::class, 'delete'])->name('task.delete');  
+  Route::delete('/checklist/tasks/{ids}/delete', [ChecklistController::class, 'delete'])->name('project.checklist.task.delete');  
 
   // BUDGET
   Route::get('/{role}/project/{id}/budget', [BudgetController::class, 'show'])->name('project.budget');
-  Route::delete('/{role}/project/{ids}/budget/{budget_id}/delete', [BudgetController::class, 'delete'])->name('budget.delete');
+  Route::delete('/budget/{ids}/delete', [BudgetController::class, 'delete'])->name('project.budget.delete');
+
+  // VENDOR
+  Route::get('/{role}/project/{id}/vendor', [VendorController::class, 'show'])->name('project.vendor');
+  Route::delete('/vendor/{ids}/delete', [VendorController::class, 'delete'])->name('project.vendor.delete');
 });
 
 require __DIR__.'/settings.php';

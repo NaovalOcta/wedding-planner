@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { TaskItem, taskStatusEnum } from "@/types/project/checklist-task";
+import { TaskItem, taskPriority, taskStatus } from "@/types/project/task";
 import { Form } from "@inertiajs/react";
 
 type TaskFormProps = {
@@ -23,9 +23,9 @@ export default function TaskForm({
   >({
     title: "",
     description: "",
-    status: undefined,
-    priority: undefined,
-    due_date: undefined,
+    status: "todo",
+    priority: "low",
+    due_date: new Date(),
   });
 
   /**
@@ -36,9 +36,9 @@ export default function TaskForm({
     setForm({
       title: task?.title ?? "",
       description: task?.description ?? "",
-      status: task?.status ?? undefined,
-      priority: task?.priority ?? undefined,
-      due_date: task?.due_date,
+      status: task?.status ?? "todo",
+      priority: task?.priority ?? "low",
+      due_date: task?.due_date ?? new Date(),
     });
   }, [task]);
 
@@ -47,7 +47,7 @@ export default function TaskForm({
       {/* Title */}
       <div>
         <label htmlFor="title" className="block text-sm font-medium mb-1">
-          Title
+          Title <span className="text-red-500">*</span>
         </label>
         <Input
           id="title"
@@ -99,7 +99,7 @@ export default function TaskForm({
             <SelectValue placeholder="Pilih status" />
           </SelectTrigger>
           <SelectContent className="capitalize">
-            {taskStatusEnum.map((status) => (
+            {taskStatus.map((status) => (
               <SelectItem key={status} value={status}>
                 {status}
               </SelectItem>
@@ -122,13 +122,15 @@ export default function TaskForm({
             })
           }
         >
-          <SelectTrigger className="w-full hover:border-accent cursor-pointer">
+          <SelectTrigger className="w-full hover:border-accent capitalize cursor-pointer">
             <SelectValue placeholder="Pilih prioritas" />
           </SelectTrigger>
           <SelectContent className="capitalize">
-            <SelectItem value="high">High</SelectItem>
-            <SelectItem value="medium">Medium</SelectItem>
-            <SelectItem value="low">Low</SelectItem>
+            {taskPriority.map((priority) => (
+              <SelectItem key={priority} value={priority}>
+                {priority}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>

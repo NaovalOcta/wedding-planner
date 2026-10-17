@@ -35,12 +35,12 @@ export default defineConfig({
   ]),
   server: {
     watch: {
+      usePolling: true,
       ignored: [
         '**/.agents/**',
         '**/.claude/**',
         '**/.cursor/**',
         '**/.junie/**',
-        '**/vendor/**',
       ],
     },
   },

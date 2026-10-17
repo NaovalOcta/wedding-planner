@@ -49,7 +49,6 @@ const DrawerFormContext = createContext<DrawerFormContextValue>({
 export function DrawerFormProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [opts, setOpts] = useState<OpenOptions<any> | null>(null);
-  const [formData, setFormData] = useState<Record<string, unknown>>({});
 
   /* ---------- open ---------- */
   const open = <T extends FormPayload>(newOpts: OpenOptions<T>) => {

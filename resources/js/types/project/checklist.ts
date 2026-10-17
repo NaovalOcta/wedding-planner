@@ -1,4 +1,4 @@
-import { TaskItem } from "./checklist-task";
+import { TaskItem } from "./task";
 
 export type ChecklistItem = {
   checklist_id: number;

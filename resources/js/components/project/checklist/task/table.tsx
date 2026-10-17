@@ -48,35 +48,30 @@ export default function TaskTable({ checklist }: ChecklistProps) {
           >
             <div>
               <i className="fa-solid fa-trash mr-2"></i>
-              Hapus {selectedIds.length} item
+              Delete {selectedIds.length} item
             </div>
           </Button>
           {/* Select All Task - Button */}
           <Button
             variant="outline"
             size="sm"
-            onClick={() => handleSelectAll(true)}
+            onClick={() => handleSelectAll(!allChecked)}
             asChild
           >
-            <div>
-              <i className="fa-solid fa-check mr-2"></i>
-              Pilih Semua
-            </div>
+            {allChecked ?
+              <div>
+                <i className="fa-solid fa-square mr-2"></i>
+                Deselect All
+              </div>
+              :
+              <div>
+                <i className="fa-solid fa-square-check mr-2"></i>
+                Select All
+              </div>
+            }
           </Button>
         </div>
       </div>
-      {/* Header
-      <div className={`w-full gap-5 flex flex-col items-start`}>
-        <Link
-          href={project_checklist()}
-          className="gap-5 flex items-center justify-start rounded-lg text-muted-foreground hover:text-accent"
-        >
-          <i className="fa-solid fa-arrow-left" />
-          <span>
-            Checklist Management
-          </span>
-        </Link>
-      </div> */}
       <div className="w-full overflow-hidden rounded-md border-2 border-border bg-card shadow-sm dark:border-sidebar-border">
         <div className="overflow-x-auto">
           {/* Main Table */}
@@ -106,7 +101,7 @@ export default function TaskTable({ checklist }: ChecklistProps) {
                   </div>
                 </th>
 
-                <th className="p-0 font-semibold">
+                <th className="max-w-45 p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-35 w-35 px-5 py-3.5">
                     Status
                   </div>

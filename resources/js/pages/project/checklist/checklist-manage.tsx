@@ -68,7 +68,7 @@ export default function ManageChecklist() {
                   </div>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all" className="cursor-pointer">Semua</SelectItem>
+                  <SelectItem value="all" className="cursor-pointer">All</SelectItem>
                   <SelectItem value="todo" className="cursor-pointer">To Do</SelectItem>
                   <SelectItem value="in progress" className="cursor-pointer">In Progress</SelectItem>
                   <SelectItem value="completed" className="cursor-pointer">Completed</SelectItem>

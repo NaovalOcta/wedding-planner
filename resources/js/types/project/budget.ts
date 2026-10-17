@@ -6,22 +6,9 @@
 // }
 
 export type BudgetCategoryEnum = {
-  name: undefined | "venue" | "catering" | "decoration" | "documentation"
-  | "make up" | "attire" | "entertaintment" | "souvenir"
-  | "other"
+  category_id?: number
+  name: string
 }
-
-export const budgetCategoryEnum = [
-  "venue",
-  "catering",
-  "decoration",
-  "documentation",
-  "make up",
-  "attire",
-  "entertaintment",
-  "souvenir",
-  "other",
-];
 
 export type BudgetItem = {
   budget_id: number

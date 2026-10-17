@@ -1,11 +1,12 @@
 import { Button } from "@/components/ui/button";
 import TaskForm from "@/components/project/checklist/task/task-form";
-import { TaskItem } from "@/types/project/checklist-task";
+import { TaskItem } from "@/types/project/task";
 import { ChecklistTableContentProps } from "@/types/project/table-content";
 import { usePage } from "@inertiajs/react";
 import { PanelLeftOpen, Pencil, Trash2Icon } from "lucide-react";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
 import { Input } from "@/components/ui/input";
+import { Fragment } from "react/jsx-runtime";
 
 export default function DropdownTask({
   checklist,
@@ -84,10 +85,10 @@ export default function DropdownTask({
       tasks.length > 0 ? (
         <>
           {tasks.map((task, index) => (
-            <>
+            <Fragment key={index}>
               {/* Checklist Row */}
               <tr
-                key={index}
+                key={task.task_id}
                 className="divide-x divide-border text-xs border-l-2 border-primary/40 bg-stone-200/60">
                 {/* Empty Checkbox */}
                 <td className="w-15 px-5 py-3.5 font-semibold">
@@ -149,7 +150,7 @@ export default function DropdownTask({
                 <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground">
                   <span className={`py-0.5 gap-2 flex items-center justify-start text-foreground capitalize`}>
                     {getPriorityColor(task.priority || "low")}
-                    {task.priority || '━'}
+                    {task.priority || 'low'}
                   </span>
                 </td>
 
@@ -177,7 +178,7 @@ export default function DropdownTask({
                   </div>
                 </td>
               </tr>
-            </>
+            </Fragment>
           ))}
         </>
       ) : (

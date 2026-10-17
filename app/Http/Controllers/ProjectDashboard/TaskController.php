@@ -10,7 +10,7 @@ use Inertia\Response;
 class TaskController extends Controller
 {
   /**
-   * Show the Project checklist page.
+   * Show the Project task page.
    */
   public function show(Request $request, $role, $ids, $checklist_id): Response
   {
@@ -21,7 +21,7 @@ class TaskController extends Controller
     ]);
   }
 
-  public function delete(Request $request, $role, $id, $task_id): void
+  public function delete(Request $request, $ids): void
   {
     // $idArray = explode(',', $ids);
     
