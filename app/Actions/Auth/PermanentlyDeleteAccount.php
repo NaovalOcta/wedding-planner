@@ -125,6 +125,18 @@ class PermanentlyDeleteAccount
             ->all();
 
         if ($ownedWeddingIds !== []) {
+            $hasForeignChecklistReference = DB::table('tasks')
+                ->join('checklists', 'checklists.id', '=', 'tasks.checklist_id')
+                ->whereIn('checklists.wedding_id', $ownedWeddingIds)
+                ->whereColumn('tasks.wedding_id', '!=', 'checklists.wedding_id')
+                ->exists();
+
+            if ($hasForeignChecklistReference) {
+                throw ValidationException::withMessages([
+                    'account' => __('Checklist ownership integrity could not be verified.'),
+                ]);
+            }
+
             $hasForeignCategoryReference = DB::table('budgets')
                 ->join('budget_categories', 'budget_categories.id', '=', 'budgets.budget_category_id')
                 ->whereIn('budget_categories.wedding_id', $ownedWeddingIds)

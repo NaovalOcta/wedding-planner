@@ -7,7 +7,9 @@ use App\Http\Requests\Checklists\UpdateChecklistRequest;
 use App\Models\Checklist;
 use App\Models\Wedding;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -51,8 +53,19 @@ class ChecklistController extends Controller
 
     public function destroy(Wedding $wedding, Checklist $checklist): RedirectResponse
     {
-        Gate::authorize('delete', $checklist);
-        $checklist->delete();
+        DB::transaction(function () use ($wedding, $checklist): void {
+            $parent = Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
+            $current = $parent->checklists()->lockForUpdate()->findOrFail($checklist->id);
+            Gate::authorize('delete', $current);
+
+            if ($current->tasks()->where('wedding_id', '!=', $parent->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'checklist' => __('Checklist ownership integrity could not be verified.'),
+                ]);
+            }
+
+            $current->delete();
+        });
 
         return to_route('weddings.checklists.index', $wedding);
     }

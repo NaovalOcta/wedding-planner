@@ -65,6 +65,20 @@ test('checklist deletion uses persisted grouping and preserves unrelated tasks',
     }
 });
 
+test('checklist deletion refuses corrupt foreign Wedding Task references before cascading', function () {
+    [$user, $wedding] = checklistContext();
+    $checklist = Checklist::factory()->for($wedding)->create();
+    $ownedTask = Task::factory()->grouped($checklist)->create();
+    $foreignTask = Task::factory()->create(['checklist_id' => $checklist->id]);
+
+    $this->actingAs($user)->delete(route('weddings.checklists.destroy', [$wedding, $checklist]))
+        ->assertSessionHasErrors('checklist');
+
+    foreach ([$checklist, $ownedTask, $foreignTask] as $model) {
+        $this->assertModelExists($model);
+    }
+});
+
 test('checklist mutations deny member without changing data', function () {
     [$user, $wedding] = checklistContext('member');
     $checklist = Checklist::factory()->for($wedding)->create();

@@ -29,16 +29,16 @@ class UpdateBudget
             Gate::forUser($user)->authorize('update', $currentWedding);
             $data = Validator::make($this->trimFinancialStrings($data, ['name', 'custom_category_name']),
                 $this->budgetRules($currentWedding, true))->validate();
+            $currentBudget = $currentWedding->budgets()->lockForUpdate()->findOrFail($persistedBudget->id);
             if (isset($data['custom_category_name'])) {
                 $category = $this->createBudgetCategory->handle($user, $currentWedding, (string) $data['custom_category_name']);
             } else {
                 $category = BudgetCategory::availableFor($currentWedding)->lockForUpdate()
-                    ->find($data['budget_category_id'] ?? $persistedBudget->budget_category_id);
+                    ->find($data['budget_category_id'] ?? $currentBudget->budget_category_id);
                 if ($category === null) {
                     throw ValidationException::withMessages(['budget_category_id' => __('The selected category is unavailable for this Wedding.')]);
                 }
             }
-            $currentBudget = $currentWedding->budgets()->lockForUpdate()->findOrFail($persistedBudget->id);
             $currentBudget->fill(Arr::only($data, ['name', 'estimated_amount', 'notes']));
             $currentBudget->budgetCategory()->associate($category);
             $currentBudget->currency = 'idr';

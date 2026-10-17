@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Budgets\CreateBudget;
+use App\Actions\Budgets\UpdateBudget;
 use App\Models\Budget;
 use App\Models\BudgetCategory;
 use App\Models\Expense;
@@ -111,4 +112,29 @@ test('Budget Actions independently reject invalid input', function () {
         'name' => 'Venue', 'estimated_amount' => '-1', 'budget_category_id' => $category->id,
     ]))->toThrow(ValidationException::class);
     $this->assertDatabaseCount('budgets', 0);
+});
+
+test('a name only Budget update preserves a category changed after parent discovery', function () {
+    [$user, $wedding, $originalCategory] = budgetOwnerContext();
+    $budget = Budget::factory()->for($wedding)->for($originalCategory)->create();
+    $replacement = BudgetCategory::factory()->custom($wedding)->create();
+    $changed = false;
+    $event = 'eloquent.retrieved: '.Budget::class;
+    Event::listen($event, function (Budget $retrieved) use ($budget, $replacement, &$changed): void {
+        if (! $changed && $retrieved->id === $budget->id) {
+            $changed = true;
+            Budget::query()->whereKey($budget->id)->update(['budget_category_id' => $replacement->id]);
+        }
+    });
+
+    try {
+        app(UpdateBudget::class)->handle($user, $budget, ['name' => 'Renamed']);
+    } finally {
+        Event::forget($event);
+    }
+
+    expect($changed)->toBeTrue();
+    $this->assertDatabaseHas('budgets', [
+        'id' => $budget->id, 'name' => 'Renamed', 'budget_category_id' => $replacement->id,
+    ]);
 });
