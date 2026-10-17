@@ -26,6 +26,12 @@ class BudgetCategory extends Model
         return $this->belongsTo(Wedding::class);
     }
 
+    /** @return HasMany<WeddingVendor, $this> */
+    public function weddingVendors(): HasMany
+    {
+        return $this->hasMany(WeddingVendor::class);
+    }
+
     /** @return HasMany<Budget, $this> */
     public function budgets(): HasMany
     {

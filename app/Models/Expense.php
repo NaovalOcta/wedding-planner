@@ -16,6 +16,12 @@ class Expense extends Model
 
     public $timestamps = false;
 
+    /** @return BelongsTo<WeddingVendor, $this> */
+    public function weddingVendor(): BelongsTo
+    {
+        return $this->belongsTo(WeddingVendor::class);
+    }
+
     /** @return BelongsTo<Budget, $this> */
     public function budget(): BelongsTo
     {

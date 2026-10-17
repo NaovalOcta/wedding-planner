@@ -20,12 +20,15 @@ class StoreExpenseRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $this->replace($this->trimFinancialStrings($this->all(), ['vendor_name']));
+        $this->replace($this->normalizeExpenseInput($this->all()));
     }
 
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return $this->expenseRules(false);
+        $budget = $this->route('budget');
+        abort_unless($budget instanceof Budget, 404);
+
+        return $this->expenseRules($budget->wedding, data: $this->all());
     }
 }

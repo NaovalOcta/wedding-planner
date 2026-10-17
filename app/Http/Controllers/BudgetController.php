@@ -6,12 +6,15 @@ use App\Actions\Budgets\CreateBudget;
 use App\Actions\Budgets\DeleteBudget;
 use App\Actions\Budgets\GetWeddingBudgetSummary;
 use App\Actions\Budgets\UpdateBudget;
+use App\Actions\WeddingVendors\ListWeddingVendors;
 use App\Http\Requests\Budgets\StoreBudgetRequest;
 use App\Http\Requests\Budgets\UpdateBudgetRequest;
+use App\Http\Requests\WeddingVendors\VendorSelectorRequest;
 use App\Models\Budget;
 use App\Models\BudgetCategory;
 use App\Models\Expense;
 use App\Models\Wedding;
+use App\Models\WeddingVendor;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,7 +39,7 @@ class BudgetController extends Controller
         ]);
     }
 
-    public function show(Request $request, Wedding $wedding, Budget $budget): Response
+    public function show(VendorSelectorRequest $request, Wedding $wedding, Budget $budget, ListWeddingVendors $listVendors): Response
     {
         Gate::authorize('view', $budget);
         $canManage = $request->user()->can('update', $wedding);
@@ -45,8 +48,19 @@ class BudgetController extends Controller
         return Inertia::render('budgets/show', [
             'weddingId' => $wedding->id,
             'budget' => $this->budgetData($budget, $canManage),
+            'vendorSelector' => Inertia::optional(function () use ($listVendors, $request, $wedding): array {
+                $vendors = $listVendors->selector($request->user(), $wedding, $request->validated());
+
+                return ['data' => $vendors->getCollection()->map(fn (WeddingVendor $vendor): array => [
+                    'id' => $vendor->id, 'vendor_name' => $vendor->vendor_name,
+                    'budget_category' => ['id' => $vendor->budgetCategory->id, 'name' => $vendor->budgetCategory->name],
+                    'booking_status' => $vendor->booking_status->value, 'priority' => $vendor->priority->value,
+                ])->values()->all(), 'links' => $vendors->linkCollection()->all(),
+                    'meta' => ['current_page' => $vendors->currentPage(), 'last_page' => $vendors->lastPage(),
+                        'per_page' => $vendors->perPage(), 'total' => $vendors->total(), 'from' => $vendors->firstItem(), 'to' => $vendors->lastItem()]];
+            }),
             'expenses' => $budget->expenses->map(fn (Expense $expense): array => [
-                'id' => $expense->id, 'vendor_name' => $expense->vendor_name,
+                'id' => $expense->id, 'vendor_name' => $expense->vendor_name, 'wedding_vendor_id' => $expense->wedding_vendor_id,
                 'amount' => $expense->amount, 'expense_date' => $expense->expense_date->toDateString(),
                 'description' => $expense->description, 'notes' => $expense->notes,
                 'permissions' => ['update' => $canManage, 'delete' => $canManage],
@@ -98,12 +112,13 @@ class BudgetController extends Controller
     private function categoryData(Wedding $wedding, bool $canManage): array
     {
         return array_values(BudgetCategory::availableFor($wedding)
-            ->withExists('budgets')
+            ->withExists(['budgets', 'weddingVendors'])
             ->withCount(['budgets' => fn (Builder $query) => $query->where('wedding_id', $wedding->id)])
             ->addSelect(['expenses_count' => Expense::query()->selectRaw('COUNT(*)')
                 ->join('budgets', 'budgets.id', '=', 'expenses.budget_id')
                 ->whereColumn('budgets.budget_category_id', 'budget_categories.id')
                 ->where('budgets.wedding_id', $wedding->id)])
+            ->orderByRaw('wedding_id IS NOT NULL')->orderBy('name')->orderBy('id')
             ->get()->map(fn (BudgetCategory $category): array => [
                 'id' => $category->id, 'name' => $category->name,
                 'is_predefined' => $category->wedding_id === null,
@@ -111,7 +126,7 @@ class BudgetController extends Controller
                 'expenses_count' => (int) $category->getAttribute('expenses_count'),
                 'permissions' => [
                     'update' => $canManage && $category->wedding_id !== null,
-                    'delete' => $canManage && $category->wedding_id !== null && ! $category->getAttribute('budgets_exists'),
+                    'delete' => $canManage && $category->wedding_id !== null && ! $category->getAttribute('budgets_exists') && ! $category->getAttribute('wedding_vendors_exists'),
                 ],
             ])->all());
     }

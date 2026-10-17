@@ -19,11 +19,11 @@ class CreateBudgetCategory
     use BudgetCategoryValidationRules;
     use FinancialValidationRules;
 
-    /** Create a category only inside its enclosing Budget persistence transaction. */
+    /** Create a shared category inside its enclosing Budget or WeddingVendor transaction. */
     public function handle(User $user, Wedding $wedding, string $name): BudgetCategory
     {
         if (DB::transactionLevel() === 0) {
-            throw new LogicException('Inline category creation requires a Budget transaction.');
+            throw new LogicException('Inline category creation requires a Budget or WeddingVendor transaction.');
         }
         $currentWedding = Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
         Gate::forUser($user)->authorize('create', [BudgetCategory::class, $currentWedding]);

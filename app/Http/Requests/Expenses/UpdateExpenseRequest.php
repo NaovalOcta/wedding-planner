@@ -4,6 +4,7 @@ namespace App\Http\Requests\Expenses;
 
 use App\Concerns\ExpenseValidationRules;
 use App\Models\Expense;
+use App\Models\Wedding;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateExpenseRequest extends FormRequest
@@ -19,12 +20,16 @@ class UpdateExpenseRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $this->replace($this->trimFinancialStrings($this->all(), ['vendor_name']));
+        $this->replace($this->normalizeExpenseInput($this->all()));
     }
 
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return $this->expenseRules(true);
+        $wedding = $this->route('wedding');
+        $expense = $this->route('expense');
+        abort_unless($wedding instanceof Wedding && $expense instanceof Expense, 404);
+
+        return $this->expenseRules($wedding, true, $expense, $this->all());
     }
 }

@@ -14,6 +14,6 @@ class ExpenseFactory extends Factory
     {
         return ['budget_id' => Budget::factory(), 'vendor_name' => fake()->company(),
             'amount' => fake()->numberBetween(0, 50_000_000), 'expense_date' => '2027-01-15',
-            'description' => null, 'notes' => null, 'payment_status' => null];
+            'description' => 'Vendor service invoice', 'notes' => null, 'payment_status' => null];
     }
 }

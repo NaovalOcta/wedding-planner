@@ -125,6 +125,32 @@ class PermanentlyDeleteAccount
             ->all();
 
         if ($ownedWeddingIds !== []) {
+            DB::table('weddings')->whereIn('id', $ownedWeddingIds)->orderBy('id')->lockForUpdate()->get(['id']);
+            DB::table('budget_categories')->whereIn('wedding_id', $ownedWeddingIds)->orderBy('id')->lockForUpdate()->get(['id']);
+            DB::table('wedding_vendors')->whereIn('wedding_id', $ownedWeddingIds)->orderBy('id')->lockForUpdate()->get(['id']);
+
+            $foreignVendorCategory = DB::table('wedding_vendors')
+                ->join('budget_categories', 'budget_categories.id', '=', 'wedding_vendors.budget_category_id')
+                ->where(fn ($query) => $query->whereIn('budget_categories.wedding_id', $ownedWeddingIds)->orWhereIn('wedding_vendors.wedding_id', $ownedWeddingIds))
+                ->whereNotNull('budget_categories.wedding_id')
+                ->whereColumn('wedding_vendors.wedding_id', '!=', 'budget_categories.wedding_id')
+                ->lockForUpdate()->get(['wedding_vendors.id']);
+            $foreignVendorAppointment = DB::table('appointments')
+                ->join('wedding_vendors', 'wedding_vendors.id', '=', 'appointments.wedding_vendor_id')
+                ->where(fn ($query) => $query->whereIn('wedding_vendors.wedding_id', $ownedWeddingIds)->orWhereIn('appointments.wedding_id', $ownedWeddingIds))
+                ->whereColumn('appointments.wedding_id', '!=', 'wedding_vendors.wedding_id')
+                ->lockForUpdate()->get(['appointments.id']);
+            $foreignVendorExpense = DB::table('expenses')
+                ->join('budgets', 'budgets.id', '=', 'expenses.budget_id')
+                ->join('wedding_vendors', 'wedding_vendors.id', '=', 'expenses.wedding_vendor_id')
+                ->where(fn ($query) => $query->whereIn('wedding_vendors.wedding_id', $ownedWeddingIds)->orWhereIn('budgets.wedding_id', $ownedWeddingIds))
+                ->whereColumn('budgets.wedding_id', '!=', 'wedding_vendors.wedding_id')
+                ->lockForUpdate()->get(['expenses.id']);
+
+            if ($foreignVendorCategory->isNotEmpty() || $foreignVendorAppointment->isNotEmpty() || $foreignVendorExpense->isNotEmpty()) {
+                throw ValidationException::withMessages(['account' => __('Vendor dependency ownership integrity could not be verified.')]);
+            }
+
             $hasForeignChecklistReference = DB::table('tasks')
                 ->join('checklists', 'checklists.id', '=', 'tasks.checklist_id')
                 ->whereIn('checklists.wedding_id', $ownedWeddingIds)
@@ -192,9 +218,9 @@ class PermanentlyDeleteAccount
             DB::table('checklists')->whereIn('wedding_id', $ownedWeddingIds)->delete();
             DB::table('events')->whereIn('wedding_id', $ownedWeddingIds)->delete();
             DB::table('budgets')->whereIn('wedding_id', $ownedWeddingIds)->delete();
+            DB::table('wedding_vendors')->whereIn('wedding_id', $ownedWeddingIds)->delete();
             DB::table('budget_categories')->whereIn('wedding_id', $ownedWeddingIds)->delete();
             DB::table('guests')->whereIn('wedding_id', $ownedWeddingIds)->delete();
-            DB::table('wedding_vendors')->whereIn('wedding_id', $ownedWeddingIds)->delete();
             DB::table('weddings')->whereIn('id', $ownedWeddingIds)->delete();
         }
 

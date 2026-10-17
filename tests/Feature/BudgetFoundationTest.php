@@ -178,7 +178,7 @@ test('Expense cascade forward upgrade preserves existing vendor money and inacti
         $wedding = $budget->wedding;
         $expense = Expense::factory()->for($budget)->create([
             'vendor_name' => 'Existing Vendor', 'amount' => '999999999999999',
-            'description' => null, 'notes' => 'Preserve', 'payment_status' => 'legacy',
+            'description' => 'Preserved invoice', 'notes' => 'Preserve', 'payment_status' => 'legacy',
         ]);
         expect(fn () => $budget->delete())->toThrow(QueryException::class);
 
@@ -186,7 +186,7 @@ test('Expense cascade forward upgrade preserves existing vendor money and inacti
 
         $this->assertDatabaseHas('expenses', [
             'id' => $expense->id, 'vendor_name' => 'Existing Vendor', 'amount' => '999999999999999',
-            'description' => null, 'notes' => 'Preserve', 'payment_status' => 'legacy',
+            'description' => 'Preserved invoice', 'notes' => 'Preserve', 'payment_status' => 'legacy',
         ]);
         $budget->delete();
         $this->assertModelMissing($expense);

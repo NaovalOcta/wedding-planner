@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\BudgetCategory;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -24,7 +25,7 @@ function createWeddingVendor(int $weddingId): int
 {
     return (int) DB::table('wedding_vendors')->insertGetId([
         'wedding_id' => $weddingId,
-        'vendor_category' => 'catering',
+        'budget_category_id' => BudgetCategory::factory()->create()->id,
         'vendor_name' => 'Cita Rasa Catering',
         'contact_person' => 'Tasya Putri',
         'phone_number' => '08123456789',
@@ -90,12 +91,13 @@ test('creates the approved vendor and appointment column types and nullability',
             'id' => ['bigint', 'bigint unsigned', 'NO', 'auto_increment'],
             'wedding_id' => ['bigint', 'bigint unsigned', 'NO', ''],
             'marketplace_vendor_reference' => ['varchar', 'varchar(255)', 'YES', ''],
-            'vendor_category' => ['varchar', 'varchar(255)', 'NO', ''],
+            'budget_category_id' => ['bigint', 'bigint unsigned', 'NO', ''],
+            'priority' => ['varchar', 'varchar(255)', 'NO', ''],
             'vendor_name' => ['varchar', 'varchar(255)', 'NO', ''],
-            'contact_person' => ['varchar', 'varchar(255)', 'NO', ''],
-            'phone_number' => ['varchar', 'varchar(255)', 'NO', ''],
-            'email' => ['varchar', 'varchar(255)', 'NO', ''],
-            'agreed_price' => ['decimal', 'decimal(15,0)', 'NO', ''],
+            'contact_person' => ['varchar', 'varchar(255)', 'YES', ''],
+            'phone_number' => ['varchar', 'varchar(255)', 'YES', ''],
+            'email' => ['varchar', 'varchar(255)', 'YES', ''],
+            'agreed_price' => ['decimal', 'decimal(15,0)', 'YES', ''],
             'booking_status' => ['varchar', 'varchar(255)', 'NO', ''],
             'payment_status' => ['varchar', 'varchar(255)', 'NO', ''],
             'notes' => ['text', 'text', 'YES', ''],
@@ -131,7 +133,7 @@ test('creates the approved vendor and appointment column types and nullability',
             expect($actual->data_type)->toBe($dataType);
             expect($actual->column_type)->toBe($columnType);
             expect($actual->is_nullable)->toBe($nullable);
-            expect($actual->column_default)->toBeNull();
+            expect($actual->column_default)->toBe($table === 'wedding_vendors' ? (['booking_status' => 'not_booked', 'priority' => 'low', 'payment_status' => 'unpaid'][$column] ?? null) : null);
             expect($actual->extra)->toBe($extra);
         }
     }
@@ -184,13 +186,17 @@ test('creates approved vendor and appointment primary keys, foreign keys, and re
         $deleteRules->get($key->constraint_name),
     ])->all())->toBe([
         ['appointments', 'wedding_id', 'weddings', 'id', 'RESTRICT'],
-        ['appointments', 'wedding_vendor_id', 'wedding_vendors', 'id', 'SET NULL'],
+        ['appointments', 'wedding_vendor_id', 'wedding_vendors', 'id', 'RESTRICT'],
+        ['wedding_vendors', 'budget_category_id', 'budget_categories', 'id', 'RESTRICT'],
         ['wedding_vendors', 'wedding_id', 'weddings', 'id', 'RESTRICT'],
     ]);
     expect($indexes)->toBe([
         ['appointments', 'wedding_id'],
         ['appointments', 'wedding_vendor_id'],
+        ['wedding_vendors', 'budget_category_id'],
         ['wedding_vendors', 'wedding_id'],
+        ['wedding_vendors', 'created_at'],
+        ['wedding_vendors', 'id'],
     ]);
 });
 
@@ -200,7 +206,7 @@ test('rejects invalid vendor and appointment foreign keys and missing required v
 
     expect(fn () => DB::table('wedding_vendors')->insert([
         'wedding_id' => 999999,
-        'vendor_category' => 'catering',
+        'budget_category_id' => BudgetCategory::factory()->create()->id,
         'vendor_name' => 'Cita Rasa Catering',
         'contact_person' => 'Tasya Putri',
         'phone_number' => '08123456789',
@@ -222,13 +228,7 @@ test('rejects invalid vendor and appointment foreign keys and missing required v
     expect(fn () => createAppointment($weddingId, 999999))->toThrow(QueryException::class);
     expect(fn () => DB::table('wedding_vendors')->insert([
         'wedding_id' => $weddingId,
-        'vendor_category' => 'catering',
         'vendor_name' => 'Cita Rasa Catering',
-        'contact_person' => 'Tasya Putri',
-        'phone_number' => '08123456789',
-        'email' => 'tasya@example.test',
-        'agreed_price' => 25000000,
-        'booking_status' => 'booked',
     ]))->toThrow(QueryException::class);
     expect(fn () => DB::table('appointments')->insert([
         'wedding_id' => $weddingId,
@@ -264,24 +264,24 @@ test('allows nullable vendor and appointment fields to be empty', function () {
     ]);
 });
 
-test('rejects deletion of referenced weddings and clears linked appointment vendors', function () {
+test('rejects bare deletion of referenced weddings and vendors', function () {
     $weddingId = createVendorAppointmentWedding();
     $weddingVendorId = createWeddingVendor($weddingId);
     $appointmentId = createAppointment($weddingId, $weddingVendorId);
 
     expect(fn () => DB::table('weddings')->where('id', $weddingId)->delete())->toThrow(QueryException::class);
 
-    DB::table('wedding_vendors')->where('id', $weddingVendorId)->delete();
+    expect(fn () => DB::table('wedding_vendors')->where('id', $weddingVendorId)->delete())->toThrow(QueryException::class);
 
     $this->assertDatabaseHas('appointments', [
         'id' => $appointmentId,
-        'wedding_vendor_id' => null,
+        'wedding_vendor_id' => $weddingVendorId,
     ]);
 });
 
 test('does not add unapproved vendor or appointment columns', function () {
     $expectedColumns = [
-        'wedding_vendors' => ['id', 'wedding_id', 'marketplace_vendor_reference', 'vendor_category', 'vendor_name', 'contact_person', 'phone_number', 'email', 'agreed_price', 'booking_status', 'payment_status', 'notes', 'created_at', 'updated_at'],
+        'wedding_vendors' => ['id', 'wedding_id', 'marketplace_vendor_reference', 'vendor_name', 'contact_person', 'phone_number', 'email', 'agreed_price', 'booking_status', 'payment_status', 'notes', 'created_at', 'updated_at', 'budget_category_id', 'priority'],
         'appointments' => ['id', 'wedding_id', 'wedding_vendor_id', 'title', 'description', 'start_at', 'duration', 'location', 'status', 'recurrence_enabled', 'recurrence_interval', 'recurrence_unit', 'recurrence_count', 'reminder_enabled', 'reminder_offset', 'reminder_unit', 'created_at', 'updated_at'],
     ];
 

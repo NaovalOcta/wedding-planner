@@ -12,6 +12,7 @@ use App\Http\Controllers\TaskController;
 use App\Http\Controllers\WeddingController;
 use App\Http\Controllers\WeddingInvitationController;
 use App\Http\Controllers\WeddingMembershipController;
+use App\Http\Controllers\WeddingVendorController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login.owner'))->name('auth.login');
@@ -27,6 +28,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/admin/dashboard', [WeddingController::class, 'dashboard'])->name('dashboard');
     Route::redirect('/dashboard', '/admin/dashboard')->name('dashboard.compatibility');
     Route::scopeBindings()->group(function () {
+        Route::get('weddings/{wedding}/vendors', [WeddingVendorController::class, 'index'])->name('weddings.vendors.index');
+        Route::get('weddings/{wedding}/vendors/{weddingVendor}', [WeddingVendorController::class, 'show'])->name('weddings.vendors.show');
+        Route::post('weddings/{wedding}/vendors', [WeddingVendorController::class, 'store'])->name('weddings.vendors.store');
+        Route::delete('weddings/{wedding}/vendors/{weddingVendor}', [WeddingVendorController::class, 'destroy'])->name('weddings.vendors.destroy');
+        Route::match(['put', 'patch'], 'weddings/{wedding}/vendors/{weddingVendor}', [WeddingVendorController::class, 'update'])->name('weddings.vendors.update');
         Route::get('weddings/{wedding}/budgets', [BudgetController::class, 'index'])->name('weddings.budgets.index');
         Route::get('weddings/{wedding}/budgets/{budget}', [BudgetController::class, 'show'])->name('weddings.budgets.show');
         Route::post('weddings/{wedding}/budgets', [BudgetController::class, 'store'])->name('weddings.budgets.store');

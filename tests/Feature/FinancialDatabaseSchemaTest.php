@@ -88,8 +88,8 @@ test('creates the approved financial column types and nullability', function () 
         'expenses' => [
             'id' => ['bigint', 'bigint unsigned', 'NO', 'auto_increment'],
             'budget_id' => ['bigint', 'bigint unsigned', 'NO', ''],
-            'vendor_name' => ['varchar', 'varchar(255)', 'NO', ''],
-            'description' => ['text', 'text', 'YES', ''],
+            'vendor_name' => ['varchar', 'varchar(255)', 'YES', ''],
+            'description' => ['text', 'text', 'NO', ''],
             'notes' => ['text', 'text', 'YES', ''],
             'amount' => ['decimal', 'decimal(15,0)', 'NO', ''],
             'expense_date' => ['date', 'date', 'NO', ''],
@@ -148,6 +148,7 @@ test('creates approved primary keys, foreign keys, and referential actions', fun
         ['budgets', 'budget_category_id', 'budget_categories', 'id', 'RESTRICT'],
         ['budgets', 'wedding_id', 'weddings', 'id', 'RESTRICT'],
         ['expenses', 'budget_id', 'budgets', 'id', 'CASCADE'],
+        ['expenses', 'wedding_vendor_id', 'wedding_vendors', 'id', 'SET NULL'],
     ]);
 });
 
@@ -227,7 +228,7 @@ test('does not add unapproved financial columns', function () {
     $expectedColumns = [
         'budget_categories' => ['id', 'name', 'wedding_id', 'category_scope_id'],
         'budgets' => ['id', 'wedding_id', 'budget_category_id', 'estimated_amount', 'currency', 'name', 'notes'],
-        'expenses' => ['id', 'budget_id', 'vendor_name', 'description', 'notes', 'amount', 'expense_date', 'payment_status'],
+        'expenses' => ['id', 'budget_id', 'vendor_name', 'description', 'notes', 'amount', 'expense_date', 'payment_status', 'wedding_vendor_id'],
     ];
 
     foreach ($expectedColumns as $table => $columns) {
@@ -251,6 +252,7 @@ test('allows plain text vendors and nullable expense fields without a vendor rec
     $expenseId = DB::table('expenses')->insertGetId([
         'budget_id' => $budgetId,
         'vendor_name' => str_repeat('A', 255),
+        'description' => 'Catering invoice',
         'amount' => 5000000,
         'expense_date' => '2027-01-15',
     ]);
@@ -258,13 +260,14 @@ test('allows plain text vendors and nullable expense fields without a vendor rec
     $this->assertDatabaseHas('expenses', [
         'id' => $expenseId,
         'vendor_name' => str_repeat('A', 255),
-        'description' => null,
+        'description' => 'Catering invoice',
+        'description' => 'Catering invoice',
         'notes' => null,
         'payment_status' => null,
     ]);
 });
 
-test('rejects null expense vendor names', function () {
+test('rejects missing expense purposes even when vendor names are optional', function () {
     $weddingId = createFinancialWedding();
     $budgetCategoryId = createFinancialBudgetCategory();
     $budgetId = createFinancialBudget($weddingId, $budgetCategoryId);
@@ -286,7 +289,9 @@ test('upgrades empty expenses and refuses unsafe populated upgrades and rollback
     $budgetCategoryId = createFinancialBudgetCategory();
     $budgetId = createFinancialBudget($weddingId, $budgetCategoryId);
 
+    $vendorExpenseMigration = require database_path('migrations/2026_10_17_072739_link_expenses_to_wedding_vendors.php');
     try {
+        $vendorExpenseMigration->down();
         $migration->down();
         $expenseId = DB::table('expenses')->insertGetId([
             'budget_id' => $budgetId,
@@ -337,6 +342,7 @@ test('upgrades empty expenses and refuses unsafe populated upgrades and rollback
             $migration->up();
         }
 
+        $vendorExpenseMigration->up();
         DB::table('budgets')->where('id', $budgetId)->delete();
         DB::table('budget_categories')->where('id', $budgetCategoryId)->delete();
         DB::table('weddings')->where('id', $weddingId)->delete();

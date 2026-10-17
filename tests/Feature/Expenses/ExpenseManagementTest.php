@@ -23,12 +23,12 @@ function expenseOwnerContext(): array
 test('Owner creates a plain text vendor Expense with optional null fields and immutable parent', function () {
     [$user, $wedding, $budget] = expenseOwnerContext();
     $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), [
-        'vendor_name' => "\u{00a0}Vendor without marketplace record\u{3000}", 'amount' => 0, 'expense_date' => '2030-01-01',
+        'vendor_name' => "\u{00a0}Vendor without marketplace record\u{3000}", 'amount' => 0, 'expense_date' => '2030-01-01', 'description' => 'Service invoice',
     ])->assertRedirect(route('weddings.budgets.show', [$wedding, $budget]));
     $expense = $budget->expenses()->sole();
     expect($expense->vendor_name)->toBe('Vendor without marketplace record');
     expect($expense->amount)->toBe('0');
-    expect($expense->description)->toBeNull();
+    expect($expense->description)->toBe('Service invoice');
     expect($expense->notes)->toBeNull();
     expect($expense->payment_status)->toBeNull();
     expect($expense->budget_id)->toBe($budget->id);
@@ -40,11 +40,11 @@ test('Expense partial updates preserve omitted values and legacy payment while n
         'vendor_name' => 'Original', 'description' => 'Invoice', 'notes' => 'Private', 'payment_status' => 'legacy-status',
     ]);
     $this->actingAs($user)->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), [
-        'amount' => '999999999999999', 'description' => null, 'notes' => null,
+        'amount' => '999999999999999', 'notes' => null,
     ])->assertRedirect(route('weddings.budgets.show', [$wedding, $budget]));
     $expense->refresh();
     expect($expense->amount)->toBe('999999999999999');
-    expect($expense->description)->toBeNull();
+    expect($expense->description)->toBe('Invoice');
     expect($expense->notes)->toBeNull();
     expect($expense->vendor_name)->toBe('Original');
     expect($expense->payment_status)->toBe('legacy-status');
@@ -62,21 +62,27 @@ test('Expense partial updates preserve omitted values and legacy payment while n
 test('Expense create rejects missing required fields', function () {
     [$user, $wedding, $budget] = expenseOwnerContext();
     $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), [])
-        ->assertSessionHasErrors(['vendor_name', 'amount', 'expense_date']);
+        ->assertSessionHasErrors(['description', 'amount', 'expense_date']);
     $this->assertDatabaseCount('expenses', 0);
 });
 
-test('Expense rejects invalid vendor names', function (mixed $vendor) {
+test('Expense normalizes blank manual names and rejects invalid name types and length', function (mixed $vendor, bool $accepted) {
     [$user, $wedding, $budget] = expenseOwnerContext();
-    $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), [
-        'vendor_name' => $vendor, 'amount' => 100, 'expense_date' => '2027-01-15',
-    ])->assertSessionHasErrors('vendor_name');
-    $this->assertDatabaseCount('expenses', 0);
-})->with(['empty' => [''], 'spaces' => ['   '], 'Unicode spaces' => ["\u{00a0}\u{3000}"], 'oversized' => [str_repeat('A', 256)], 'array' => [[]]]);
+    $response = $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), [
+        'vendor_name' => $vendor, 'amount' => 100, 'expense_date' => '2027-01-15', 'description' => 'Invoice',
+    ]);
+    if ($accepted) {
+        $response->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('expenses', ['budget_id' => $budget->id, 'vendor_name' => null]);
+    } else {
+        $response->assertSessionHasErrors('vendor_name');
+        $this->assertDatabaseCount('expenses', 0);
+    }
+})->with(['empty' => ['', true], 'spaces' => ['   ', true], 'Unicode spaces' => ["\u{00a0}\u{3000}", true], 'oversized' => [str_repeat('A', 256), false], 'array' => [[], false]]);
 
 test('Expense rejects invalid amount dates and optional field types', function (string $field, mixed $value) {
     [$user, $wedding, $budget] = expenseOwnerContext();
-    $payload = ['vendor_name' => 'Vendor', 'amount' => 100, 'expense_date' => '2027-01-15'];
+    $payload = ['vendor_name' => 'Vendor', 'amount' => 100, 'expense_date' => '2027-01-15', 'description' => 'Invoice'];
     $payload[$field] = $value;
     $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), $payload)
         ->assertSessionHasErrors($field);
@@ -104,7 +110,7 @@ test('Expense exceeding estimate persists with negative remaining and an over bu
     [$user, $wedding, $budget] = expenseOwnerContext();
     Expense::factory()->for($budget)->create(['amount' => 45000000]);
     $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), [
-        'vendor_name' => 'Another vendor', 'amount' => 10000000, 'expense_date' => '2027-01-15',
+        'vendor_name' => 'Another vendor', 'amount' => 10000000, 'expense_date' => '2027-01-15', 'description' => 'Additional invoice',
     ])->assertSessionHasNoErrors();
     $this->get(route('weddings.budgets.show', [$wedding, $budget]))->assertInertia(fn (Assert $page) => $page
         ->component('budgets/show', false)->where('budget.total_expense', '55000000')

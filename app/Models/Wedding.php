@@ -51,6 +51,18 @@ class Wedding extends Model
         return $this->hasMany(WeddingInvitation::class);
     }
 
+    /** @return HasMany<WeddingVendor, $this> */
+    public function weddingVendors(): HasMany
+    {
+        return $this->hasMany(WeddingVendor::class);
+    }
+
+    /** @return HasMany<Appointment, $this> */
+    public function appointments(): HasMany
+    {
+        return $this->hasMany(Appointment::class);
+    }
+
     /** @return HasMany<Budget, $this> */
     public function budgets(): HasMany
     {

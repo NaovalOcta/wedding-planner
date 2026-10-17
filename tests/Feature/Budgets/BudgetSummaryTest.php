@@ -73,7 +73,7 @@ test('summary preserves used categories and refreshes after explicit Budget dele
     $category = BudgetCategory::factory()->custom($wedding)->create();
     $budget = Budget::factory()->for($wedding)->for($category)->create(['estimated_amount' => 100]);
     $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), [
-        'vendor_name' => 'Vendor', 'amount' => 80, 'expense_date' => '2027-01-15',
+        'vendor_name' => 'Vendor', 'amount' => 80, 'expense_date' => '2027-01-15', 'description' => 'Service invoice',
     ])->assertSessionHasNoErrors();
     $expense = $budget->expenses()->sole();
     expect(app(GetWeddingBudgetSummary::class)->handle($user, $wedding)['total_expense'])->toBe('80');
