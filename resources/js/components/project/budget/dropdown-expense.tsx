@@ -127,6 +127,11 @@ export default function DropdownExpense({
               </Button>
             </div>
             {/* Payment Item List Table */}
+            {/**
+             * NOTES:
+             * - Pisah menjadi File Baru
+             * - Tambahkan Bulk Delete Functionality
+             */}
             <div className="overflow-x-auto rounded-md border border-border">
               <table className="w-full text-left text-xs">
                 {/* Table Header */}

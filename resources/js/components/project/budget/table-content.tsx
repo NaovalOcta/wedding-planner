@@ -6,7 +6,7 @@ import { useDrawerForm } from "@/hooks/use-drawer-form";
 import BudgetForm from "@/components/project/budget/budget-form";
 import { BudgetItem } from "@/types/project/budget";
 import DropdownExpense from "./dropdown-expense";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 export default function BudgetTableContent({ budgets, selectedIds, toggleSelect }: BudgetTableContentProps) {
   // Check if User is Admin
@@ -23,30 +23,6 @@ export default function BudgetTableContent({ budgets, selectedIds, toggleSelect 
     );
   };
 
-  const getCategoryIcon = (category: string) => {
-    switch (category) {
-      case 'venue':
-        return <i className="fa-solid fa-house fa-fw"></i>
-      case 'catering':
-        return <i className="fa-solid fa-utensils fa-fw"></i>
-      case 'decoration':
-        return <i className="fa-solid fa-magic fa-fw"></i>
-      case 'documentation':
-        return <i className="fa-solid fa-camera fa-fw"></i>
-      case 'make up':
-        return <i className="fa-solid fa-gem fa-fw"></i>
-      case 'attire':
-        return <i className="fa-solid fa-clothes fa-fw"></i>
-      case 'entertaintment':
-        return <i className="fa-solid fa-music fa-fw"></i>
-      case 'souvenir':
-        return <i className="fa-solid fa-gift fa-fw"></i>
-      case 'other':
-      default:
-        return <i className="fa-solid fa-coin fa-fw"></i>
-    }
-  };
-
   // Used to delete budget
   const handleDelete = (id: number) => {
     if (window.confirm("Apakah kamu yakin ingin menghapus data ini?")) {
@@ -58,7 +34,7 @@ export default function BudgetTableContent({ budgets, selectedIds, toggleSelect 
   const handleEditBudgetForm = (budget: BudgetItem): void => {
     open<BudgetItem>({
       title: budget.name,
-      description: '',
+      description: "Silahkan lengkapi data dibawah untuk membuat Budget baru",
       render: ({ close }) => (
         <BudgetForm
           close={close}
@@ -73,10 +49,9 @@ export default function BudgetTableContent({ budgets, selectedIds, toggleSelect 
     { budget, selectedIds, toggleSelect }: SingleBudgetTableContentProps
   ) => {
     return (
-      <>
+      <Fragment key={`budget.${budget.budget_id}`}>
         {/* Row Budget */}
         <tr
-          key={budget.budget_id}
           className={
             `divide-x divide-border transition-colors hover:bg-muted/30 text-xs`}
         >
@@ -90,17 +65,17 @@ export default function BudgetTableContent({ budgets, selectedIds, toggleSelect 
           </td>
           {/* Name */}
           <td
-            className="max-w-45 truncate whitespace-nowrap px-5 py-4 font-semibold"
-            title={budget.name}
+            className="max-w-45 truncate whitespace-nowrap px-5 py-4 font-semibold hover:text-accent cursor-pointer"
+            title={"Edit " + budget.name}
+            onClick={() => handleEditBudgetForm(budget)}
           >
             <div className="gap-5 flex flex-row justify-between items-center">
               {budget.name}
             </div>
           </td>
           {/* Category */}
-          <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground ">
-            <div className={`py-0.5 gap-2 flex items-center justify-start text-muted-foreground rounded-sm capitalize`}>
-              {getCategoryIcon(budget.category?.name || '')}
+          <td className="max-w-45 truncate whitespace-nowrap px-5 py-4">
+            <div className={`py-0.5 gap-2 flex items-center justify-center text-white bg-accent rounded-sm border border-border shadow-sm capitalize`}>
               {budget.category?.name || '━'}
             </div>
           </td>
@@ -183,7 +158,7 @@ export default function BudgetTableContent({ budgets, selectedIds, toggleSelect 
             Number(budget.budget_id))
           }
         />
-      </>
+      </Fragment>
     )
   }
 

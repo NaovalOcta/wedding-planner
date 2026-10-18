@@ -30,30 +30,6 @@ export default function ManageBudget() {
   const [categories, setCategories] = useState<string[]>(INITIAL_CATEGORIES);
   // State for Handling Selected Category 
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  // State for Handling New Category Input
-  const [newCategory, setNewCategory] = useState<string>('');
-
-  // Handler for Adding New Category
-  const handleAddNewCategory = () => {
-    const trimmedNewCat = newCategory.trim();
-    if (!trimmedNewCat) return;
-    // Check if Category Already Exist (Case Insensitive)
-    const exists = categories.some(
-      (cat) => cat.toLowerCase() === trimmedNewCat.toLowerCase()
-    );
-    if (!exists) {
-      const formattedCategory = trimmedNewCat.toLowerCase();
-      // Add Category to the List
-      setCategories((prev) => [...prev, formattedCategory]);
-      // Automatically Select the New Category
-      setSelectedCategory(formattedCategory);
-    } else {
-      // If Category Already Exist, Select It
-      setSelectedCategory(trimmedNewCat.toLowerCase());
-    }
-    // Reset input
-    setNewCategory('');
-  };
 
   // Filter list budget based on selected category
   const filteredBudgets = budgetDummy.filter((item) => {
@@ -84,6 +60,17 @@ export default function ManageBudget() {
             <h1 className="text-3xl text-foreground font-semibold">Budget Management</h1>
             <p className="text-muted-foreground">Kelola Budget pernikahan dibawah ini</p>
           </div>
+          {/* Add Budget */}
+          <Button
+            onClick={handleCreateWithDrawer}
+            className="hover:text-white"
+            asChild
+          >
+            <div className="flex flex-row items-center">
+              <i className="fa-solid fa-plus mr-2 hover:text-white"></i>
+              <p>Tambah Budget</p>
+            </div>
+          </Button>
         </div>
         {/* Dashboard Budget */}
         <div className="w-full p-5 rounded-xl border border-border shadow-sm bg-card flex flex-col gap-4 break-all sm:break-normal">
@@ -123,19 +110,8 @@ export default function ManageBudget() {
             </div>
           </div>
         </div>
-        {/* Add Budget */}
-        <Button
-          onClick={handleCreateWithDrawer}
-          className="hover:text-white"
-          asChild
-        >
-          <div className="flex flex-row items-center">
-            <i className="fa-solid fa-plus mr-2 hover:text-white"></i>
-            <p>Tambah Budget</p>
-          </div>
-        </Button>
         {/** Filter Section */}
-        <div className="w-full gap-5 flex flex-col lg:flex-row justify-between">
+        <div className="w-full gap-5 flex flex-col xl:flex-row justify-between">
           {/* Search Bar */}
           <SearchBar
             id="search_bar"
@@ -167,43 +143,11 @@ export default function ManageBudget() {
                       {category}
                     </SelectItem>
                   ))}
-                  <SelectSeparator className="my-1.5" />
-                  {/* New Category Input Section */}
-                  <div
-                    className="p-1.5"
-                    // Prevent Radix from closing menu or stealing focus
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {/* New Category Input */}
-                    <div className="relative flex items-center">
-                      <Plus className="absolute left-2.5 size-3.5 text-muted-foreground pointer-events-none" />
-                      <Input
-                        type="text"
-                        placeholder="Tambah kategori..."
-                        value={newCategory}
-                        onChange={(e) => setNewCategory(e.target.value)}
-                        onKeyDown={(e) => {
-                          e.stopPropagation();
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleAddNewCategory();
-                          }
-                        }}
-                        className="pl-8 pr-2 text-xs"
-                      />
-                    </div>
-                    {/* Text Hint  */}
-                    <p className="text-xs text-muted-foreground/80 mt-1 px-1">
-                      Tekan {' '}
-                      <kbd className="font-semibold text-foreground">Enter </kbd>
-                      untuk menyimpan
-                    </p>
-                  </div>
                 </SelectContent>
               </Select>
             </div>
             {/* Sorting */}
-            <div className="w-full min-w-0 sm:min-w-65 max-w-65 gap-2 flex items-center ">
+            <div className="w-full min-w-0 sm:min-w-55 max-w-55 gap-2 flex items-center ">
               <Select name="sorting_status">
                 <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <div className="gap-5 flex justify-between items-center">
@@ -215,12 +159,12 @@ export default function ManageBudget() {
                   <SelectItem value="all" className="cursor-pointer">All</SelectItem>
                   <SelectItem value="name_asc" className="cursor-pointer">Name (A - Z)</SelectItem>
                   <SelectItem value="name_desc" className="cursor-pointer">Name (Z - A)</SelectItem>
-                  <SelectItem value="estimated_amount_asc" className="cursor-pointer">Jumlah Estimasi (Asc)</SelectItem>
-                  <SelectItem value="estimated_amount_desc" className="cursor-pointer">Jumlah Estimasi (Desc)</SelectItem>
-                  <SelectItem value="total_paid_asc" className="cursor-pointer">Total Terbayar (Asc)</SelectItem>
-                  <SelectItem value="total_paid_desc" className="cursor-pointer">Total Terbayar (Desc)</SelectItem>
-                  <SelectItem value="remaining_amount_asc" className="cursor-pointer">Sisa Pembayaran (Asc)</SelectItem>
-                  <SelectItem value="remaining_amount_desc" className="cursor-pointer">Sisa Pembayaran (Desc)</SelectItem>
+                  <SelectItem value="estimated_amount_asc" className="cursor-pointer">Estimation (Asc)</SelectItem>
+                  <SelectItem value="estimated_amount_desc" className="cursor-pointer">Estimation (Desc)</SelectItem>
+                  <SelectItem value="total_paid_asc" className="cursor-pointer">Total Paid (Asc)</SelectItem>
+                  <SelectItem value="total_paid_desc" className="cursor-pointer">Total Paid (Desc)</SelectItem>
+                  <SelectItem value="remaining_amount_asc" className="cursor-pointer">Remaining (Asc)</SelectItem>
+                  <SelectItem value="remaining_amount_desc" className="cursor-pointer">Remaining (Desc)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
