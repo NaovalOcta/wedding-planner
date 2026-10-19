@@ -1,5 +1,5 @@
 import { ChecklistItem } from "@/types/project/checklist";
-import { taskDummy } from "./checklist-task";
+import { taskDummy } from "./task";
 
 export const checklistDummy: ChecklistItem[] = [
   {

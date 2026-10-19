@@ -69,7 +69,7 @@ export default function BudgetTableContent({ budgets, selectedIds, toggleSelect 
             title={"Edit " + budget.name}
             onClick={() => handleEditBudgetForm(budget)}
           >
-            <div className="gap-5 flex flex-row justify-between items-center">
+            <div className="gap-5 flex flex-row justify-between items-center truncate">
               {budget.name}
             </div>
           </td>

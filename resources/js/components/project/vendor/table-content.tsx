@@ -68,11 +68,8 @@ export default function VendorTableContent({ vendors, selectedIds, toggleSelect 
           {/* vendor Name */}
           <td className="group max-w-45 truncate whitespace-nowrap px-5 py-4 font-semibold cursor-pointer">
             <div className="gap-5 flex flex-row justify-between items-center">
-              <div className="gap-1 flex items-center">
-                {/* Title & Amount of Vendor */}
-                <div className="flex flex-col item-start">
-                  {vendor.vendor_name}
-                </div>
+              <div className="flex flex-col item-start truncate">
+                {vendor.vendor_name}
               </div>
               <div className="gap-2 flex flex-row">
                 {/* Edit Button */}

@@ -152,7 +152,7 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
                         checklist_id: Number(checklist.checklist_id)
                       })
                   }>
-                    <div className="flex flex-col">
+                    <div className="flex flex-col truncate">
                       {checklist.title}
                       <span className="text-sm font-normal text-muted-foreground">
                         <span className="capitalize">

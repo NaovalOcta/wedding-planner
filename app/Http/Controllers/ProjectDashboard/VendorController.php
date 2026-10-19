@@ -18,7 +18,7 @@ class VendorController extends Controller
       "role" => $role,
       "id" => $id,
     ]);
-  }
+}
 
   public function delete(Request $request, $ids): void
   {

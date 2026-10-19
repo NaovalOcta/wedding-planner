@@ -94,11 +94,9 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
           {/* Nama task */}
           <td className="group max-w-45 truncate whitespace-nowrap px-5 py-4 font-semibold cursor-pointer">
             <div className="gap-5 flex flex-row justify-between items-center">
-              <div className="gap-1 flex items-center">
-                {/* Title & Amount of Task */}
-                <div className="flex flex-col item-start">
-                  {task.title}
-                </div>
+              {/* Title */}
+              <div className="flex flex-col item-start truncate">
+                {task.title}
               </div>
               <div className="gap-2 flex flex-row">
                 {/* Edit Button */}
