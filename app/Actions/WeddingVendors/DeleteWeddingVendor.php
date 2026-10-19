@@ -2,6 +2,7 @@
 
 namespace App\Actions\WeddingVendors;
 
+use App\Actions\Appointments\DeleteEmptyRecurrenceGroups;
 use App\Concerns\WeddingVendorValidationRules;
 use App\Models\Appointment;
 use App\Models\Budget;
@@ -22,6 +23,8 @@ use Throwable;
 class DeleteWeddingVendor
 {
     use WeddingVendorValidationRules;
+
+    public function __construct(private DeleteEmptyRecurrenceGroups $groups) {}
 
     /** @param array<string, mixed> $confirmation */
     public function handle(User $user, WeddingVendor $vendor, array $confirmation): void
@@ -44,12 +47,24 @@ class DeleteWeddingVendor
                     || $appointments->contains(fn (Appointment $appointment): bool => $appointment->wedding_id !== $wedding->id)) {
                     throw ValidationException::withMessages(['vendor' => __('Vendor dependency ownership integrity could not be verified.')]);
                 }
+                $groupIds = [];
+                foreach ($appointments as $appointment) {
+                    if ($appointment->recurrence_group_id !== null) {
+                        $groupIds[] = $appointment->recurrence_group_id;
+                    }
+                }
+                $groupIds = array_values(array_unique($groupIds));
+                $this->groups->validate($wedding, $groupIds);
+                if ($appointments->contains(fn (Appointment $appointment): bool => ($appointment->recurrence_group_id === null) !== ($appointment->recurrence_sequence === null))) {
+                    throw ValidationException::withMessages(['vendor' => __('Appointment grouping integrity could not be verified.')]);
+                }
                 if ($expenses->isNotEmpty() && $vendor->expenses()->whereKey($expenses->modelKeys())->update(['wedding_vendor_id' => null]) !== $expenses->count()) {
                     throw new RuntimeException('Expense references could not be detached.');
                 }
                 if ($appointments->isNotEmpty() && $vendor->appointments()->whereKey($appointments->modelKeys())->delete() !== $appointments->count()) {
                     throw new RuntimeException('Appointments could not be deleted.');
                 }
+                $this->groups->handle($wedding, $groupIds);
                 if (! $vendor->delete()) {
                     throw new RuntimeException('Vendor could not be deleted.');
                 }

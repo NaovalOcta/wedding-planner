@@ -1,12 +1,11 @@
 <?php
 
+use App\Actions\Appointments\CreateAppointment;
 use App\Actions\BudgetCategories\DeleteBudgetCategory;
 use App\Actions\Expenses\CreateExpense;
 use App\Actions\WeddingVendors\CreateWeddingVendor;
 use App\Actions\WeddingVendors\DeleteWeddingVendor;
-use App\Actions\WeddingVendors\ResolveWeddingVendor;
 use App\Actions\WeddingVendors\UpdateWeddingVendor;
-use App\Models\Appointment;
 use App\Models\Budget;
 use App\Models\BudgetCategory;
 use App\Models\User;
@@ -41,10 +40,7 @@ try {
         'delete' => app(DeleteWeddingVendor::class)->handle($user, WeddingVendor::query()->findOrFail($id), ['confirmed' => true]),
         'category-delete' => app(DeleteBudgetCategory::class)->handle($user, BudgetCategory::query()->findOrFail($id)),
         'expense' => app(CreateExpense::class)->handle($user, Budget::query()->findOrFail((int) $argv[5]), ['wedding_vendor_id' => $id, 'description' => 'Concurrent invoice', 'amount' => 100, 'expense_date' => '2027-01-15']),
-        'appointment' => DB::transaction(function () use ($user, $wedding, $id): void {
-            $vendor = app(ResolveWeddingVendor::class)->handle($user, $wedding, $id);
-            Appointment::factory()->for($wedding)->for($vendor)->create();
-        }),
+        'appointment' => app(CreateAppointment::class)->handle($user, $wedding, ['wedding_vendor_id' => $id, 'title' => 'Concurrent consultation', 'location' => 'Venue', 'appointment_date' => '2027-01-15', 'start_time' => '10:00:00', 'duration' => 60]),
     };
     echo "RESULT:success\n";
 } catch (ValidationException) {

@@ -63,6 +63,12 @@ class Wedding extends Model
         return $this->hasMany(Appointment::class);
     }
 
+    /** @return HasMany<RecurrenceGroup, $this> */
+    public function recurrenceGroups(): HasMany
+    {
+        return $this->hasMany(RecurrenceGroup::class);
+    }
+
     /** @return HasMany<Budget, $this> */
     public function budgets(): HasMany
     {

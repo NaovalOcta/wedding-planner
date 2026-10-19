@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\Auth\AccountReactivationController;
 use App\Http\Controllers\Auth\GoogleAuthenticationController;
 use App\Http\Controllers\Auth\LoginEntryController;
@@ -7,6 +8,7 @@ use App\Http\Controllers\BudgetCategoryController;
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\ChecklistController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\RecurrenceGroupController;
 use App\Http\Controllers\RedeemWeddingInvitationController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\WeddingController;
@@ -28,6 +30,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/admin/dashboard', [WeddingController::class, 'dashboard'])->name('dashboard');
     Route::redirect('/dashboard', '/admin/dashboard')->name('dashboard.compatibility');
     Route::scopeBindings()->group(function () {
+        Route::get('weddings/{wedding}/appointments', [AppointmentController::class, 'index'])->name('weddings.appointments.index');
+        Route::get('weddings/{wedding}/appointments/{appointment}', [AppointmentController::class, 'show'])->name('weddings.appointments.show');
+        Route::post('weddings/{wedding}/appointments', [AppointmentController::class, 'store'])->name('weddings.appointments.store');
+        Route::match(['put', 'patch'], 'weddings/{wedding}/appointments/{appointment}', [AppointmentController::class, 'update'])->name('weddings.appointments.update');
+        Route::post('weddings/{wedding}/appointments/{appointment}/cancel', [AppointmentController::class, 'cancel'])->name('weddings.appointments.cancel');
+        Route::delete('weddings/{wedding}/appointments/{appointment}', [AppointmentController::class, 'destroy'])->name('weddings.appointments.destroy');
+        Route::get('weddings/{wedding}/recurrence-groups/{recurrenceGroup}', [RecurrenceGroupController::class, 'show'])->name('weddings.recurrence-groups.show');
+        Route::delete('weddings/{wedding}/recurrence-groups/{recurrenceGroup}', [RecurrenceGroupController::class, 'destroy'])->name('weddings.recurrence-groups.destroy');
         Route::get('weddings/{wedding}/vendors', [WeddingVendorController::class, 'index'])->name('weddings.vendors.index');
         Route::get('weddings/{wedding}/vendors/{weddingVendor}', [WeddingVendorController::class, 'show'])->name('weddings.vendors.show');
         Route::post('weddings/{wedding}/vendors', [WeddingVendorController::class, 'store'])->name('weddings.vendors.store');

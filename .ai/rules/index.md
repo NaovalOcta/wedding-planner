@@ -7,6 +7,7 @@ Before planning or editing, find the row whose globs match the file's path and r
 | app/{Actions/Auth/PermanentlyDeleteAccount.php,Jobs/CleanUpDeletedAccountProfilePhoto.php} | .ai/rules/actions-auth.md |
 | app/Actions/Budget*/** | .ai/rules/actions.md |
 | app/Actions/Auth/PermanentlyDeleteAccount.php | .ai/rules/app-actions-auth.md |
+| app/Actions/{Appointments/**,Auth/PermanentlyDeleteAccount.php} | .ai/rules/appointments.md |
 | app/{Actions/Auth,Http/Controllers/Auth}/** | .ai/rules/auth.md |
 | app/Actions/Budgets/** | .ai/rules/budgets.md |
 | app/Console/Commands/DeleteExpiredAccounts.php | .ai/rules/commands.md |

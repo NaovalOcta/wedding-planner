@@ -110,24 +110,31 @@ class PermanentlyDeleteAccount
             }
         }
 
-        $memberships = DB::table('wedding_members')
-            ->where('user_id', $account->id)
-            ->lockForUpdate()
-            ->get(['wedding_id', 'role']);
-
-        $ownedWeddingIds = $memberships
-            ->where('role', 'owner')
-            ->pluck('wedding_id')
-            ->all();
-        $foreignWeddingIds = $memberships
-            ->where('role', '!=', 'owner')
-            ->pluck('wedding_id')
-            ->all();
+        $candidateOwnedWeddingIds = DB::table('wedding_members')->where('user_id', $account->id)->where('role', 'owner')->orderBy('wedding_id')->pluck('wedding_id')->all();
+        DB::table('weddings')->whereIn('id', $candidateOwnedWeddingIds)->orderBy('id')->lockForUpdate()->get(['id']);
+        $memberships = DB::table('wedding_members')->where('user_id', $account->id)->orderBy('wedding_id')->lockForUpdate()->get(['wedding_id', 'role']);
+        $ownedWeddingIds = $memberships->where('role', 'owner')->pluck('wedding_id')->all();
+        $foreignWeddingIds = $memberships->where('role', '!=', 'owner')->pluck('wedding_id')->all();
+        if ($candidateOwnedWeddingIds !== $ownedWeddingIds) {
+            throw ValidationException::withMessages(['account' => __('Wedding ownership changed during account deletion. No changes were saved. Please retry.')]);
+        }
 
         if ($ownedWeddingIds !== []) {
-            DB::table('weddings')->whereIn('id', $ownedWeddingIds)->orderBy('id')->lockForUpdate()->get(['id']);
             DB::table('budget_categories')->whereIn('wedding_id', $ownedWeddingIds)->orderBy('id')->lockForUpdate()->get(['id']);
             DB::table('wedding_vendors')->whereIn('wedding_id', $ownedWeddingIds)->orderBy('id')->lockForUpdate()->get(['id']);
+
+            $ownedGroups = DB::table('recurrence_groups')->whereIn('wedding_id', $ownedWeddingIds)->orderBy('id')->lockForUpdate()->get(['id', 'wedding_id', 'recurrence_count']);
+            $corruptGroups = DB::table('appointments as a')->leftJoin('recurrence_groups as g', 'g.id', '=', 'a.recurrence_group_id')
+                ->where(fn ($q) => $q->whereIn('a.wedding_id', $ownedWeddingIds)->orWhereIn('g.wedding_id', $ownedWeddingIds))
+                ->where(function ($q): void {
+                    $q->where(fn ($pair) => $pair->whereNull('a.recurrence_group_id')->whereNotNull('a.recurrence_sequence'))
+                        ->orWhere(fn ($pair) => $pair->whereNotNull('a.recurrence_group_id')->where(function ($invalid): void {
+                            $invalid->whereNull('g.id')->orWhereColumn('a.wedding_id', '!=', 'g.wedding_id')->orWhereNull('a.recurrence_sequence')->orWhere('a.recurrence_sequence', '<', 1)->orWhereColumn('a.recurrence_sequence', '>', 'g.recurrence_count');
+                        }));
+                })->lockForUpdate()->get(['a.id']);
+            if ($corruptGroups->isNotEmpty()) {
+                throw ValidationException::withMessages(['account' => __('Recurrence ownership integrity could not be verified.')]);
+            }
 
             $foreignVendorCategory = DB::table('wedding_vendors')
                 ->join('budget_categories', 'budget_categories.id', '=', 'wedding_vendors.budget_category_id')
@@ -214,6 +221,9 @@ class PermanentlyDeleteAccount
             DB::table('expenses')->whereIn('budget_id', $budgetIds)->delete();
             DB::table('rsvps')->whereIn('guest_id', $guestIds)->delete();
             DB::table('appointments')->whereIn('wedding_id', $ownedWeddingIds)->delete();
+            if (DB::table('recurrence_groups')->whereIn('wedding_id', $ownedWeddingIds)->delete() !== $ownedGroups->count()) {
+                throw new RuntimeException('Owned recurrence groups could not be deleted.');
+            }
             DB::table('wedding_members')->whereIn('wedding_id', $ownedWeddingIds)->delete();
             DB::table('checklists')->whereIn('wedding_id', $ownedWeddingIds)->delete();
             DB::table('events')->whereIn('wedding_id', $ownedWeddingIds)->delete();

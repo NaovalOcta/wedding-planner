@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Appointments\CreateAppointment;
 use App\Actions\BudgetCategories\DeleteBudgetCategory;
 use App\Actions\Expenses\CreateExpense;
 use App\Actions\WeddingVendors\DeleteWeddingVendor;
@@ -7,6 +8,7 @@ use App\Actions\WeddingVendors\UpdateWeddingVendor;
 use App\Models\Appointment;
 use App\Models\Budget;
 use App\Models\BudgetCategory;
+use App\Models\RecurrenceGroup;
 use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingMember;
@@ -110,7 +112,7 @@ test('Vendor deletion serializes independent Expense and Appointment association
         } elseif ($writer === 'expense') {
             app(CreateExpense::class)->handle($user, $budget, ['wedding_vendor_id' => $vendor->id, 'amount' => 100, 'expense_date' => '2027-01-15', 'description' => 'Concurrent invoice']);
         } else {
-            Appointment::factory()->for($wedding)->for($vendor)->create();
+            app(CreateAppointment::class)->handle($user, $wedding, ['wedding_vendor_id' => $vendor->id, 'title' => 'Concurrent consultation', 'location' => 'Venue', 'appointment_date' => '2027-01-15', 'start_time' => '10:00:00', 'duration' => 60]);
         }
         DB::commit();
         $process->wait();
@@ -129,6 +131,7 @@ test('Vendor deletion serializes independent Expense and Appointment association
             DB::rollBack();
         }
         Appointment::query()->where('wedding_id', $wedding->id)->delete();
+        RecurrenceGroup::query()->where('wedding_id', $wedding->id)->delete();
         $budget->delete();
         WeddingVendor::query()->where('wedding_id', $wedding->id)->delete();
         WeddingMember::query()->where('wedding_id', $wedding->id)->delete();

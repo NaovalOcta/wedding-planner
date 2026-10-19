@@ -42,12 +42,10 @@ function createAppointment(int $weddingId, ?int $weddingVendorId = null): int
         'wedding_id' => $weddingId,
         'wedding_vendor_id' => $weddingVendorId,
         'title' => 'Catering tasting',
-        'start_at' => '2027-05-01 10:00:00',
+        'appointment_date' => '2027-05-01',
+        'start_time' => '10:00:00',
         'duration' => 90,
         'location' => 'Cita Rasa Kitchen',
-        'status' => 'upcoming',
-        'recurrence_enabled' => false,
-        'reminder_enabled' => false,
     ]);
 }
 
@@ -110,17 +108,14 @@ test('creates the approved vendor and appointment column types and nullability',
             'wedding_vendor_id' => ['bigint', 'bigint unsigned', 'YES', ''],
             'title' => ['varchar', 'varchar(255)', 'NO', ''],
             'description' => ['text', 'text', 'YES', ''],
-            'start_at' => ['datetime', 'datetime', 'NO', ''],
-            'duration' => ['int', 'int unsigned', 'NO', ''],
+            'duration' => ['int', 'int unsigned', 'YES', ''],
             'location' => ['varchar', 'varchar(255)', 'NO', ''],
-            'status' => ['varchar', 'varchar(255)', 'NO', ''],
-            'recurrence_enabled' => ['tinyint', 'tinyint(1)', 'NO', ''],
-            'recurrence_interval' => ['int', 'int', 'YES', ''],
-            'recurrence_unit' => ['varchar', 'varchar(255)', 'YES', ''],
-            'recurrence_count' => ['int', 'int', 'YES', ''],
-            'reminder_enabled' => ['tinyint', 'tinyint(1)', 'NO', ''],
-            'reminder_offset' => ['int', 'int', 'YES', ''],
-            'reminder_unit' => ['varchar', 'varchar(255)', 'YES', ''],
+            'appointment_date' => ['date', 'date', 'NO', ''],
+            'start_time' => ['time', 'time', 'YES', ''],
+            'recurrence_group_id' => ['bigint', 'bigint unsigned', 'YES', ''],
+            'recurrence_sequence' => ['int', 'int unsigned', 'YES', ''],
+            'reminder_preset' => ['varchar', 'varchar(40)', 'NO', ''],
+            'is_cancelled' => ['tinyint', 'tinyint(1)', 'NO', ''],
             'created_at' => ['timestamp', 'timestamp', 'YES', ''],
             'updated_at' => ['timestamp', 'timestamp', 'YES', ''],
         ],
@@ -133,7 +128,7 @@ test('creates the approved vendor and appointment column types and nullability',
             expect($actual->data_type)->toBe($dataType);
             expect($actual->column_type)->toBe($columnType);
             expect($actual->is_nullable)->toBe($nullable);
-            expect($actual->column_default)->toBe($table === 'wedding_vendors' ? (['booking_status' => 'not_booked', 'priority' => 'low', 'payment_status' => 'unpaid'][$column] ?? null) : null);
+            expect($actual->column_default)->toBe($table === 'wedding_vendors' ? (['booking_status' => 'not_booked', 'priority' => 'low', 'payment_status' => 'unpaid'][$column] ?? null) : (['reminder_preset' => 'none', 'is_cancelled' => '0'][$column] ?? null));
             expect($actual->extra)->toBe($extra);
         }
     }
@@ -185,13 +180,19 @@ test('creates approved vendor and appointment primary keys, foreign keys, and re
         $key->referenced_column_name,
         $deleteRules->get($key->constraint_name),
     ])->all())->toBe([
+        ['appointments', 'recurrence_group_id', 'recurrence_groups', 'id', 'RESTRICT'],
         ['appointments', 'wedding_id', 'weddings', 'id', 'RESTRICT'],
         ['appointments', 'wedding_vendor_id', 'wedding_vendors', 'id', 'RESTRICT'],
         ['wedding_vendors', 'budget_category_id', 'budget_categories', 'id', 'RESTRICT'],
         ['wedding_vendors', 'wedding_id', 'weddings', 'id', 'RESTRICT'],
     ]);
     expect($indexes)->toBe([
+        ['appointments', 'recurrence_group_id'],
+        ['appointments', 'recurrence_sequence'],
         ['appointments', 'wedding_id'],
+        ['appointments', 'appointment_date'],
+        ['appointments', 'start_time'],
+        ['appointments', 'id'],
         ['appointments', 'wedding_vendor_id'],
         ['wedding_vendors', 'budget_category_id'],
         ['wedding_vendors', 'wedding_id'],
@@ -218,12 +219,10 @@ test('rejects invalid vendor and appointment foreign keys and missing required v
     expect(fn () => DB::table('appointments')->insert([
         'wedding_id' => 999999,
         'title' => 'Catering tasting',
-        'start_at' => '2027-05-01 10:00:00',
+        'appointment_date' => '2027-05-01',
+        'start_time' => '10:00:00',
         'duration' => 90,
         'location' => 'Cita Rasa Kitchen',
-        'status' => 'upcoming',
-        'recurrence_enabled' => false,
-        'reminder_enabled' => false,
     ]))->toThrow(QueryException::class);
     expect(fn () => createAppointment($weddingId, 999999))->toThrow(QueryException::class);
     expect(fn () => DB::table('wedding_vendors')->insert([
@@ -234,11 +233,9 @@ test('rejects invalid vendor and appointment foreign keys and missing required v
         'wedding_id' => $weddingId,
         'wedding_vendor_id' => $weddingVendorId,
         'title' => 'Catering tasting',
-        'start_at' => '2027-05-01 10:00:00',
+        'start_time' => '10:00:00',
         'duration' => 90,
         'location' => 'Cita Rasa Kitchen',
-        'status' => 'upcoming',
-        'recurrence_enabled' => false,
     ]))->toThrow(QueryException::class);
 });
 
@@ -256,11 +253,10 @@ test('allows nullable vendor and appointment fields to be empty', function () {
         'id' => $appointmentId,
         'wedding_vendor_id' => null,
         'description' => null,
-        'recurrence_interval' => null,
-        'recurrence_unit' => null,
-        'recurrence_count' => null,
-        'reminder_offset' => null,
-        'reminder_unit' => null,
+        'recurrence_group_id' => null,
+        'recurrence_sequence' => null,
+        'reminder_preset' => 'none',
+        'is_cancelled' => false,
     ]);
 });
 
@@ -282,7 +278,7 @@ test('rejects bare deletion of referenced weddings and vendors', function () {
 test('does not add unapproved vendor or appointment columns', function () {
     $expectedColumns = [
         'wedding_vendors' => ['id', 'wedding_id', 'marketplace_vendor_reference', 'vendor_name', 'contact_person', 'phone_number', 'email', 'agreed_price', 'booking_status', 'payment_status', 'notes', 'created_at', 'updated_at', 'budget_category_id', 'priority'],
-        'appointments' => ['id', 'wedding_id', 'wedding_vendor_id', 'title', 'description', 'start_at', 'duration', 'location', 'status', 'recurrence_enabled', 'recurrence_interval', 'recurrence_unit', 'recurrence_count', 'reminder_enabled', 'reminder_offset', 'reminder_unit', 'created_at', 'updated_at'],
+        'appointments' => ['id', 'wedding_id', 'wedding_vendor_id', 'title', 'description', 'duration', 'location', 'created_at', 'updated_at', 'appointment_date', 'start_time', 'recurrence_group_id', 'recurrence_sequence', 'reminder_preset', 'is_cancelled'],
     ];
 
     foreach ($expectedColumns as $table => $columns) {

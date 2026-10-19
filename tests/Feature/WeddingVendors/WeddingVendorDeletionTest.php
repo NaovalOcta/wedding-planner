@@ -1,11 +1,13 @@
 <?php
 
+use App\Actions\Appointments\UpdateAppointment;
 use App\Actions\Budgets\GetWeddingBudgetSummary;
 use App\Actions\WeddingVendors\DeleteWeddingVendor;
 use App\Models\Appointment;
 use App\Models\Budget;
 use App\Models\BudgetCategory;
 use App\Models\Expense;
+use App\Models\RecurrenceGroup;
 use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingMember;
@@ -36,7 +38,7 @@ test('confirmed deletion processes current dependencies while preserving complet
     $foreign = Appointment::factory()->create();
     $other = WeddingVendor::factory()->for($wedding)->create();
     $otherAppointment = Appointment::factory()->for($wedding)->for($other)->create();
-    $appointments = collect(['upcoming', 'completed', 'cancelled', 'legacy'])->map(fn ($status) => Appointment::factory()->for($wedding)->for($vendor)->create(['status' => $status]));
+    $appointments = collect([['appointment_date' => '2028-01-01'], ['appointment_date' => '2020-01-01'], ['is_cancelled' => true], ['start_time' => null, 'duration' => null]])->map(fn (array $state) => Appointment::factory()->for($wedding)->for($vendor)->create($state));
     $late = Appointment::factory()->for($wedding)->for($vendor)->create();
 
     app(DeleteWeddingVendor::class)->handle($user, $vendor, ['confirmed' => true]);
@@ -122,3 +124,68 @@ test('direct deletion rejects Member forged relation revoked membership and tras
     expect(fn () => app(DeleteWeddingVendor::class)->handle($user, $vendor, ['confirmed' => true]))->toThrow(ModelNotFoundException::class);
     $this->assertModelExists($vendor);
 });
+
+test('Vendor subset deletion preserves detached siblings stable metadata and unrelated empty groups', function () {
+    [$user,$wedding,$vendor] = vendorDeletionContext();
+    $group = RecurrenceGroup::factory()->for($wedding)->create();
+    $first = Appointment::factory()->inGroup($group, 1)->for($vendor)->create();
+    $survivor = Appointment::factory()->inGroup($group, 2)->cancelled()->create(['appointment_date' => '2027-01-16']);
+    $other = WeddingVendor::factory()->for($wedding)->create();
+    $reassigned = Appointment::factory()->inGroup($group, 3)->for($vendor)->create(['appointment_date' => '2027-01-17']);
+    app(UpdateAppointment::class)->handle($user, $reassigned, ['wedding_vendor_id' => $other->id]);
+    $unrelated = RecurrenceGroup::factory()->for($wedding)->create();
+    app(DeleteWeddingVendor::class)->handle($user, $vendor, ['confirmed' => true]);
+    $this->assertModelMissing($first);
+    $this->assertModelExists($survivor);
+    $this->assertModelExists($reassigned);
+    $this->assertModelExists($group);
+    $this->assertModelExists($unrelated);
+    expect($group->fresh()->anchor_date->format('Y-m-d'))->toBe('2027-01-15')->and($group->recurrence_count)->toBe(3);
+});
+
+test('Vendor deletion removes only affected empty groups and rolls back group failures', function (bool $fail) {
+    [$user,$wedding,$vendor] = vendorDeletionContext();
+    $group = RecurrenceGroup::factory()->for($wedding)->create();
+    $child = Appointment::factory()->inGroup($group, 1)->for($vendor)->create();
+    $unrelated = RecurrenceGroup::factory()->for($wedding)->create();
+    if ($fail) {
+        Event::listen(QueryExecuted::class, function (QueryExecuted $event) {
+            if (str_starts_with(strtolower($event->sql), 'delete from `recurrence_groups`')) {
+                throw new RuntimeException('Injected group failure');
+            }
+        });
+    }
+    try {
+        if ($fail) {
+            expect(fn () => app(DeleteWeddingVendor::class)->handle($user, $vendor, ['confirmed' => true]))->toThrow(ValidationException::class);
+        } else {
+            app(DeleteWeddingVendor::class)->handle($user, $vendor, ['confirmed' => true]);
+        }
+    } finally {
+        Event::forget(QueryExecuted::class);
+    }
+    if ($fail) {
+        $this->assertModelExists($vendor);
+        $this->assertModelExists($child);
+        $this->assertModelExists($group);
+    } else {
+        $this->assertModelMissing($vendor);
+        $this->assertModelMissing($child);
+        $this->assertModelMissing($group);
+    }
+    $this->assertModelExists($unrelated);
+})->with([false, true]);
+
+test('Vendor deletion refuses both directions of corrupt group ownership', function (bool $foreignChild) {
+    [$user,$wedding,$vendor] = vendorDeletionContext();
+    $foreignWedding = Wedding::factory()->create();
+    $group = RecurrenceGroup::factory()->for($foreignChild ? $wedding : $foreignWedding)->create();
+    $linked = Appointment::factory()->inGroup($group, 1)->for($wedding)->for($vendor)->create();
+    if ($foreignChild) {
+        $foreign = Appointment::factory()->inGroup($group, 2)->create(['wedding_id' => $foreignWedding->id]);
+    }
+    expect(fn () => app(DeleteWeddingVendor::class)->handle($user, $vendor, ['confirmed' => true]))->toThrow(ValidationException::class);
+    $this->assertModelExists($linked);
+    $this->assertModelExists($vendor);
+    $this->assertModelExists($group);
+})->with([false, true]);
