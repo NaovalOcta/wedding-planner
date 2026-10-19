@@ -8,6 +8,7 @@ use App\Http\Controllers\ProjectDashboard\ChecklistController;
 use App\Http\Controllers\ProjectDashboard\TaskController;
 use App\Http\Controllers\ProjectDashboard\VendorController;
 use App\Http\Controllers\ProjectDashboard\AppointmentController;
+use App\Http\Controllers\ProjectDashboard\GuestController;
 
 /**
  * AUTHENTICATION FEATURE
@@ -58,6 +59,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
   // APPOINTMENT
   Route::get('/{role}/project/{id}/appointment', [AppointmentController::class, 'show'])->name('project.appointment');
   Route::delete('/appointment/{ids}/delete', [AppointmentController::class, 'delete'])->name('project.appointment.delete');
+
+  // GUEST
+  Route::get('/{role}/project/{id}/guest', [GuestController::class, 'show'])->name('project.guest');
+  Route::delete('/guest/{ids}/delete', [GuestController::class, 'delete'])->name('project.guest.delete');
 });
 
 require __DIR__.'/settings.php';
