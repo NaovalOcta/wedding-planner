@@ -76,17 +76,6 @@ export default function ManageAppointment() {
             <h1 className="text-3xl text-foreground font-semibold">Appointment Management</h1>
             <p className="text-muted-foreground">Kelola Appointment pernikahan dibawah ini</p>
           </div>
-          {/* Add Appointment */}
-          <Button
-            onClick={handleCreateWithDrawer}
-            className="hover:text-white"
-            asChild
-          >
-            <div className="flex flex-row items-center">
-              <i className="fa-solid fa-plus mr-2 hover:text-white"></i>
-              <p>Tambah Appointment</p>
-            </div>
-          </Button>
         </div>
         {/* Dashboard overview */}
         <section className="space-y-4">
@@ -295,6 +284,17 @@ export default function ManageAppointment() {
             </div>
           )}
         </section>
+        {/* Add Appointment */}
+        <Button
+          onClick={handleCreateWithDrawer}
+          className="hover:text-white"
+          asChild
+        >
+          <div className="flex flex-row items-center">
+            <i className="fa-solid fa-plus mr-2 hover:text-white"></i>
+            <p>Tambah Appointment</p>
+          </div>
+        </Button>
         {/** Search Section */}
         <div className="w-full gap-5 flex flex-col lg:flex-row justify-between">
           {/* Search Bar */}
