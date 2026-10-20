@@ -65,6 +65,7 @@ export default function GuestForm({
             })
           }
           placeholder="Masukkan nama tamu"
+          required
         />
       </div>
       {/* Relationship */}
@@ -81,6 +82,7 @@ export default function GuestForm({
               relationship: value as GuestItem["relationship"]
             })
           }
+          required
         >
           <SelectTrigger className="w-full hover:border-accent capitalize cursor-pointer">
             <SelectValue placeholder="Pilih status" />
