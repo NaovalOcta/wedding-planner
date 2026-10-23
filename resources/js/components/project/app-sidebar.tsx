@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { LayoutGrid, ListCheck, DollarSignIcon, Users, CalendarClock, User } from 'lucide-react';
+import { LayoutGrid, ListCheck, DollarSignIcon, Users, CalendarClock, User, CalendarDays } from 'lucide-react';
 import AppLogo from '@/components/project/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -22,6 +22,7 @@ import {
   vendor as manage_vendor,
   appointment as manage_appointment,
   guest as manage_guest,
+  event as manage_event,
 } from '@/routes/project';
 
 type PageProps = {
@@ -90,6 +91,15 @@ export function AppSidebar() {
       }),
       icon: User,
       isActive: url.includes('guest')
+    },
+    {
+      title: 'Event',
+      href: manage_event({
+        role: role,
+        id: projectDummyId
+      }),
+      icon: CalendarDays,
+      isActive: url.includes('event')
     }
   ];
 

@@ -4,6 +4,7 @@ import { BudgetItem } from "./budget";
 import { VendorItem } from "./vendor";
 import { AppointmentItem } from "./appointment";
 import { GuestItem } from "./guest";
+import { EventItem } from "./event";
 
 export type ChecklistTableContentProps = {
   checklist: ChecklistItem,
@@ -76,4 +77,17 @@ export type SingleGuestTableContentProps = {
   guest: GuestItem,
   selectedIds: number[],
   toggleSelect: (guestId: number) => void,
+}
+
+
+export type EventTableContentProps = {
+  events: EventItem[],
+  selectedIds: number[],
+  toggleSelect: (eventId: number) => void,
+}
+
+export type SingleEventTableContentProps = {
+  event: EventItem,
+  selectedIds: number[],
+  toggleSelect: (eventId: number) => void,
 }
