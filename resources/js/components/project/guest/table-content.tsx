@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { usePage } from "@inertiajs/react";
-import { Pencil, Trash2Icon } from "lucide-react";
+import { Pencil, Trash2Icon, Undo2Icon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
 import { Fragment } from "react/jsx-runtime";
@@ -47,6 +47,18 @@ export default function GuestTableContent({ guests, selectedIds, toggleSelect }:
     })
   }
 
+  const handleSoftDelete = (guest_id: number): void => {
+    if (window.confirm("Apakah anda yakin ingin menghapus data ini?")) {
+    }
+    // TODO: Panggil fungsi soft delete
+  }
+
+  const handleRestore = (guest_id: number): void => {
+    if (window.confirm("Apakah anda yakin ingin mengembalikan data ini?")) {
+    }
+    // TODO: Panggil fungsi restore
+  }
+
   const tableGuestContent = (
     { guest, selectedIds, toggleSelect }: SingleGuestTableContentProps
   ) => {
@@ -82,16 +94,30 @@ export default function GuestTableContent({ guests, selectedIds, toggleSelect }:
                 >
                   <Pencil className="size-4.5" />
                 </Button>
-                {/* Delete Button */}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="invisible group-hover:visible hover:text-red-500 text-muted-foreground cursor-pointer"
-                  onClick={() => handleDelete(guest.guest_id)}
-                  title="Hapus Guest"
-                >
-                  <Trash2Icon className="size-4.5" />
-                </Button>
+                {guest.removed_at
+                  ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="invisible group-hover:visible hover:text-green-500 text-muted-foreground cursor-pointer"
+                      onClick={() => handleRestore(guest.guest_id)}
+                      title="Kembalikan Guest"
+                    >
+                      <Undo2Icon className="size-4.5" />
+                    </Button>
+                  )
+                  : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="invisible group-hover:visible hover:text-red-500 text-muted-foreground cursor-pointer"
+                      onClick={() => handleSoftDelete(guest.guest_id)}
+                      title="Hapus Guest"
+                    >
+                      <Trash2Icon className="size-4.5" />
+                    </Button>
+                  )
+                }
               </div>
             </div>
           </td>

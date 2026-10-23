@@ -83,7 +83,7 @@ export default function TaskForm({
       {/* Status */}
       <div>
         <label htmlFor="status" className="block text-sm font-medium mb-1">
-          Status
+          Status <span className="text-red-500">*</span>
         </label>
         <Select
           name="status"
@@ -110,7 +110,7 @@ export default function TaskForm({
       {/* Priority */}
       <div>
         <label htmlFor="priority" className="block text-sm font-medium mb-1">
-          Priority
+          Priority <span className="text-red-500">*</span>
         </label>
         <Select
           name="priority"
@@ -137,7 +137,7 @@ export default function TaskForm({
       {/* Due date */}
       <div>
         <label htmlFor="due_date" className="block text-sm font-medium mb-1">
-          Due date
+          Due date <span className="text-red-500">*</span>
         </label>
         <Input
           id="due_date"
@@ -151,9 +151,7 @@ export default function TaskForm({
           onChange={(e) =>
             setForm({
               ...form,
-              due_date: e.target.value
-                ? new Date(e.target.value)
-                : undefined,
+              due_date: new Date(e.target.value),
             })
           }
           className="cursor-pointer"

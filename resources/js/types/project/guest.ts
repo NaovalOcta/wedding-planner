@@ -19,6 +19,7 @@ export type GuestItem = {
     phone_number?: string,
   },
   notes?: string,
+  removed_at?: Date,
   created_at: Date
   updated_at: Date
 }

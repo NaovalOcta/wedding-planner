@@ -67,6 +67,28 @@ export default function ManageAppointment() {
     }
   };
 
+  /**
+   * Upcoming events
+   * - Only event that will be held in the future (not yet completed or canceled)
+   */
+  const upcomingAppointment = dummyDatabase
+    .filter((appointment) => {
+      const startAt = new Date(appointment.start_at);
+      const status = String(appointment.status).toLowerCase();
+
+      return (
+        !Number.isNaN(startAt.getTime()) &&
+        // startAt >= new Date() &&
+        status === 'planned'
+      );
+    })
+    .sort(
+      (a, b) =>
+        new Date(a.start_at).getTime()
+        -
+        new Date(b.start_at).getTime()
+    );
+
   return (
     <>
       <Head title="Manage Appointment" />
@@ -188,8 +210,8 @@ export default function ManageAppointment() {
           </div>
           {/* Appointment List */}
           <div className="divide-y divide-border">
-            {dummyDatabase.length > 0 ? (
-              dummyDatabase.slice(0, 5).map((appointment) => {
+            {upcomingAppointment.length > 0 ? (
+              upcomingAppointment.slice(0, 5).map((appointment) => {
                 return (
                   <div
                     key={appointment.appointment_id}
@@ -232,6 +254,19 @@ export default function ManageAppointment() {
                             ? handleDateFormat(appointment.start_at)
                             : handleDateFormat(new Date())}
                         </span>
+                        {appointment.duration !== 0 &&
+                          <span className="flex items-center gap-1.5">
+                            <Clock3 className="size-3.5" />
+                            {new Date(appointment.start_at).toLocaleTimeString(
+                              'id-ID',
+                              {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                hour12: false,
+                              }
+                            )}
+                          </span>
+                        }
                         {/* Location */}
                         {appointment.location && (
                           <span className="flex items-center gap-1.5">
@@ -243,11 +278,11 @@ export default function ManageAppointment() {
                     </div>
                     {/* Duration */}
                     <div className="shrink-0 sm:text-right">
-                      <p className="text-sm font-medium">
-                        {appointment.duration || 0} menit
-                      </p>
                       <p className="text-xs text-muted-foreground">
                         Durasi
+                      </p>
+                      <p className="text-sm font-medium">
+                        {appointment.duration === 0 ? "Tidak ditentukan" : appointment.duration + " menit"}
                       </p>
                     </div>
                   </div>
@@ -276,13 +311,6 @@ export default function ManageAppointment() {
               </div>
             )}
           </div>
-          {dummyDatabase.length > 5 && (
-            <div className="border-t border-border p-4 text-center">
-              <p className="text-sm text-muted-foreground">
-                Menampilkan 5 dari {dummyDatabase.length} appointment mendatang.
-              </p>
-            </div>
-          )}
         </section>
         {/* Add Appointment */}
         <Button
