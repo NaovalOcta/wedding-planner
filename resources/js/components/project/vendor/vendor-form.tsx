@@ -27,7 +27,7 @@ export default function VendorForm({
     phone_number: "",
     email: "",
     booking_status: bookingStatus[0],
-    payment_status: bookingStatus[0],
+    payment_status: paymentStatus[0],
     agreed_price: 0,
     notes: ""
   });
@@ -44,7 +44,7 @@ export default function VendorForm({
       phone_number: vendor?.phone_number ?? "",
       email: vendor?.email ?? "",
       booking_status: vendor?.booking_status ?? bookingStatus[0],
-      payment_status: vendor?.payment_status ?? bookingStatus[0],
+      payment_status: vendor?.payment_status ?? paymentStatus[0],
       agreed_price: vendor?.agreed_price ?? 0,
       notes: vendor?.notes ?? "",
     });
