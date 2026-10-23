@@ -126,6 +126,7 @@ export default function EventForm({
           id="end_at"
           name="end_at"
           type="date"
+          min={form.start_at ? form.start_at.toISOString().split('T')[0] : undefined}
           value={form.end_at.toISOString().split('T')[0]}
           onChange={(e) => setForm({
             ...form,
