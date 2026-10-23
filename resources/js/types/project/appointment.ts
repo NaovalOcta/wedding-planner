@@ -19,26 +19,41 @@ export const appointmentReminder = [
   "2 weeks before",
 ];
 
+export const appointmentRecurrenceUnit = [
+  "day",
+  "week",
+  "month",
+  "year"
+];
+
 export type appointmentStatusEnum = typeof appointmentStatus[number]
 export type appointmentReminderEnum = typeof appointmentReminder[number]
+export type appointmentRecurrenceUnitEnum = typeof appointmentRecurrenceUnit[number]
 
 export type AppointmentItem = {
   appointment_id: number
   title: string
   description?: string
   start_at: Date
+  start_time?: string
   duration?: number
   status: appointmentStatusEnum
   location?: string
-  reccurence_enabled?: boolean
-  reccurence_interval?: number
-  reccurence_unit?: string
-  reccurence_count?: number
-  reminder_enabled?: boolean
-  reminder_offset?: number
-  reminder_unit?: appointmentReminderEnum
+  reminder_preset?: appointmentReminderEnum
+  reccurence_group: ReccurenceGroup
   created_at: Date
   updated_at: Date
+}
+
+export type ReccurenceGroup = {
+  id?: number
+  wedding_id?: number,
+  anchor_date?: Date,
+  reccurence_interval: number
+  reccurence_unit: appointmentRecurrenceUnitEnum
+  reccurence_count: number
+  created_at?: Date
+  updated_at?: Date
 }
 
 export type AppointmentArrayProps = {

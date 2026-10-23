@@ -117,6 +117,13 @@ export default function AppointmentTable({ appointments }: AppointmentArrayProps
                   </div>
                 </th>
 
+                {/* Appointment Time */}
+                <th className="p-0 font-semibold">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
+                    Start Time
+                  </div>
+                </th>
+
                 {/* Appointment Duration */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-30 px-5 py-3.5">
@@ -135,6 +142,13 @@ export default function AppointmentTable({ appointments }: AppointmentArrayProps
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
                     Location
+                  </div>
+                </th>
+
+                {/* Appointment Reminder */}
+                <th className="p-0 font-semibold">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
+                    Reminder
                   </div>
                 </th>
 

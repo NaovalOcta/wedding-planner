@@ -115,7 +115,7 @@ export default function AppointmentTableContent({ appointments, selectedIds, tog
 
           {/* Description */}
           <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground">
-            {appointment.description || ""}
+            {appointment.description || "-"}
           </td>
 
           {/* Start Date */}
@@ -130,9 +130,19 @@ export default function AppointmentTableContent({ appointments, selectedIds, tog
             </div>
           </td>
 
+          {/* Start Time */}
+          <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <i className="fa-regular fa-clock fa-fw text-xs" />
+              <span>
+                {appointment.start_time || "-:-"}
+              </span>
+            </div>
+          </td>
+
           {/* Duration */}
           <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground">
-            {appointment.duration || "-"} minutes
+            {appointment.duration === 0 ? "-" : appointment.duration + " menit"}
           </td>
 
           {/* Status */}
@@ -144,7 +154,12 @@ export default function AppointmentTableContent({ appointments, selectedIds, tog
 
           {/* Location */}
           <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground">
-            {appointment.location || ""}
+            {appointment.location || "-"}
+          </td>
+
+          {/* Reminder */}
+          <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground capitalize">
+            {appointment.reminder_preset || "None"}
           </td>
 
           {/* Date Created */}
