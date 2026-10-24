@@ -3,7 +3,9 @@
 namespace App\Actions\Weddings;
 
 use App\Models\Wedding;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class UpdateWedding
 {
@@ -18,31 +20,36 @@ class UpdateWedding
      */
     public function handle(Wedding $wedding, array $validatedData): Wedding
     {
-        if ($wedding->onboarding_status !== 'completed') {
-            throw ValidationException::withMessages([
-                'wedding' => __('Wedding onboarding must be completed before normal updates.'),
-            ]);
-        }
+        return DB::transaction(function () use ($wedding, $validatedData): Wedding {
+            $wedding = Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
+            if ($wedding->onboarding_status !== 'completed') {
+                throw ValidationException::withMessages([
+                    'wedding' => __('Wedding onboarding must be completed before normal updates.'),
+                ]);
+            }
 
-        $status = $this->determineWeddingLifecycleStatus->handle(
-            $validatedData['wedding_date'],
-            $validatedData['wedding_end_date']
-        );
+            $status = $this->determineWeddingLifecycleStatus->handle(
+                $validatedData['wedding_date'],
+                $validatedData['wedding_end_date']
+            );
 
-        $wedding->update([
-            'wedding_name' => $validatedData['wedding_name'],
-            'bride_name' => $validatedData['bride_name'],
-            'groom_name' => $validatedData['groom_name'],
-            'wedding_date' => $validatedData['wedding_date'],
-            'wedding_end_date' => $validatedData['wedding_end_date'],
-            'description' => $validatedData['description'] ?? null,
-            'initial_guest_count' => $validatedData['initial_guest_count'] ?? null,
-            'venue' => $validatedData['venue'],
-            'address' => $validatedData['address'],
-            'city' => $validatedData['city'],
-            'status' => $status,
-        ]);
+            if (! $wedding->update([
+                'wedding_name' => $validatedData['wedding_name'],
+                'bride_name' => $validatedData['bride_name'],
+                'groom_name' => $validatedData['groom_name'],
+                'wedding_date' => $validatedData['wedding_date'],
+                'wedding_end_date' => $validatedData['wedding_end_date'],
+                'description' => $validatedData['description'] ?? null,
+                'initial_guest_count' => $validatedData['initial_guest_count'] ?? null,
+                'venue' => $validatedData['venue'],
+                'address' => $validatedData['address'],
+                'city' => $validatedData['city'],
+                'status' => $status,
+            ])) {
+                throw new RuntimeException('Wedding update was refused.');
+            }
 
-        return $wedding;
+            return $wedding;
+        }, 3);
     }
 }

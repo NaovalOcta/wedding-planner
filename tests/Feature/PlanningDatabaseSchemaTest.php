@@ -107,6 +107,8 @@ test('creates the approved planning column types and nullability', function () {
             'location' => ['varchar', 'varchar(255)', 'YES', ''],
             'status' => ['varchar', 'varchar(255)', 'NO', ''],
             'cancellation_reason' => ['text', 'text', 'YES', ''],
+            'deleted_at' => ['timestamp', 'timestamp', 'YES', ''],
+            'lock_version' => ['bigint', 'bigint unsigned', 'NO', ''],
         ],
         'tasks' => [
             'id' => ['bigint', 'bigint unsigned', 'NO', 'auto_increment'],
@@ -131,7 +133,7 @@ test('creates the approved planning column types and nullability', function () {
             expect($actual->data_type)->toBe($dataType);
             expect($actual->column_type)->toBe($columnType);
             expect($actual->is_nullable)->toBe($nullable);
-            expect($actual->column_default)->toBeNull();
+            expect($actual->column_default)->toBe($table === 'events' && $column === 'lock_version' ? '0' : null);
             expect($actual->extra)->toBe($extra);
         }
     }
@@ -273,7 +275,7 @@ test('checklist deletion cascades only grouped tasks and event deletion preserve
 test('does not add unapproved planning columns', function () {
     $expectedColumns = [
         'checklists' => ['id', 'wedding_id', 'title', 'description', 'created_at', 'updated_at'],
-        'events' => ['id', 'wedding_id', 'title', 'description', 'start_at', 'end_at', 'location', 'status', 'cancellation_reason'],
+        'events' => ['id', 'wedding_id', 'title', 'description', 'start_at', 'end_at', 'location', 'status', 'cancellation_reason', 'deleted_at', 'lock_version'],
         'tasks' => ['id', 'wedding_id', 'checklist_id', 'event_id', 'title', 'description', 'due_date', 'status', 'priority', 'completed_at', 'created_at', 'updated_at'],
     ];
 

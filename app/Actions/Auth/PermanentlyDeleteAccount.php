@@ -211,9 +211,21 @@ class PermanentlyDeleteAccount
             ->delete();
 
         if ($ownedWeddingIds !== []) {
-            $eventIds = DB::table('events')->whereIn('wedding_id', $ownedWeddingIds)->pluck('id');
-            $guestIds = DB::table('guests')->whereIn('wedding_id', $ownedWeddingIds)->pluck('id');
+            $eventIds = DB::table('events')->whereIn('wedding_id', $ownedWeddingIds)->orderBy('id')->lockForUpdate()->pluck('id');
+            $guestIds = DB::table('guests')->whereIn('wedding_id', $ownedWeddingIds)->orderBy('id')->lockForUpdate()->pluck('id');
             $budgetIds = DB::table('budgets')->whereIn('wedding_id', $ownedWeddingIds)->pluck('id');
+
+            $foreignEventTasks = DB::table('tasks')->join('events', 'events.id', '=', 'tasks.event_id')
+                ->where(fn ($query) => $query->whereIn('events.wedding_id', $ownedWeddingIds)->orWhereIn('tasks.wedding_id', $ownedWeddingIds))
+                ->whereColumn('tasks.wedding_id', '!=', 'events.wedding_id')
+                ->orderBy('tasks.id')->lockForUpdate()->get(['tasks.id']);
+            $foreignEventGuests = DB::table('event_guest')->join('events', 'events.id', '=', 'event_guest.event_id')->join('guests', 'guests.id', '=', 'event_guest.guest_id')
+                ->where(fn ($query) => $query->whereIn('events.wedding_id', $ownedWeddingIds)->orWhereIn('guests.wedding_id', $ownedWeddingIds))
+                ->whereColumn('events.wedding_id', '!=', 'guests.wedding_id')
+                ->orderBy('event_guest.event_id')->orderBy('event_guest.guest_id')->lockForUpdate()->get(['event_guest.event_id']);
+            if ($foreignEventTasks->isNotEmpty() || $foreignEventGuests->isNotEmpty()) {
+                throw ValidationException::withMessages(['account' => __('Event dependency ownership integrity could not be verified.')]);
+            }
 
             DB::table('event_guest')->whereIn('event_id', $eventIds)->orWhereIn('guest_id', $guestIds)->delete();
             DB::table('rundown_items')->whereIn('event_id', $eventIds)->delete();

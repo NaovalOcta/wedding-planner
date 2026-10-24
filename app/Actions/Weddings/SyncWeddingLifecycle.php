@@ -5,6 +5,8 @@ namespace App\Actions\Weddings;
 use App\Models\Wedding;
 use Carbon\CarbonInterface;
 use DateTimeInterface;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 class SyncWeddingLifecycle
 {
@@ -27,16 +29,28 @@ class SyncWeddingLifecycle
             ->chunkById(100, function ($weddings) use ($currentDate, &$updatedCount): void {
                 /** @var Wedding $wedding */
                 foreach ($weddings as $wedding) {
-                    $expectedStatus = $this->determineWeddingLifecycleStatus->handle(
-                        $wedding->wedding_date,
-                        $wedding->wedding_end_date,
-                        $currentDate
-                    );
+                    $updatedCount += DB::transaction(function () use ($wedding, $currentDate): int {
+                        $wedding = Wedding::query()->lockForUpdate()->find($wedding->id);
+                        if ($wedding === null || $wedding->onboarding_status !== 'completed'
+                            || ! in_array($wedding->status, ['Planning', 'In Progress', 'Completed'], true)) {
+                            return 0;
+                        }
+                        $expectedStatus = $this->determineWeddingLifecycleStatus->handle(
+                            $wedding->wedding_date,
+                            $wedding->wedding_end_date,
+                            $currentDate
+                        );
 
-                    if ($wedding->status !== $expectedStatus) {
-                        $wedding->update(['status' => $expectedStatus]);
-                        $updatedCount++;
-                    }
+                        if ($wedding->status !== $expectedStatus) {
+                            if (! $wedding->update(['status' => $expectedStatus])) {
+                                throw new RuntimeException('Wedding lifecycle synchronization was refused.');
+                            }
+
+                            return 1;
+                        }
+
+                        return 0;
+                    }, 3);
                 }
             });
 
