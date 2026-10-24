@@ -77,7 +77,7 @@ test('creates the approved wedding foundation column types and nullability', fun
             expect($actual->data_type)->toBe($dataType);
             expect($actual->column_type)->toBe($columnType);
             expect($actual->is_nullable)->toBe($nullable);
-            expect($actual->column_default)->toBeNull();
+            expect($actual->column_default)->toBe($table === 'weddings' && $column === 'rsvp_deadline_days_before' ? '15' : null);
             expect($actual->extra)->toBe($extra);
         }
     }

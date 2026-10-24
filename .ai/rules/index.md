@@ -13,9 +13,13 @@ Before planning or editing, find the row whose globs match the file's path and r
 | app/Console/Commands/DeleteExpiredAccounts.php | .ai/rules/commands.md |
 | app/Http/Controllers/ChecklistController.php | .ai/rules/controllers.md |
 | tests/{Feature/WeddingVendors/**,Fixtures/WeddingVendorWrite.php} | .ai/rules/feature-wedding-vendors.md |
+| tests/Fixtures/IsolatedGuestVerification.php | .ai/rules/fixtures.md |
+| app/Actions/Guests/**, app/Actions/Guests/{GuestOtpRequestBudget,IssueGuestPhoneChallenge,PurgeGuestVerification}.php, app/Actions/Guests/ManageGuestInvitation.php | .ai/rules/guests.md |
+| {bootstrap/app.php,app/Http/Middleware/GuestRsvpWeb.php} | .ai/rules/http-middleware.md |
 | resources/js/** | .ai/rules/js.md |
 | app/{Actions/Auth/PermanentlyDeleteAccount.php,Http/Controllers/Settings/**,Http/Middleware/RequireLocalPasswordConfirmation.php}, app/Http/Requests/Settings/**, app/Jobs/CleanUpDeletedAccountProfilePhoto.php, routes/settings.php, bootstrap/app.php | .ai/rules/middleware.md |
 | app/Models/Checklist.php | .ai/rules/models.md |
 | app/{Actions/Auth,Http/Controllers/Auth,Http/Responses,Providers}/** | .ai/rules/responses-providers.md |
 | app/Actions/WeddingVendors/** | .ai/rules/wedding-vendors.md |
+| app/Actions/{Weddings,Guests}/** | .ai/rules/weddings-guests.md |
 | {app/Actions/Weddings/DetermineWeddingLifecycleStatus.php,routes/console.php,config/app.php} | .ai/rules/weddings.md |

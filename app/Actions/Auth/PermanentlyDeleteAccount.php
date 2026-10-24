@@ -119,7 +119,38 @@ class PermanentlyDeleteAccount
             throw ValidationException::withMessages(['account' => __('Wedding ownership changed during account deletion. No changes were saved. Please retry.')]);
         }
 
+        $eventIds = collect();
+        $guestIds = collect();
+        $challengeIds = collect();
+        $deliveryIds = collect();
+        $rsvpIds = collect();
+
         if ($ownedWeddingIds !== []) {
+            $eventIds = DB::table('events')->whereIn('wedding_id', $ownedWeddingIds)->orderBy('id')->lockForUpdate()->pluck('id');
+            $challengeIds = DB::table('phone_verification_challenges')->whereIn('wedding_id', $ownedWeddingIds)->orderBy('id')->lockForUpdate()->pluck('id');
+            $guestIds = DB::table('guests')->whereIn('wedding_id', $ownedWeddingIds)->orderBy('id')->lockForUpdate()->pluck('id');
+            $grantEdges = DB::table('phone_verification_challenges as c')
+                ->join('guests as g', 'g.id', '=', 'c.reconfirmation_guest_id')
+                ->where(fn ($query) => $query->whereIn('c.wedding_id', $ownedWeddingIds)->orWhereIn('g.id', $guestIds))
+                ->orderBy('c.id')->lockForUpdate()->get(['c.wedding_id as challenge_wedding_id', 'g.wedding_id as guest_wedding_id']);
+            if ($grantEdges->contains(fn (object $edge): bool => $edge->challenge_wedding_id !== $edge->guest_wedding_id)) {
+                throw ValidationException::withMessages(['account' => __('Reconfirmation ownership integrity could not be verified.')]);
+            }
+            $eventGuestEdges = DB::table('event_guest as eg')
+                ->leftJoin('events as e', 'e.id', '=', 'eg.event_id')
+                ->leftJoin('guests as g', 'g.id', '=', 'eg.guest_id')
+                ->where(fn ($query) => $query->whereIn('eg.event_id', $eventIds)->orWhereIn('eg.guest_id', $guestIds))
+                ->orderBy('eg.event_id')->orderBy('eg.guest_id')->lockForUpdate()
+                ->get(['e.wedding_id as event_wedding_id', 'g.wedding_id as guest_wedding_id']);
+
+            if ($eventGuestEdges->contains(fn (object $edge): bool => $edge->event_wedding_id === null
+                || $edge->guest_wedding_id === null || $edge->event_wedding_id !== $edge->guest_wedding_id)) {
+                throw ValidationException::withMessages(['account' => __('Event–Guest ownership integrity could not be verified.')]);
+            }
+
+            $rsvpIds = DB::table('rsvps')->whereIn('guest_id', $guestIds)->orderBy('id')->lockForUpdate()->pluck('id');
+            $deliveryIds = DB::table('guest_message_deliveries')->whereIn('guest_id', $guestIds)->orderBy('id')->lockForUpdate()->pluck('id');
+
             DB::table('budget_categories')->whereIn('wedding_id', $ownedWeddingIds)->orderBy('id')->lockForUpdate()->get(['id']);
             DB::table('wedding_vendors')->whereIn('wedding_id', $ownedWeddingIds)->orderBy('id')->lockForUpdate()->get(['id']);
 
@@ -211,15 +242,20 @@ class PermanentlyDeleteAccount
             ->delete();
 
         if ($ownedWeddingIds !== []) {
-            $eventIds = DB::table('events')->whereIn('wedding_id', $ownedWeddingIds)->pluck('id');
-            $guestIds = DB::table('guests')->whereIn('wedding_id', $ownedWeddingIds)->pluck('id');
             $budgetIds = DB::table('budgets')->whereIn('wedding_id', $ownedWeddingIds)->pluck('id');
+
+            if (DB::table('phone_verification_challenges')->whereIn('id', $challengeIds)->delete() !== $challengeIds->count()
+                || DB::table('guest_message_deliveries')->whereIn('id', $deliveryIds)->delete() !== $deliveryIds->count()) {
+                throw new RuntimeException('Owned Guest verification or delivery dependencies could not be deleted.');
+            }
 
             DB::table('event_guest')->whereIn('event_id', $eventIds)->orWhereIn('guest_id', $guestIds)->delete();
             DB::table('rundown_items')->whereIn('event_id', $eventIds)->delete();
             DB::table('tasks')->whereIn('wedding_id', $ownedWeddingIds)->delete();
             DB::table('expenses')->whereIn('budget_id', $budgetIds)->delete();
-            DB::table('rsvps')->whereIn('guest_id', $guestIds)->delete();
+            if (DB::table('rsvps')->whereIn('id', $rsvpIds)->delete() !== $rsvpIds->count()) {
+                throw new RuntimeException('Owned Guest responses could not be deleted.');
+            }
             DB::table('appointments')->whereIn('wedding_id', $ownedWeddingIds)->delete();
             if (DB::table('recurrence_groups')->whereIn('wedding_id', $ownedWeddingIds)->delete() !== $ownedGroups->count()) {
                 throw new RuntimeException('Owned recurrence groups could not be deleted.');
@@ -230,7 +266,9 @@ class PermanentlyDeleteAccount
             DB::table('budgets')->whereIn('wedding_id', $ownedWeddingIds)->delete();
             DB::table('wedding_vendors')->whereIn('wedding_id', $ownedWeddingIds)->delete();
             DB::table('budget_categories')->whereIn('wedding_id', $ownedWeddingIds)->delete();
-            DB::table('guests')->whereIn('wedding_id', $ownedWeddingIds)->delete();
+            if (DB::table('guests')->whereIn('id', $guestIds)->delete() !== $guestIds->count()) {
+                throw new RuntimeException('Owned Guests could not be deleted.');
+            }
             DB::table('weddings')->whereIn('id', $ownedWeddingIds)->delete();
         }
 

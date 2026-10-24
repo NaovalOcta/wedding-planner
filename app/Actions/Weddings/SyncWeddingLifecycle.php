@@ -2,14 +2,17 @@
 
 namespace App\Actions\Weddings;
 
+use App\Actions\Guests\PreserveGuestInvitationExpiry;
 use App\Models\Wedding;
 use Carbon\CarbonInterface;
 use DateTimeInterface;
+use Illuminate\Support\Facades\DB;
 
 class SyncWeddingLifecycle
 {
     public function __construct(
-        private DetermineWeddingLifecycleStatus $determineWeddingLifecycleStatus
+        private DetermineWeddingLifecycleStatus $determineWeddingLifecycleStatus,
+        private PreserveGuestInvitationExpiry $expiry,
     ) {}
 
     /**
@@ -27,16 +30,28 @@ class SyncWeddingLifecycle
             ->chunkById(100, function ($weddings) use ($currentDate, &$updatedCount): void {
                 /** @var Wedding $wedding */
                 foreach ($weddings as $wedding) {
-                    $expectedStatus = $this->determineWeddingLifecycleStatus->handle(
-                        $wedding->wedding_date,
-                        $wedding->wedding_end_date,
-                        $currentDate
-                    );
+                    $updatedCount += DB::transaction(function () use ($wedding, $currentDate): int {
+                        $wedding = Wedding::query()->lockForUpdate()->find($wedding->id);
+                        if ($wedding === null || ! in_array($wedding->status, ['Planning', 'In Progress', 'Completed'], true) || $wedding->onboarding_status !== 'completed') {
+                            return 0;
+                        }
+                        $expectedStatus = $this->determineWeddingLifecycleStatus->handle(
+                            $wedding->wedding_date,
+                            $wedding->wedding_end_date,
+                            $currentDate
+                        );
 
-                    if ($wedding->status !== $expectedStatus) {
-                        $wedding->update(['status' => $expectedStatus]);
-                        $updatedCount++;
-                    }
+                        $changed = $wedding->status !== $expectedStatus;
+                        $this->expiry->handle($wedding, now('UTC'));
+                        $wedding->status = $expectedStatus;
+                        if ($wedding->isDirty()) {
+                            if (! $wedding->save()) {
+                                throw new \RuntimeException('Wedding lifecycle could not be saved.');
+                            }
+                        }
+
+                        return $changed ? 1 : 0;
+                    }, 3);
                 }
             });
 

@@ -11,3 +11,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('weddings:sync-lifecycle')->dailyAt('00:01')->timezone('Asia/Jakarta');
+
+Schedule::command('guests:purge-verification')->hourly()->timezone('UTC')->withoutOverlapping(60);
+
+Schedule::command('guests:dispatch-removals')->everyMinute()->withoutOverlapping();

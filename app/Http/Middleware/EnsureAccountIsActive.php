@@ -28,6 +28,9 @@ class EnsureAccountIsActive
             'auth.google.sensitive.*',
             'auth.google.callback',
             'logout',
+            'guest-invitations.show',
+            'guest-rsvp.*',
+            'guest-phone-challenges.*',
         )) {
             return $next($request);
         }

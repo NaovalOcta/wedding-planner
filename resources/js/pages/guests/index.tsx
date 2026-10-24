@@ -1,0 +1,172 @@
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import { index, show, capacity } from '@/routes/weddings/guests';
+export type GuestRow = {
+    id: number;
+    name: string;
+    phone: string | null;
+    state: string;
+    rsvp: { attendance_status: string; pax_confirmed: number | null } | null;
+    removal_reason?: string | null;
+    delivery_status?: string;
+    reconfirmation_expires_at?: string | null;
+};
+export type GuestManagementProps = {
+    weddingId: number;
+    guests: {
+        data: GuestRow[];
+        current_page: number;
+        last_page: number;
+        total: number;
+    };
+    statistics: Record<string, number | boolean | null>;
+    permissions: { manage: boolean };
+    settings: {
+        max_pax_per_rsvp: number;
+        capacity_enabled: boolean;
+        capacity: number | null;
+    };
+    filters?: Record<string, string | number>;
+};
+export default function Guests({
+    weddingId,
+    guests,
+    statistics,
+    permissions,
+    settings,
+    filters = {},
+}: GuestManagementProps) {
+    const form = useForm({ ...settings });
+    return (
+        <>
+            <Head title="Tamu dan RSVP" />
+            <h1>Tamu dan RSVP</h1>
+            <dl>
+                {Object.entries(statistics).map(([key, value]) => (
+                    <div key={key}>
+                        <dt>{key}</dt>
+                        <dd>{value === null ? '—' : String(value)}</dd>
+                    </div>
+                ))}
+            </dl>
+            <form
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    const data = new FormData(e.currentTarget);
+                    const search = data.get('search');
+                    const state = data.get('state');
+                    router.get(index.url(weddingId), {
+                        search: typeof search === 'string' ? search : '',
+                        state: typeof state === 'string' ? state : '',
+                    });
+                }}
+            >
+                <label>
+                    Cari nama
+                    <input name="search" defaultValue={filters.search ?? ''} />
+                </label>
+                <label>
+                    Status
+                    <select name="state" defaultValue={filters.state ?? ''}>
+                        <option value="">Semua</option>
+                        <option value="hadir">Hadir</option>
+                        <option value="tidak_hadir">Tidak Hadir</option>
+                        <option value="without_rsvp">Belum RSVP</option>
+                        <option value="removed">Removed</option>
+                        <option value="pending">
+                            Menunggu konfirmasi ulang
+                        </option>
+                    </select>
+                </label>
+                <button>Cari</button>
+            </form>
+            {guests.data.length === 0 ? (
+                <p>Belum ada tamu yang sesuai.</p>
+            ) : (
+                <ul>
+                    {guests.data.map((g) => (
+                        <li key={g.id}>
+                            <Link href={show([weddingId, g.id])}>{g.name}</Link>{' '}
+                            — {g.phone} — {g.state} —{' '}
+                            {g.rsvp?.attendance_status ?? 'Belum RSVP'} (
+                            {g.rsvp?.pax_confirmed ?? 0})
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {guests.current_page > 1 && (
+                <Link
+                    href={index(weddingId, {
+                        query: { ...filters, page: guests.current_page - 1 },
+                    })}
+                >
+                    Sebelumnya
+                </Link>
+            )}
+            {guests.current_page < guests.last_page && (
+                <Link
+                    href={index(weddingId, {
+                        query: { ...filters, page: guests.current_page + 1 },
+                    })}
+                >
+                    Berikutnya
+                </Link>
+            )}
+            {permissions.manage && (
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        form.patch(capacity.url(weddingId));
+                    }}
+                >
+                    <h2>Kapasitas</h2>
+                    <label>
+                        Maksimum per RSVP
+                        <input
+                            type="number"
+                            min="1"
+                            max="5"
+                            value={form.data.max_pax_per_rsvp}
+                            onChange={(e) =>
+                                form.setData(
+                                    'max_pax_per_rsvp',
+                                    Number(e.target.value),
+                                )
+                            }
+                        />
+                    </label>
+                    <label>
+                        <input
+                            type="checkbox"
+                            checked={form.data.capacity_enabled}
+                            onChange={(e) =>
+                                form.setData(
+                                    'capacity_enabled',
+                                    e.target.checked,
+                                )
+                            }
+                        />
+                        Batasi kapasitas total
+                    </label>
+                    <label>
+                        Kapasitas total
+                        <input
+                            type="number"
+                            min="1"
+                            value={form.data.capacity ?? ''}
+                            onChange={(e) =>
+                                form.setData(
+                                    'capacity',
+                                    e.target.value === ''
+                                        ? null
+                                        : Number(e.target.value),
+                                )
+                            }
+                        />
+                    </label>
+                    <p role="alert">{Object.values(form.errors).join(' ')}</p>
+                    <button disabled={form.processing}>Simpan kapasitas</button>
+                </form>
+            )}
+        </>
+    );
+}

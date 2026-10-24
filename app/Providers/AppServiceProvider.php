@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Actions\Guests\FakeGuestOtpTransport;
+use App\Actions\Guests\GuestOtpTransport;
+use App\Actions\Guests\UnavailableGuestOtpTransport;
 use App\Models\Wedding;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -19,7 +22,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(GuestOtpTransport::class, fn () => config('guest-rsvp.transport') === 'fake' && $this->app->environment('local', 'testing')
+            ? new FakeGuestOtpTransport : new UnavailableGuestOtpTransport);
     }
 
     /**
