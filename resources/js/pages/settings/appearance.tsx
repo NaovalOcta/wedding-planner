@@ -12,7 +12,7 @@ export default function Appearance() {
                 <Heading
                     variant="small"
                     title="Appearance settings"
-                    description="Update the appearance settings for your account"
+                    description="WIT.ID always uses Light Mode, regardless of your device settings."
                 />
                 <AppearanceTabs />
             </div>

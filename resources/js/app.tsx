@@ -8,6 +8,8 @@ import SettingsLayout from '@/layouts/settings/layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
+initializeTheme();
+
 void createInertiaApp({
   title: (title) => (title ? `${title} - ${appName}` : appName),
   // Choose a main layout based of current route.tsx
@@ -34,6 +36,3 @@ void createInertiaApp({
     color: '#4B5563',
   },
 });
-
-// This will set light / dark mode on load...
-initializeTheme();

@@ -76,6 +76,7 @@
 }
 
 :root {
+  color-scheme: only light;
   --background: #f9f2f4;
   --background-secondary: #d2d2d2;
   --foreground: #121011;
