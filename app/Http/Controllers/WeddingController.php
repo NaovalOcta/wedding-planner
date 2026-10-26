@@ -103,7 +103,7 @@ class WeddingController extends Controller
             $context->consume($request, $request->user());
         }
 
-        return Inertia::render('dashboard');
+        return Inertia::render('dashboard', ['wedding' => $wedding]);
     }
 
     public function editOnboarding(Request $request, Wedding $wedding, AuthenticationEntryContext $context): Response

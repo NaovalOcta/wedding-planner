@@ -18,12 +18,16 @@ class TaskController extends Controller
     public function index(Wedding $wedding): Response
     {
         Gate::authorize('viewAny', [Task::class, $wedding]);
+        $canManage = Gate::allows('update', $wedding);
 
         return Inertia::render('tasks/index', [
             'wedding' => $wedding,
-            'tasks' => $wedding->tasks()->get(),
+            'tasks' => $wedding->tasks()->get()->map(fn (Task $task): array => [
+                ...$task->toArray(),
+                'permissions' => ['update' => $canManage, 'delete' => $canManage],
+            ]),
             'checklists' => $wedding->checklists()->get(['id', 'title']),
-            'permissions' => ['create' => Gate::allows('create', [Task::class, $wedding])],
+            'permissions' => ['create' => Gate::allows('create', [Task::class, $wedding]), 'bulkDelete' => Gate::allows('update', $wedding)],
         ]);
     }
 

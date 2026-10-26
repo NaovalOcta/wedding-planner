@@ -16,6 +16,7 @@ Before planning or editing, find the row whose globs match the file's path and r
 | resources/js/** | .ai/rules/js.md |
 | app/{Actions/Auth/PermanentlyDeleteAccount.php,Http/Controllers/Settings/**,Http/Middleware/RequireLocalPasswordConfirmation.php}, app/Http/Requests/Settings/**, app/Jobs/CleanUpDeletedAccountProfilePhoto.php, routes/settings.php, bootstrap/app.php | .ai/rules/middleware.md |
 | app/Models/Checklist.php | .ai/rules/models.md |
+| {app/Http/Controllers/{ChecklistController,TaskController,ChecklistBulkDeletionController,TaskBulkDeletionController}.php,app/Http/Requests/BulkDelete*Request.php,resources/js/{components/project/checklist,pages/checklists,pages/tasks,pages/project/checklist,types/project}/**} | .ai/rules/project.md |
 | app/{Actions/Auth,Http/Controllers/Auth,Http/Responses,Providers}/** | .ai/rules/responses-providers.md |
 | app/Actions/WeddingVendors/** | .ai/rules/wedding-vendors.md |
 | {app/Actions/Weddings/DetermineWeddingLifecycleStatus.php,routes/console.php,config/app.php} | .ai/rules/weddings.md |

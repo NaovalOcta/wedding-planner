@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Checklists\StoreChecklistRequest;
 use App\Http\Requests\Checklists\UpdateChecklistRequest;
 use App\Models\Checklist;
+use App\Models\Task;
 use App\Models\Wedding;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -18,22 +19,37 @@ class ChecklistController extends Controller
     public function index(Wedding $wedding): Response
     {
         Gate::authorize('viewAny', [Checklist::class, $wedding]);
+        $canManage = Gate::allows('update', $wedding);
 
         return Inertia::render('checklists/index', [
             'wedding' => $wedding,
-            'checklists' => $wedding->checklists()->withCount('tasks')->get(),
-            'permissions' => ['create' => Gate::allows('create', [Checklist::class, $wedding])],
+            'checklists' => $wedding->checklists()->withCount(['tasks', 'tasks as completed_tasks_count' => fn ($query) => $query->where('status', 'completed')])->get()->map(fn (Checklist $checklist): array => [
+                ...$checklist->toArray(),
+                'permissions' => ['update' => $canManage, 'delete' => $canManage],
+            ]),
+            'permissions' => ['create' => Gate::allows('create', [Checklist::class, $wedding]), 'bulkDelete' => Gate::allows('update', $wedding)],
         ]);
     }
 
     public function show(Wedding $wedding, Checklist $checklist): Response
     {
         Gate::authorize('view', $checklist);
+        $canManage = Gate::allows('update', $wedding);
 
         return Inertia::render('checklists/show', [
             'wedding' => $wedding,
-            'checklist' => $wedding->checklists()->withCount('tasks')->findOrFail($checklist->id),
-            'permissions' => ['update' => Gate::allows('update', $checklist), 'delete' => Gate::allows('delete', $checklist)],
+            'checklist' => $wedding->checklists()->withCount(['tasks', 'tasks as completed_tasks_count' => fn ($query) => $query->where('status', 'completed')])->findOrFail($checklist->id),
+            'tasks' => $wedding->tasks()->where('checklist_id', $checklist->id)->get()->map(fn (Task $task): array => [
+                ...$task->toArray(),
+                'permissions' => ['update' => $canManage, 'delete' => $canManage],
+            ]),
+            'checklists' => $wedding->checklists()->get(['id', 'title']),
+            'permissions' => [
+                'update' => Gate::allows('update', $checklist),
+                'delete' => Gate::allows('delete', $checklist),
+                'createTask' => Gate::allows('create', [Task::class, $wedding]),
+                'bulkDeleteTasks' => Gate::allows('update', $wedding),
+            ],
         ]);
     }
 

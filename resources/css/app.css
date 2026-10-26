@@ -27,6 +27,7 @@
   --color-card-banner-in-progress: var(--card-banner-in-progress);
   --color-card-banner-canceled: var(--card-banner-canceled);
   --color-card-banner-completed: var(--card-banner-completed);
+  --color-card-tag-todo: var(--card-tag-todo);
   --color-card-tag-in-progress: var(--card-tag-in-progress);
   --color-card-tag-canceled: var(--card-tag-canceled);
   --color-card-tag-completed: var(--card-tag-completed);
@@ -84,6 +85,7 @@
   --card-banner-in-progress: #96e5f7;
   --card-banner-canceled: #f3abab;
   --card-banner-completed: #c9f8c3;
+  --card-tag-todo: rgb(135, 135, 135);
   --card-tag-in-progress: rgb(42, 150, 169);
   --card-tag-canceled: #9d2a2a;
   --card-tag-completed: #329c24;
