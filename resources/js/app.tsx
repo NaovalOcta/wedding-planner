@@ -6,6 +6,7 @@ import ProjectLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import WeddingProjectLayout from './layouts/wedding-project-layout';
 import MainSettingsLayout from '@/layouts/settings/layout';
+import RsvpSelfRegistration from './pages/project/rsvp/rsvp-self-registration';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -17,7 +18,7 @@ void createInertiaApp({
    * - Can't Receive Custom Props (Data from controller)
    * - Receive Automatic Props from Inertia:
    *   - Component File - (Examp: /auth/register)
-   *   - Page - (Examp: <Register />)
+   *   - Page   - (Examp: <Register />)
    * 
    * @param name get current route name.
    * @returns return layout component based of current route name.
@@ -30,6 +31,8 @@ void createInertiaApp({
         return MainSettingsLayout;
       case name.includes('invited_projects/'):
         return WeddingProjectLayout;
+      case name.includes('self-registration'):
+        return RsvpSelfRegistration;
       default:
         return ProjectLayout;
     }

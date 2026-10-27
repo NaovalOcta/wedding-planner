@@ -70,21 +70,21 @@ export default function ProjectCard({ project }: WeddingProjectProps) {
         <div className="h-full flex flex-col justify-between gap-4">
           {/* Main Info */}
           <div className="pt-4 px-4 sm:px-5 space-y-3">
-            <h1 className="text-lg sm:text-xl text-foreground font-semibold truncate" title={project.weddingName}>
-              {project.weddingName}
+            <h1 className="text-lg sm:text-xl text-foreground font-semibold truncate" title={project.wedding_name}>
+              {project.wedding_name}
             </h1>
             <div className="space-y-1.5 min-w-0">
               <div className="flex items-center gap-2.5 text-muted-foreground text-sm min-w-0">
                 <i className="fa-regular fa-calendar-days fa-fw shrink-0"></i>
-                <p className="truncate">{project.weddingDate}</p>
+                <p className="truncate">{project.wedding_date}</p>
               </div>
               <div className="flex items-center gap-2.5 text-muted-foreground text-sm min-w-0">
                 <i className="fa-solid fa-location-dot fa-fw shrink-0"></i>
-                <p className="truncate">{project.weddingVenue}</p>
+                <p className="truncate">{project.wedding_address.venue}</p>
               </div>
               <div className="flex items-center gap-2.5 text-muted-foreground text-sm min-w-0">
                 <i className="fa-solid fa-users fa-fw shrink-0"></i>
-                <p className="truncate">{project.weddingGuests} Guests</p>
+                <p className="truncate">{project.wedding_guests} Guests</p>
               </div>
             </div>
           </div>

@@ -9,14 +9,18 @@ export const guestRelationship = [
 
 export type guestRelationshipEnum = typeof guestRelationship[number]
 
+export type GuestExcludeForm = {
+  excludeList: "guest_id" | "guest_group" | "removed_at" | "created_at" | "updated_at"
+}
+
 export type GuestItem = {
   guest_id: number,
   guest_group: number
   name: string,
-  relationship: string
+  relationship: guestRelationshipEnum
   guest_contact: {
     email?: string,
-    phone_number?: string,
+    phone_number: string,
   },
   notes?: string,
   removed_at?: Date,

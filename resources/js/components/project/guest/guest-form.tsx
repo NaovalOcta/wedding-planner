@@ -121,7 +121,7 @@ export default function GuestForm({
       {/* Phone Number */}
       <div>
         <label htmlFor="phone_number" className="block text-sm font-medium mb-1">
-          Phone Number
+          Phone Number <span className="text-red-500">*</span>
         </label>
         <Input
           id="phone_number"

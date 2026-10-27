@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { LayoutGrid, ListCheck, DollarSignIcon, Users, CalendarClock, User, CalendarDays } from 'lucide-react';
+import { LayoutGrid, ListCheck, DollarSignIcon, Users, CalendarClock, User, CalendarDays, CheckCircle, Settings } from 'lucide-react';
 import AppLogo from '@/components/project/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -23,6 +23,8 @@ import {
   appointment as manage_appointment,
   guest as manage_guest,
   event as manage_event,
+  rsvp as manage_rsvp,
+  rsvp_settings as manage_rsvp_setting,
 } from '@/routes/project';
 
 type PageProps = {
@@ -100,6 +102,24 @@ export function AppSidebar() {
       }),
       icon: CalendarDays,
       isActive: url.includes('event')
+    },
+    {
+      title: 'RSVP',
+      href: manage_rsvp({
+        role: role,
+        id: projectDummyId
+      }),
+      icon: CheckCircle,
+      isActive: url.includes('rsvp-manage')
+    },
+    {
+      title: 'RSVP Setting',
+      href: manage_rsvp_setting({
+        role: role,
+        id: projectDummyId
+      }),
+      icon: Settings,
+      isActive: url.includes('rsvp-setting')
     }
   ];
 

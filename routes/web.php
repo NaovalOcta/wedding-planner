@@ -10,6 +10,8 @@ use App\Http\Controllers\ProjectDashboard\VendorController;
 use App\Http\Controllers\ProjectDashboard\AppointmentController;
 use App\Http\Controllers\ProjectDashboard\GuestController;
 use App\Http\Controllers\ProjectDashboard\EventController;
+use App\Http\Controllers\ProjectDashboard\RsvpController;
+use App\Http\Controllers\ProjectDashboard\RsvpSettingController;
 
 /**
  * AUTHENTICATION FEATURE
@@ -68,6 +70,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
   // EVENT
   Route::get('/{role}/project/{id}/event', [EventController::class, 'show'])->name('project.event');
   Route::delete('/event/{ids}/delete', [EventController::class, 'delete'])->name('project.event.delete');
+
+  // RSVP
+  Route::get('/{role}/project/{id}/rsvp-manage', [RsvpController::class, 'show'])->name('project.rsvp');
+  Route::inertia('/form/self-registration', 'project/rsvp/rsvp-self-registration')->name('form.self_registration');
+  Route::delete('/rsvp-manage/{ids}/delete', [RsvpController::class, 'delete'])->name('project.rsvp.delete');
+
+  // RSVP Settings
+  Route::get('/{role}/project/{id}/rsvp-settings', [RsvpSettingController::class, 'show'])->name('project.rsvp_settings');
 });
 
 require __DIR__.'/settings.php';

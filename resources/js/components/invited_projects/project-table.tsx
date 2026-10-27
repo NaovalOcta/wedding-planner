@@ -56,8 +56,8 @@ export default function ProjectTable({ projects }: WeddingProjectArrayProps) {
                   className="transition-colors hover:bg-muted/30"
                 >
                   {/* Nama Proyek */}
-                  <td className="px-5 py-4 font-semibold text-foreground whitespace-nowrap max-w-50 truncate" title={project.weddingName}>
-                    {project.weddingName}
+                  <td className="px-5 py-4 font-semibold text-foreground whitespace-nowrap max-w-50 truncate" title={project.wedding_name}>
+                    {project.wedding_name}
                   </td>
 
                   {/* Status Badge */}
@@ -71,15 +71,15 @@ export default function ProjectTable({ projects }: WeddingProjectArrayProps) {
                   <td className="px-5 py-4 whitespace-nowrap text-muted-foreground">
                     <div className="flex items-center gap-2">
                       <i className="fa-regular fa-calendar-days fa-fw text-xs shrink-0"></i>
-                      <span>{project.weddingDate}</span>
+                      <span>{project.wedding_date}</span>
                     </div>
                   </td>
 
                   {/* Lokasi */}
-                  <td className="px-5 py-4 whitespace-nowrap text-muted-foreground max-w-45 truncate" title={project.weddingVenue}>
+                  <td className="px-5 py-4 whitespace-nowrap text-muted-foreground max-w-45 truncate" title={project.wedding_address.venue}>
                     <div className="flex items-center gap-2">
                       <i className="fa-solid fa-location-dot fa-fw text-xs shrink-0"></i>
-                      <span className="truncate">{project.weddingVenue}, {project.weddingCity}</span>
+                      <span className="truncate">{project.wedding_address.venue}, {project.wedding_address.city}</span>
                     </div>
                   </td>
 
@@ -87,7 +87,7 @@ export default function ProjectTable({ projects }: WeddingProjectArrayProps) {
                   <td className="px-5 py-4 whitespace-nowrap text-muted-foreground">
                     <div className="flex items-center gap-2">
                       <i className="fa-solid fa-users fa-fw text-xs shrink-0"></i>
-                      <span>{project.weddingGuests} Guests</span>
+                      <span>{project.wedding_guests} Guests</span>
                     </div>
                   </td>
 

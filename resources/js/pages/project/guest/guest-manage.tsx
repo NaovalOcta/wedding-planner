@@ -4,7 +4,6 @@ import { SearchBar } from '@/components/search-bar';
 import { Select, SelectContent, SelectItem } from '@/components/ui/select';
 import { SelectTrigger, SelectValue } from '@radix-ui/react-select';
 import { ArrowUpDown, Filter } from 'lucide-react';
-import { useDrawerForm } from '@/hooks/use-drawer-form';
 import { guestRelationship } from '@/types/project/guest';
 import { guestDummy } from '@/dummy_data/guest';
 import GuestTable from '@/components/project/guest/table';
@@ -12,10 +11,6 @@ import GuestTable from '@/components/project/guest/table';
 export default function ManageGuest() {
   // Get current url
   const { url } = usePage();
-  // Identify role from URL
-  const role = url.includes('member') ? 'member' : 'admin';
-  // Used as global state to open drawer for all components
-  const { open } = useDrawerForm();
 
   const handleImport = (type: "csv" | "pdf"): void => {
     if (window.confirm(`Anda berhasil mengimpor ${type} data!`)) {

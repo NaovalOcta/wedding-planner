@@ -6,40 +6,9 @@ import ProjectCard from '@/components/invited_projects/project-card';
 import ProjectDashboardCard from '@/components/invited_projects/project-dashboard-card';
 import { useEffect, useState } from 'react';
 import ProjectTable from '@/components/invited_projects/project-table';
-import { WeddingProjectItem } from '@/types/wedding-projects';
 import ProjectLayoutToggle from '@/components/invited_projects/project-layout-toggle';
-import { Input } from '@/components/ui/input';
 import { SearchBar } from '@/components/search-bar';
-
-const projectDummyData: WeddingProjectItem[] = [
-  {
-    id: 0,
-    status: "in progress",
-    weddingName: "Ari & Junior",
-    weddingDate: "14 Januari 2030",
-    weddingVenue: "Swiss Grand Hotel Seoul",
-    weddingCity: "Swiss",
-    weddingGuests: 50,
-  },
-  {
-    id: 1,
-    status: "completed",
-    weddingName: "Dian & Bagas",
-    weddingDate: "20 Desember 2024",
-    weddingVenue: "The Allure Grand Ballroom",
-    weddingCity: "Jakarta",
-    weddingGuests: 45,
-  },
-  {
-    id: 2,
-    status: "canceled",
-    weddingName: "Udin & Titi",
-    weddingDate: "20 Desember 2024",
-    weddingVenue: "The Imaginary Dream",
-    weddingCity: "Bandung",
-    weddingGuests: 20,
-  },
-];
+import { projectDummyData } from '@/dummy_data/wedding_project';
 
 export default function ManageProject() {
   // Get URL & Query Parameters from Inertia
@@ -92,10 +61,26 @@ export default function ManageProject() {
 
         {/* Dashboard Cards */}
         <div className="gap-7 grid grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(250px,1fr))]">
-          <ProjectDashboardCard title="Total Project" count={3} iconVariant="folder" />
-          <ProjectDashboardCard title="In Progress" count={1} iconVariant="in progress" />
-          <ProjectDashboardCard title="Completed" count={1} iconVariant="completed" />
-          <ProjectDashboardCard title="Canceled" count={1} iconVariant="canceled" />
+          <ProjectDashboardCard
+            title="Total Project"
+            count={projectDummyData.length}
+            iconVariant="folder"
+          />
+          <ProjectDashboardCard
+            title="In Progress"
+            count={projectDummyData.filter((project) => project.status === "in progress").length}
+            iconVariant="in progress"
+          />
+          <ProjectDashboardCard
+            title="Completed"
+            count={projectDummyData.filter((project) => project.status === "completed").length}
+            iconVariant="completed"
+          />
+          <ProjectDashboardCard
+            title="Canceled"
+            count={projectDummyData.filter((project) => project.status === "canceled").length}
+            iconVariant="canceled"
+          />
         </div>
 
         <div className="gap-5 flex flex-col md:flex-row items-center justify-between">
