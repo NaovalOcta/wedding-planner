@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { LayoutGrid, ListCheck, DollarSignIcon, Users, CalendarClock, User, CalendarDays, CheckCircle, Settings } from 'lucide-react';
+import { LayoutGrid, ListCheck, DollarSignIcon, Users, CalendarClock, User, CalendarDays, CheckCircle, Settings, CalendarRange, UserCheck } from 'lucide-react';
 import AppLogo from '@/components/project/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -49,78 +49,71 @@ export function AppSidebar() {
       icon: LayoutGrid,
       isActive: url.includes('dashboard')
     },
+
+    // Category 1: Planning
     {
-      title: 'Checklist',
-      href: manage_checklist({
-        role: role,
-        id: projectDummyId
-      }),
-      icon: ListCheck,
-      isActive: url.includes('checklist')
+      title: 'Planning',
+      icon: CalendarRange,
+      isActive: ['checklist', 'budget', 'vendor', 'appointment', 'event'].some((path) => url.includes(path)),
+      items: [
+        {
+          title: 'Checklist',
+          href: manage_checklist({ role, id: projectDummyId }),
+          icon: ListCheck,
+          isActive: url.includes('checklist'),
+        },
+        {
+          title: 'Budget',
+          href: manage_budget({ role, id: projectDummyId }),
+          icon: DollarSignIcon,
+          isActive: url.includes('budget'),
+        },
+        {
+          title: 'Vendor',
+          href: manage_vendor({ role, id: projectDummyId }),
+          icon: Users,
+          isActive: url.includes('vendor'),
+        },
+        {
+          title: 'Appointment',
+          href: manage_appointment({ role, id: projectDummyId }),
+          icon: CalendarClock,
+          isActive: url.includes('appointment'),
+        },
+        {
+          title: 'Event',
+          href: manage_event({ role, id: projectDummyId }),
+          icon: CalendarDays,
+          isActive: url.includes('event'),
+        },
+      ],
     },
-    {
-      title: 'Budget',
-      href: manage_budget({
-        role: role,
-        id: projectDummyId
-      }),
-      icon: DollarSignIcon,
-      isActive: url.includes('budget')
-    },
-    {
-      title: 'Vendor',
-      href: manage_vendor({
-        role: role,
-        id: projectDummyId
-      }),
-      icon: Users,
-      isActive: url.includes('vendor')
-    },
-    {
-      title: 'Appointment',
-      href: manage_appointment({
-        role: role,
-        id: projectDummyId
-      }),
-      icon: CalendarClock,
-      isActive: url.includes('appointment')
-    },
+    // Category 2: Guest
     {
       title: 'Guest',
-      href: manage_guest({
-        role: role,
-        id: projectDummyId
-      }),
-      icon: User,
-      isActive: url.includes('guest')
+      icon: UserCheck,
+      isActive: ['guest', 'rsvp-manage', 'rsvp-setting'].some((path) => url.includes(path)),
+      items: [
+        {
+          title: 'Guest',
+          href: manage_guest({ role, id: projectDummyId }),
+          icon: User,
+          isActive: url.includes('guest'),
+        },
+        {
+          title: 'RSVP',
+          href: manage_rsvp({ role, id: projectDummyId }),
+          icon: CheckCircle,
+          isActive: url.includes('rsvp-manage'),
+        },
+        {
+          title: 'RSVP Setting',
+          href: manage_rsvp_setting({ role, id: projectDummyId }),
+          icon: Settings,
+          isActive: url.includes('rsvp-setting'),
+        },
+      ],
     },
-    {
-      title: 'Event',
-      href: manage_event({
-        role: role,
-        id: projectDummyId
-      }),
-      icon: CalendarDays,
-      isActive: url.includes('event')
-    },
-    {
-      title: 'RSVP',
-      href: manage_rsvp({
-        role: role,
-        id: projectDummyId
-      }),
-      icon: CheckCircle,
-      isActive: url.includes('rsvp-manage')
-    },
-    {
-      title: 'RSVP Setting',
-      href: manage_rsvp_setting({
-        role: role,
-        id: projectDummyId
-      }),
-      icon: Settings,
-      isActive: url.includes('rsvp-setting')
-    }
   ];
 
   return (
