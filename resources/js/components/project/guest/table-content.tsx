@@ -21,11 +21,11 @@ export default function GuestTableContent({ guests, selectedIds, toggleSelect }:
     }
   };
 
-  // Handle Open Guest Form with Drawer
+  // Handle Edit Guest Form with Drawer
   const handleEditGuestForm = (guest: GuestItem): void => {
     open<GuestItem>({
       title: guest.name,
-      description: "Silahkan lengkapi data dibawah untuk membuat Guest baru",
+      description: "Silahkan isi dan ubah data dibawah ini untuk mengubah data Guest",
       render: ({ close }) => (
         <GuestForm
           close={close}

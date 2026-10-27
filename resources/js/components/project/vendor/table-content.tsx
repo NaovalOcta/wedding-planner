@@ -21,11 +21,11 @@ export default function VendorTableContent({ vendors, selectedIds, toggleSelect 
     }
   };
 
-  // Handle Open Vendor Form with Drawer
+  // Handle Edit Vendor Form with Drawer
   const handleEditVendorForm = (vendor: VendorItem): void => {
     open<VendorItem>({
       title: vendor.vendor_name,
-      description: "Silahkan lengkapi data dibawah untuk membuat Vendor baru",
+      description: "Silahkan isi dan ubah data dibawah ini untuk mengubah data Vendor",
       render: ({ close }) => (
         <VendorForm
           close={close}

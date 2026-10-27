@@ -36,15 +36,6 @@ export default function ManageRSVP() {
     }
   }
 
-  /**
-   * Handle view expired link
-   */
-  const handleViewExpiredLink = (): void => {
-    if (window.confirm(`Anda berhasil melihat link yang expired!`)) {
-      // TODO: Panggil fungsi View expiredLink
-    }
-  }
-
   return (
     <>
       <Head title="Manage RSVP" />

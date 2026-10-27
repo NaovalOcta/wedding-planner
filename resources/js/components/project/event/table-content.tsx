@@ -36,11 +36,11 @@ export default function EventTableContent({ events, selectedIds, toggleSelect }:
     }
   };
 
-  // Handle Open Event Form with Drawer
+  // Handle Edit  Event Form with Drawer
   const handleEditEventForm = (event: EventItem): void => {
     open<EventItem>({
       title: event.title,
-      description: "Silahkan lengkapi data dibawah untuk membuat Event baru",
+      description: "Silahkan isi dan ubah data dibawah ini untuk mengubah data Event",
       render: ({ close }) => (
         <EventForm
           close={close}

@@ -37,11 +37,11 @@ export default function AppointmentTableContent({ appointments, selectedIds, tog
     }
   };
 
-  // Handle Open Appointment Form with Drawer
+  // Handle Edit Appointment Form with Drawer
   const handleEditAppointmentForm = (appointment: AppointmentItem): void => {
     open<AppointmentItem>({
       title: appointment.title,
-      description: "Silahkan lengkapi data dibawah untuk membuat Appointment baru",
+      description: "Silahkan isi dan ubah data dibawah ini untuk mengubah data Appointment",
       render: ({ close }) => (
         <AppointmentForm
           close={close}

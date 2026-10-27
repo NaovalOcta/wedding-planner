@@ -30,11 +30,11 @@ export default function BudgetTableContent({ budgets, selectedIds, toggleSelect 
     }
   };
 
-  // Handle Open Budget Form with Drawer
+  // Handle Edit Budget Form with Drawer
   const handleEditBudgetForm = (budget: BudgetItem): void => {
     open<BudgetItem>({
       title: budget.name,
-      description: "Silahkan lengkapi data dibawah untuk membuat Budget baru",
+      description: "Silahkan isi dan ubah data dibawah ini untuk mengubah data Budget",
       render: ({ close }) => (
         <BudgetForm
           close={close}

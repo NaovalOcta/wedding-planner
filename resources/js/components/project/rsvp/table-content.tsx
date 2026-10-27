@@ -19,7 +19,7 @@ export default function RsvpTableContent({ rsvps, selectedIds, toggleSelect }: R
   // Dummy Data
   const guestDatabase = guestDummy;
 
-  // Handle Open Rsvp Form with Drawer
+  // Handle Edit Rsvp Form with Drawer
   const handleEditRsvpForm = (rsvp: RsvpItem): void => {
     open<RsvpItem>({
       title: guestDatabase[rsvp.guest_id].name,

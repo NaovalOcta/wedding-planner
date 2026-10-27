@@ -46,11 +46,11 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
     }
   };
 
-  // Handle Open Task Form with Drawer
-  const handleOpenTaskForm = (task: TaskItem): void => {
+  // Handle Edit Task Form with Drawer
+  const handleEditTaskForm = (task: TaskItem): void => {
     open<TaskItem>({
       title: task.title,
-      description: task.description ?? '━',
+      description: "Silahkan isi dan ubah data dibawah ini untuk mengubah data Task",
       render: ({ close }) => (
         <TaskForm
           close={close}
@@ -104,7 +104,7 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
                   variant="outline"
                   size="sm"
                   className="invisible group-hover:visible hover:text-accent text-muted-foreground cursor-pointer"
-                  onClick={() => handleOpenTaskForm(task)}
+                  onClick={() => handleEditTaskForm(task)}
                   title="Edit Task"
                 >
                   <Pencil className="size-4.5" />
