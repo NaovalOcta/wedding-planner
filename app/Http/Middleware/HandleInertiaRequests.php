@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Actions\Auth\AuthenticationEntryContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Inertia\Middleware;
@@ -40,6 +41,9 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
+                'navigationEntry' => fn () => $request->user()
+                    ? app(AuthenticationEntryContext::class)->effectiveEntry($request, $request->user())?->value
+                    : null,
                 'user' => fn () => $request->user() ? [
                     ...Arr::except($request->user()->toArray(), ['profile_photo']),
                     'avatar' => $request->user()->profilePhotoUrl(),

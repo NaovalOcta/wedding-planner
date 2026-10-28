@@ -51,7 +51,7 @@ test('member authentication retains handoff until the invited projects consumer'
         ->assertSessionHas('authentication_entry.handoff.entry', 'member');
     $this->get(route('invited-projects.index'))->assertOk()
         ->assertSessionMissing('authentication_entry.handoff');
-    $this->get(route('dashboard'))->assertOk();
+    $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'));
 });
 
 test('dashboard compatibility navigation requires authentication', function () {

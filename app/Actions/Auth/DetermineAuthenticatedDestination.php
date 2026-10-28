@@ -35,7 +35,7 @@ class DetermineAuthenticatedDestination
             return route('verification.notice');
         }
 
-        if ($this->context->peek($request, $user) === AuthenticationEntry::Owner) {
+        if ($this->context->effectiveEntry($request, $user) === AuthenticationEntry::Owner) {
             return $this->ownerDestination($this->resolveOwnedWedding->handle($user));
         }
 
@@ -97,7 +97,7 @@ class DetermineAuthenticatedDestination
             return false;
         }
 
-        $entry = $this->context->peek($request, $user);
+        $entry = $this->context->effectiveEntry($request, $user);
         $name = $route->getName();
 
         if (in_array($name, ['profile.edit', 'appearance.edit'], true)) {

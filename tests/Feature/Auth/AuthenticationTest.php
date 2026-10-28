@@ -5,10 +5,10 @@ use Illuminate\Support\Facades\RateLimiter;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 
-test('login screen can be rendered', function () {
-    $response = $this->get(route('login'));
+test('login screen can be rendered through the canonical owner redirect', function () {
+    $response = $this->get(route('login'))->assertRedirect(route('login.owner'));
 
-    $response->assertOk();
+    $this->get($response->headers->get('Location'))->assertOk();
 });
 
 test('users can authenticate using the login screen', function () {
@@ -114,5 +114,6 @@ test('logout invalidates entry and transient OAuth state and renews CSRF before 
     expect(session()->token() !== $csrfToken)->toBeTrue();
     $this->assertGuest();
     $this->get(route('dashboard'))->assertRedirect(route('login'));
-    $this->get(route('login'))->assertInertia(fn (Assert $page) => $page->where('auth.user', null));
+    $response = $this->get(route('login'))->assertRedirect(route('login.owner'));
+    $this->get($response->headers->get('Location'))->assertInertia(fn (Assert $page) => $page->where('auth.user', null));
 });

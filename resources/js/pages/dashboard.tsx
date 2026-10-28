@@ -1,48 +1,73 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { PlaceholderPattern } from '@/components/ui/placeholder-pattern';
-import { dashboard } from '@/routes';
+import { dashboard, logout } from '@/routes';
+import { index as invitedIndex } from '@/routes/invited-projects';
 import { show as weddingShow } from '@/routes/weddings';
-import { index as checklistIndex } from '@/routes/weddings/checklists';
-import { index as taskIndex } from '@/routes/weddings/tasks';
 import type { WeddingContext } from '@/types/project/checklist-task';
 
 type MembershipSummary = { membershipId: number; wedding: WeddingContext };
+
 type Props = {
     wedding?: WeddingContext;
-    accessibleWeddings?: MembershipSummary[];
     invitedWeddings?: MembershipSummary[];
+    navigationRecovery?: boolean;
 };
 
 export default function Dashboard({
     wedding,
-    accessibleWeddings,
     invitedWeddings,
+    navigationRecovery,
 }: Props) {
+    setLayoutProps({
+        breadcrumbs: [
+            {
+                title: 'Dashboard',
+                href: wedding
+                    ? weddingShow(wedding.id)
+                    : invitedWeddings
+                      ? invitedIndex()
+                      : dashboard(),
+            },
+        ],
+    });
+
+    if (wedding) {
+        return <Head title="Dashboard" />;
+    }
+
+    if (navigationRecovery) {
+        return (
+            <>
+                <Head title="Masuk ulang" />
+                <div className="mx-auto w-full max-w-xl space-y-4 p-4 sm:p-8">
+                    <h1 className="text-2xl font-semibold">
+                        Silakan masuk ulang
+                    </h1>
+                    <p className="text-muted-foreground">
+                        Konteks navigasi sesi Anda perlu diperbarui. Masuk
+                        kembali melalui pilihan Owner atau Member untuk
+                        melanjutkan.
+                    </p>
+                    <Button asChild>
+                        <Link
+                            href={logout()}
+                            as="button"
+                            onClick={() => router.flushAll()}
+                        >
+                            Keluar dan masuk ulang
+                        </Link>
+                    </Button>
+                </div>
+            </>
+        );
+    }
+
     return (
         <>
             <Head title="Dashboard" />
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                {wedding && (
-                    <div className="border-border bg-card space-y-3 rounded-xl border p-5">
-                        <h1 className="text-2xl font-semibold">
-                            {wedding.wedding_name}
-                        </h1>
-                        <div className="flex flex-wrap gap-3">
-                            <Button asChild>
-                                <Link href={checklistIndex(wedding.id)}>
-                                    Checklist Management
-                                </Link>
-                            </Button>
-                            <Button variant="outline" asChild>
-                                <Link href={taskIndex(wedding.id)}>
-                                    Task Management
-                                </Link>
-                            </Button>
-                        </div>
-                    </div>
-                )}
-                {(accessibleWeddings ?? invitedWeddings)?.map((membership) => (
+                {invitedWeddings?.map((membership) => (
                     <Link
                         key={membership.membershipId}
                         className="border-border bg-card hover:text-accent rounded-xl border p-5"
@@ -69,12 +94,3 @@ export default function Dashboard({
         </>
     );
 }
-
-Dashboard.layout = {
-    breadcrumbs: [
-        {
-            title: 'Dashboard',
-            href: dashboard(),
-        },
-    ],
-};

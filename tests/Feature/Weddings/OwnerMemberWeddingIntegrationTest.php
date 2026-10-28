@@ -51,14 +51,9 @@ test('the same owner and member switches authentication entries through logout w
         $this->get(route('invited-projects.show', $joined))->assertOk();
         $this->get(route('invited-projects.show', $owned))->assertForbidden();
         $this->get(route('weddings.show', $unrelated))->assertForbidden();
-        $this->get(route('dashboard'))->assertOk()->assertSessionMissing('authentication_entry.handoff')
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('accessibleWeddings', 2)
-                ->where('accessibleWeddings.0.wedding.id', $owned->id)
-                ->where('accessibleWeddings.0.role', 'owner')
-                ->where('accessibleWeddings.1.wedding.id', $joined->id)
-                ->where('accessibleWeddings.1.role', 'member')
-                ->missing('invitedWeddings'));
+        $this->get(route('dashboard'))->assertRedirect(route($entry === 'owner' ? 'weddings.show' : 'invited-projects.index', $entry === 'owner' ? $owned : []))
+            ->assertSessionMissing('authentication_entry.handoff')
+            ->assertSessionHas('authentication_entry.navigation.entry', $entry);
 
         if ($index === 0) {
             $this->post(route('logout'))->assertRedirect(route('login'))

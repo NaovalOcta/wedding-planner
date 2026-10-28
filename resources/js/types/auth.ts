@@ -9,6 +9,9 @@ export type User = {
     [key: string]: unknown;
 };
 
+export type NavigationEntry = 'owner' | 'member' | null;
+
 export type Auth = {
+    navigationEntry: NavigationEntry;
     user: User | null;
 };

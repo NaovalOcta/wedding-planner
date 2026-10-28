@@ -6,7 +6,6 @@ use App\Actions\Auth\AuthenticationEntryContext;
 use App\Actions\Auth\DetermineAuthenticatedDestination;
 use App\Actions\Weddings\CompleteWeddingOnboarding;
 use App\Actions\Weddings\CreateWedding;
-use App\Actions\Weddings\ListAccessibleWeddings;
 use App\Actions\Weddings\ListInvitedWeddings;
 use App\Actions\Weddings\ResolveOwnedWedding;
 use App\Actions\Weddings\ResolveWeddingMembership;
@@ -25,11 +24,11 @@ use Inertia\Response;
 class WeddingController extends Controller
 {
     /**
-     * Render the dashboard with every Wedding accessible through an active contextual membership.
+     * Dispatch validated navigation intent or present explicit session recovery.
      */
-    public function dashboard(Request $request, ListAccessibleWeddings $listAccessibleWeddings, AuthenticationEntryContext $context, ResolveOwnedWedding $resolveOwnedWedding, DetermineAuthenticatedDestination $destination): Response|RedirectResponse
+    public function dashboard(Request $request, AuthenticationEntryContext $context, ResolveOwnedWedding $resolveOwnedWedding, DetermineAuthenticatedDestination $destination): Response|RedirectResponse
     {
-        $entry = $context->peek($request, $request->user());
+        $entry = $context->effectiveEntry($request, $request->user());
 
         if ($entry === AuthenticationEntry::Owner) {
             return redirect()->to($destination->ownerDestination($resolveOwnedWedding->handle($request->user())));
@@ -40,7 +39,7 @@ class WeddingController extends Controller
         }
 
         return Inertia::render('dashboard', [
-            'accessibleWeddings' => $listAccessibleWeddings->handle($request->user()),
+            'navigationRecovery' => true,
         ]);
     }
 
@@ -52,7 +51,7 @@ class WeddingController extends Controller
             return redirect()->to($destination->ownerDestination($owned));
         }
 
-        if ($context->peek($request, $request->user()) === AuthenticationEntry::Owner) {
+        if ($context->effectiveEntry($request, $request->user()) === AuthenticationEntry::Owner) {
             $context->consume($request, $request->user());
         }
 
@@ -99,11 +98,43 @@ class WeddingController extends Controller
             abort_unless($wedding->onboarding_status === 'completed', 409, 'Wedding onboarding status requires reconciliation.');
         }
 
-        if ($context->peek($request, $request->user())?->value === $role) {
+        if ($context->effectiveEntry($request, $request->user())?->value === $role) {
             $context->consume($request, $request->user());
         }
 
         return Inertia::render('dashboard', ['wedding' => $wedding]);
+    }
+
+    public function information(Request $request, Wedding $wedding): Response|RedirectResponse
+    {
+        Gate::authorize('view', $wedding);
+
+        $role = $request->user()->weddingMemberships()->where('wedding_id', $wedding->id)->value('role');
+
+        if ($role === 'owner') {
+            if ($wedding->onboarding_status === 'incomplete') {
+                return to_route('weddings.onboarding.edit', $wedding);
+            }
+
+            abort_unless($wedding->onboarding_status === 'completed', 409, 'Wedding onboarding status requires reconciliation.');
+        }
+
+        return Inertia::render('weddings/information', [
+            'wedding' => [
+                'id' => $wedding->id,
+                'wedding_name' => $wedding->wedding_name,
+                'bride_name' => $wedding->bride_name,
+                'groom_name' => $wedding->groom_name,
+                'wedding_date' => $wedding->wedding_date->format('Y-m-d'),
+                'wedding_end_date' => $wedding->wedding_end_date->format('Y-m-d'),
+                'venue' => $wedding->venue,
+                'city' => $wedding->city,
+                'address' => $wedding->address,
+                'description' => $wedding->description,
+                'initial_guest_count' => $wedding->initial_guest_count,
+            ],
+            'permissions' => ['update' => Gate::allows('update', $wedding)],
+        ]);
     }
 
     public function editOnboarding(Request $request, Wedding $wedding, AuthenticationEntryContext $context): Response
@@ -111,7 +142,7 @@ class WeddingController extends Controller
         Gate::authorize('update', $wedding);
         abort_unless($wedding->onboarding_status === 'incomplete', 409, 'This Wedding does not require onboarding.');
 
-        if ($context->peek($request, $request->user()) === AuthenticationEntry::Owner) {
+        if ($context->effectiveEntry($request, $request->user()) === AuthenticationEntry::Owner) {
             $context->consume($request, $request->user());
         }
 
@@ -159,7 +190,7 @@ class WeddingController extends Controller
     {
         $weddings = $listInvitedWeddings->handle($request->user());
 
-        if ($context->peek($request, $request->user()) === AuthenticationEntry::Member) {
+        if ($context->effectiveEntry($request, $request->user()) === AuthenticationEntry::Member) {
             $context->consume($request, $request->user());
         }
 

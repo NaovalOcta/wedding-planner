@@ -55,7 +55,11 @@ test('phone number is required for registration', function () {
 
 test('registration retry binds the selected entry to the new unverified user', function (string $route, string $entry) {
     Notification::fake();
-    $this->get(route($route));
+    $response = $this->get(route($route));
+    if ($route === 'login') {
+        $response->assertRedirect(route('login.owner'));
+        $this->get($response->headers->get('Location'))->assertOk();
+    }
     $this->get(route('register'))->assertOk();
     $this->from(route('register'))->post(route('register.store'), [])->assertSessionHasErrors(['name', 'email', 'phone_number', 'password'])
         ->assertSessionHas('authentication_entry.pending.entry', $entry);
@@ -79,9 +83,15 @@ test('registration retry binds the selected entry to the new unverified user', f
     $this->get($url)->assertRedirect(route($entry === 'owner' ? 'weddings.onboarding.create' : 'dashboard').'?verified=1')
         ->assertSessionHas('authentication_entry.handoff.entry', $entry)
         ->assertSessionHas('authentication_entry.handoff.user_id', $user->id)
+        ->assertSessionHas('authentication_entry.navigation', ['entry' => $entry, 'user_id' => $user->id])
         ->assertSessionMissing('authentication_entry.pending');
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
-})->with(['owner' => ['login.owner', 'owner'], 'member' => ['login.member', 'member']]);
+    $this->assertDatabaseCount('weddings', 0);
+})->with([
+    'owner' => ['login.owner', 'owner'],
+    'member' => ['login.member', 'member'],
+    'canonical owner redirect' => ['login', 'owner'],
+]);
 
 test('registration rejects invalid fields without creating an account', function (array $override, string $error) {
     Notification::fake();

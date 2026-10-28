@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Weddings\ListAccessibleWeddings;
 use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingMember;
@@ -157,11 +158,9 @@ test('excludes historically soft deleted wedding from accessible weddings list',
 
     $deletedWedding->delete();
 
-    $this->actingAs($owner)
-        ->get(route('dashboard'))
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('dashboard')
-            ->has('accessibleWeddings', 1)
-            ->where('accessibleWeddings.0.wedding.id', $activeWedding->id)
-        );
+    $list = app(ListAccessibleWeddings::class)->handle($owner);
+    expect($list)->toHaveCount(1);
+    expect($list[0]['wedding']['id'])->toBe($activeWedding->id);
+    $this->actingAs($owner)->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page->where('navigationRecovery', true)->missing('accessibleWeddings'));
 });

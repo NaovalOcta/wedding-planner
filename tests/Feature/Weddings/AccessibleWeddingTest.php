@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Weddings\ListAccessibleWeddings;
 use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingMember;
@@ -15,19 +16,14 @@ test('returns every Wedding accessible through the authenticated user contextual
     WeddingMember::factory()->for($user)->for($memberWedding)->create();
     WeddingMember::factory()->for($user)->for($secondMemberWedding)->create();
 
-    $this->actingAs($user)
-        ->get(route('dashboard'))
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('dashboard')
-            ->has('accessibleWeddings', 3)
-            ->where('accessibleWeddings.0.role', 'owner')
-            ->where('accessibleWeddings.0.wedding.id', $ownedWedding->id)
-            ->where('accessibleWeddings.0.wedding.weddingName', 'Owned Wedding')
-            ->where('accessibleWeddings.1.role', 'member')
-            ->where('accessibleWeddings.1.wedding.id', $memberWedding->id)
-            ->where('accessibleWeddings.2.wedding.id', $secondMemberWedding->id)
-            ->missing('accessibleWeddings.3')
-        );
+    $this->actingAs($user)->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page->component('dashboard')
+            ->where('navigationRecovery', true)->missing('accessibleWeddings'));
+    $list = app(ListAccessibleWeddings::class)->handle($user);
+    expect($list)->toHaveCount(3);
+    expect(array_column($list, 'role'))->toBe(['owner', 'member', 'member']);
+    expect(array_column(array_column($list, 'wedding'), 'id'))->toBe([$ownedWedding->id, $memberWedding->id, $secondMemberWedding->id]);
+    expect($list[0]['wedding']['weddingName'])->toBe('Owned Wedding');
 
     expect($unrelatedWedding->id)->not->toBe($ownedWedding->id);
 });
@@ -50,14 +46,9 @@ test('includes status in accessible weddings payload including for cancelled wed
     WeddingMember::factory()->owner()->for($user)->for($activeWedding)->create();
     WeddingMember::factory()->for($user)->for($cancelledWedding)->create();
 
-    $this->actingAs($user)
-        ->get(route('dashboard'))
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('dashboard')
-            ->has('accessibleWeddings', 2)
-            ->where('accessibleWeddings.0.wedding.status', 'Planning')
-            ->where('accessibleWeddings.1.wedding.status', 'Cancelled')
-        );
+    $list = app(ListAccessibleWeddings::class)->handle($user);
+    expect($list)->toHaveCount(2);
+    expect(array_column(array_column($list, 'wedding'), 'status'))->toBe(['Planning', 'Cancelled']);
 });
 
 test('excludes soft-deleted weddings from accessible weddings list', function () {
@@ -70,13 +61,9 @@ test('excludes soft-deleted weddings from accessible weddings list', function ()
 
     $softDeletedWedding->delete();
 
-    $this->actingAs($user)
-        ->get(route('dashboard'))
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('dashboard')
-            ->has('accessibleWeddings', 1)
-            ->where('accessibleWeddings.0.wedding.id', $activeWedding->id)
-        );
+    $list = app(ListAccessibleWeddings::class)->handle($user);
+    expect($list)->toHaveCount(1);
+    expect($list[0]['wedding']['id'])->toBe($activeWedding->id);
 
     $this->assertDatabaseHas('wedding_members', [
         'id' => $deletedMembership->id,

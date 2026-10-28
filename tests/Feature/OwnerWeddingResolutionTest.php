@@ -6,6 +6,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingMember;
+use Inertia\Testing\AssertableInertia as Assert;
 
 function ownerOnboardingPayload(array $overrides = []): array
 {
@@ -53,7 +54,7 @@ test('owner handoff resolves the actual owned Wedding while preserving member re
         ->assertRedirect(route('weddings.show', $owned))->assertSessionHas('authentication_entry.handoff.entry', 'owner');
     $this->get(route('weddings.show', $owned))->assertOk();
     $this->get(route('weddings.show', $memberWedding))->assertOk();
-    $this->get(route('dashboard'))->assertOk();
+    $this->get(route('dashboard'))->assertRedirect(route('weddings.show', $owned));
 });
 
 test('post wipe owner handoff routes to re-onboarding without exposing stale input', function () {
@@ -82,6 +83,90 @@ test('post wipe owner handoff routes to re-onboarding without exposing stale inp
 
     expect($wedding->fresh()->description)->toBe('Stale Description');
 });
+
+test('empty re-onboarding preserves every persisted attribute and membership during GET', function () {
+    $owner = User::factory()->create();
+    $wedding = Wedding::factory()->create(['onboarding_status' => 'incomplete', 'description' => 'Protected residue', 'initial_guest_count' => 500]);
+    $membership = WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
+    $before = $wedding->fresh()->getRawOriginal();
+    $membershipBefore = $membership->fresh()->getRawOriginal();
+
+    $this->actingAs($owner)->get(route('weddings.onboarding.edit', $wedding))
+        ->assertSessionMissing('authentication_entry.handoff')
+        ->assertInertia(fn (Assert $page) => $page->component('weddings/onboarding', true)
+            ->where('weddingId', $wedding->id)->where('onboardingInput', [])->missing('wedding'));
+
+    expect($wedding->fresh()->getRawOriginal())->toBe($before);
+    expect($membership->fresh()->getRawOriginal())->toBe($membershipBefore);
+    expect(Wedding::query()->count())->toBe(1);
+    expect(WeddingMember::query()->count())->toBe(1);
+});
+
+test('repeated recovery after handoff consumption does not create a wedding or change member context', function () {
+    $user = User::factory()->create();
+    $membership = WeddingMember::factory()->for($user)->create();
+    $this->get(route('login.owner'));
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+    $this->get(route('weddings.onboarding.create'))->assertOk()->assertSessionMissing('authentication_entry.handoff');
+    $before = $membership->fresh()->getRawOriginal();
+
+    $this->get(route('dashboard'))->assertRedirect(route('weddings.onboarding.create'));
+    $this->get(route('profile.edit'))->assertOk();
+    $this->get(route('weddings.onboarding.create'))
+        ->assertSessionMissing('authentication_entry.handoff')
+        ->assertInertia(fn (Assert $page) => $page->where('weddingId', null)->where('onboardingInput', []));
+
+    expect($membership->fresh()->getRawOriginal())->toBe($before);
+    expect(Wedding::query()->count())->toBe(1);
+    expect($user->weddingMemberships()->where('role', 'owner')->exists())->toBeFalse();
+});
+
+test('recovery without handoff resolves the existing owned root', function (string $readiness, string $destination) {
+    $owner = User::factory()->create();
+    $wedding = Wedding::factory()->create(['onboarding_status' => $readiness]);
+    WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
+
+    $this->actingAs($owner)->get(route('weddings.onboarding.create'))
+        ->assertSessionMissing('authentication_entry.handoff')
+        ->assertRedirect(route($destination, $wedding));
+
+    expect(Wedding::query()->count())->toBe(1);
+})->with([
+    'completed' => ['completed', 'weddings.show'],
+    'incomplete' => ['incomplete', 'weddings.onboarding.edit'],
+]);
+
+test('member and outsider cannot read protected re-onboarding input', function (bool $isMember) {
+    $user = User::factory()->create();
+    $wedding = Wedding::factory()->create(['onboarding_status' => 'incomplete']);
+    if ($isMember) {
+        WeddingMember::factory()->for($user)->for($wedding)->create();
+    }
+    $before = $wedding->fresh()->getRawOriginal();
+
+    $this->actingAs($user)->get(route('weddings.onboarding.edit', $wedding))->assertForbidden();
+
+    expect($wedding->fresh()->getRawOriginal())->toBe($before);
+})->with(['member' => true, 'outsider' => false]);
+
+test('re-onboarding preserves the same root when optional input is cleared or zero', function (mixed $description, mixed $guestCount, ?int $expectedCount) {
+    $owner = User::factory()->create();
+    $wedding = Wedding::factory()->create(['onboarding_status' => 'incomplete', 'description' => 'Stale', 'initial_guest_count' => 500]);
+    $membership = WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
+
+    $this->actingAs($owner)->post(route('weddings.onboarding.complete', $wedding), ownerOnboardingPayload([
+        'description' => $description, 'initial_guest_count' => $guestCount,
+    ]))->assertSessionHasNoErrors()->assertRedirect(route('weddings.show', $wedding));
+
+    $this->assertDatabaseHas('weddings', ['id' => $wedding->id, 'description' => null, 'initial_guest_count' => $expectedCount, 'onboarding_status' => 'completed']);
+    $this->assertDatabaseHas('wedding_members', ['id' => $membership->id, 'wedding_id' => $wedding->id, 'role' => 'owner']);
+    expect(Wedding::query()->count())->toBe(1);
+    expect(WeddingMember::query()->count())->toBe(1);
+})->with([
+    'explicit null' => [null, null, null],
+    'blank' => ['', '', null],
+    'zero' => ['', '0', 0],
+]);
 
 test('re-onboarding overwrites the same root and clears omitted stale optional fields', function () {
     $this->travelTo('2026-10-01');

@@ -13,6 +13,8 @@ class AuthenticationEntryContext
 
     private const Handoff = 'authentication_entry.handoff';
 
+    private const Navigation = 'authentication_entry.navigation';
+
     public function select(Request $request, AuthenticationEntry $entry): void
     {
         $this->clear($request);
@@ -21,6 +23,7 @@ class AuthenticationEntryContext
 
     public function bindAndPromote(Request $request, User $user): void
     {
+        $request->session()->forget(self::Navigation);
         $pending = $request->session()->get(self::Pending);
 
         if (! $this->isValid($pending) || ($pending['user_id'] !== null && $pending['user_id'] !== $user->id)) {
@@ -67,6 +70,7 @@ class AuthenticationEntryContext
         }
 
         $request->session()->put(self::Handoff, $pending);
+        $request->session()->put(self::Navigation, $pending);
         $request->session()->forget(self::Pending);
     }
 
@@ -91,6 +95,46 @@ class AuthenticationEntryContext
         return AuthenticationEntry::from($handoff['entry']);
     }
 
+    public function navigationEntry(Request $request, User $user): ?AuthenticationEntry
+    {
+        $navigation = $request->session()->get(self::Navigation);
+
+        if (! $this->isValid($navigation)
+            || $navigation['user_id'] !== $user->id
+            || $request->user()?->id !== $user->id
+            || $user->account_status !== AccountStatus::Active
+            || ! $user->hasVerifiedEmail()) {
+            $request->session()->forget(self::Navigation);
+
+            return null;
+        }
+
+        return AuthenticationEntry::from($navigation['entry']);
+    }
+
+    public function effectiveEntry(Request $request, User $user): ?AuthenticationEntry
+    {
+        if ($request->user()?->id === $user->id
+            && ($user->account_status !== AccountStatus::Active || ! $user->hasVerifiedEmail())) {
+            $request->session()->forget([self::Handoff, self::Navigation]);
+
+            return null;
+        }
+
+        $hadNavigation = $request->session()->exists(self::Navigation);
+        $handoff = $this->peek($request, $user);
+        $navigation = $this->navigationEntry($request, $user);
+
+        if (($hadNavigation && $navigation === null)
+            || ($handoff !== null && $navigation !== null && $handoff !== $navigation)) {
+            $this->clear($request);
+
+            return null;
+        }
+
+        return $handoff ?? $navigation;
+    }
+
     public function consume(Request $request, User $user): ?AuthenticationEntry
     {
         $entry = $this->peek($request, $user);
@@ -101,7 +145,7 @@ class AuthenticationEntryContext
 
     public function clear(Request $request): void
     {
-        $request->session()->forget([self::Pending, self::Handoff]);
+        $request->session()->forget([self::Pending, self::Handoff, self::Navigation]);
     }
 
     private function isValid(mixed $state): bool

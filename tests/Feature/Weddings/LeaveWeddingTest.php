@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Weddings\ListAccessibleWeddings;
 use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingInvitation;
@@ -40,7 +41,8 @@ test('removes a member access immediately after leaving', function () {
     $this->actingAs($member)->get(route('weddings.show', $wedding))->assertForbidden();
     $this->actingAs($member)
         ->get(route('dashboard'))
-        ->assertInertia(fn (Assert $page) => $page->has('accessibleWeddings', 0));
+        ->assertInertia(fn (Assert $page) => $page->where('navigationRecovery', true)->missing('accessibleWeddings'));
+    expect(app(ListAccessibleWeddings::class)->handle($member))->toBe([]);
 });
 
 test('returns 403 when an owner or non-member attempts the member leave flow', function () {

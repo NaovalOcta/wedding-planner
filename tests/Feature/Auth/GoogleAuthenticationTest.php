@@ -33,24 +33,35 @@ test('does not automatically link a Google identity to a matching local email', 
     $this->assertDatabaseMissing('user_authentication_identities', ['provider_user_id' => 'new-subject']);
 });
 
-test('Google registration inherits the selected entry without creating wedding access', function (string $entry) {
+test('Google registration inherits the selected entry without creating wedding access', function (string $entry, bool $canonicalRedirect) {
     $provider = Mockery::mock();
     $provider->shouldReceive('redirect')->once()->andReturn(redirect('https://accounts.google.com/'));
     $provider->shouldReceive('user')->once()->andReturn(GoogleUser::fake([
         'id' => 'new-google-subject', 'email' => 'google@example.com', 'email_verified' => true,
     ]));
     Socialite::shouldReceive('driver')->with('google')->twice()->andReturn($provider);
-    $this->get(route('login.'.$entry));
+    if ($canonicalRedirect) {
+        $login = $this->get(route('login'))->assertRedirect(route('login.owner'));
+        $this->get($login->headers->get('Location'))->assertOk();
+    } else {
+        $this->get(route('login.'.$entry));
+    }
     $this->get(route('register'))->assertSessionHas('authentication_entry.pending.entry', $entry);
     $this->get(route('auth.google.redirect'))->assertRedirect();
     $this->get(route('auth.google.callback'))->assertRedirect(route($entry === 'owner' ? 'weddings.onboarding.create' : 'dashboard'))
-        ->assertSessionHas('authentication_entry.handoff.entry', $entry)->assertSessionMissing('authentication_entry.pending');
+        ->assertSessionHas('authentication_entry.handoff.entry', $entry)
+        ->assertSessionHas('authentication_entry.navigation.entry', $entry)->assertSessionMissing('authentication_entry.pending');
     $user = User::query()->where('email', 'google@example.com')->firstOrFail();
     $this->assertAuthenticatedAs($user);
     expect($user->hasVerifiedEmail())->toBeTrue();
     expect($user->password)->toBeNull();
     $this->assertDatabaseCount('wedding_members', 0);
-})->with(['owner', 'member']);
+    $this->assertDatabaseCount('weddings', 0);
+})->with([
+    'owner' => ['owner', false],
+    'member' => ['member', false],
+    'canonical owner redirect' => ['owner', true],
+]);
 
 test('direct Google login without a validated origin does not fabricate entry', function () {
     $provider = Mockery::mock();
@@ -61,7 +72,8 @@ test('direct Google login without a validated origin does not fabricate entry', 
     Socialite::shouldReceive('driver')->with('google')->twice()->andReturn($provider);
     $this->get(route('auth.google.redirect', ['entry' => 'owner']));
     $this->get(route('auth.google.callback', ['entry' => 'member']))->assertRedirect(route('dashboard'))
-        ->assertSessionMissing('authentication_entry.pending')->assertSessionMissing('authentication_entry.handoff');
+        ->assertSessionMissing('authentication_entry.pending')->assertSessionMissing('authentication_entry.handoff')
+        ->assertSessionMissing('authentication_entry.navigation');
     $this->assertAuthenticated();
 });
 
@@ -71,7 +83,8 @@ test('stateful Google callback rejects missing or mismatched state and retains m
     $this->get(route('auth.google.redirect'))->assertRedirect()->assertSessionHas('state');
     $this->get(route('auth.google.callback', $missing ? [] : ['state' => 'mismatched-state']))
         ->assertRedirect(route('login.member'))->assertSessionHasErrors('email')
-        ->assertSessionHas('authentication_entry.pending.entry', 'member')->assertSessionMissing('authentication_entry.handoff');
+        ->assertSessionHas('authentication_entry.pending.entry', 'member')->assertSessionMissing('authentication_entry.handoff')
+        ->assertSessionMissing('authentication_entry.navigation');
     $this->assertGuest();
     $this->assertDatabaseCount('users', 0);
 })->with(['missing state' => [true], 'mismatched state' => [false]]);

@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { LayoutGrid, ListChecks, ListTodo } from 'lucide-react';
+import { Info, LayoutGrid, ListChecks, ListTodo } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -13,8 +13,11 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as invitedIndex } from '@/routes/invited-projects';
 import { show as weddingShow } from '@/routes/weddings';
 import { index as checklistIndex } from '@/routes/weddings/checklists';
+import { show as informationShow } from '@/routes/weddings/information';
+import { create as onboardingCreate } from '@/routes/weddings/onboarding';
 import { index as taskIndex } from '@/routes/weddings/tasks';
 import type { WeddingContext } from '@/types/project/checklist-task';
 import type { NavItem } from '@/types';
@@ -33,15 +36,34 @@ import type { NavItem } from '@/types';
 // ];
 
 export function AppSidebar() {
-    const { wedding } = usePage<{ wedding?: WeddingContext }>().props;
+    const page = usePage<{ wedding?: WeddingContext }>();
+    const { wedding } = page.props;
+    const isOnboarding = page.component === 'weddings/onboarding';
+    const entry = page.props.auth.navigationEntry;
+    const home = isOnboarding
+        ? onboardingCreate()
+        : entry === 'owner'
+          ? dashboard()
+          : wedding
+            ? weddingShow(wedding.id)
+            : entry === 'member'
+              ? invitedIndex()
+              : dashboard();
+    const prefetchHome = !isOnboarding && !!wedding && entry !== 'owner';
     const mainNavItems: NavItem[] = [
         {
-            title: 'Dashboard',
-            href: wedding ? weddingShow(wedding.id) : dashboard(),
+            title: isOnboarding ? 'Pengaturan Wedding' : 'Dashboard',
+            href: home,
             icon: LayoutGrid,
+            prefetch: prefetchHome,
         },
         ...(wedding
             ? [
+                  {
+                      title: 'Wedding Information',
+                      href: informationShow(wedding.id),
+                      icon: Info,
+                  },
                   {
                       title: 'Checklist',
                       href: checklistIndex(wedding.id),
@@ -61,7 +83,15 @@ export function AppSidebar() {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link href={dashboard()} prefetch>
+                            <Link
+                                href={home}
+                                prefetch={prefetchHome}
+                                aria-label={
+                                    isOnboarding
+                                        ? 'Pengaturan Wedding'
+                                        : 'Dashboard'
+                                }
+                            >
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>

@@ -74,6 +74,46 @@ test('persists nullable approved client input', function () {
     ]);
 });
 
+test('direct creation without owner handoff preserves existing member relationships', function (bool $memberEntry) {
+    $user = User::factory()->create();
+    $membership = WeddingMember::factory()->for($user)->create();
+    $before = $membership->fresh()->getRawOriginal();
+
+    if ($memberEntry) {
+        $this->get(route('login.member'));
+        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+        $this->get(route('invited-projects.index'))->assertSessionMissing('authentication_entry.handoff');
+    }
+
+    $response = $this->actingAs($user)->post(route('weddings.store'), weddingCreationPayload(['initial_guest_count' => '0']))
+        ->assertSessionMissing('authentication_entry.handoff')->assertSessionHasNoErrors();
+
+    $owned = $user->weddingMemberships()->where('role', 'owner')->sole();
+    $response->assertRedirect(route('weddings.show', $owned->wedding_id));
+    $this->assertDatabaseHas('weddings', ['id' => $owned->wedding_id, 'initial_guest_count' => 0, 'status' => 'Planning']);
+    expect($membership->fresh()->getRawOriginal())->toBe($before);
+    expect(Wedding::query()->count())->toBe(2);
+    expect(WeddingMember::query()->count())->toBe(2);
+})->with(['no entry' => false, 'consumed member entry' => true]);
+
+test('rejects invalid wedding form values without partially persisting a root', function (array $overrides, array $errors) {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->post(route('weddings.store'), weddingCreationPayload($overrides))
+        ->assertSessionHasErrors($errors);
+
+    expect(Wedding::query()->count())->toBe(0);
+    expect(WeddingMember::query()->count())->toBe(0);
+})->with([
+    'required location' => [['venue' => '', 'city' => '', 'address' => ''], ['venue', 'city', 'address']],
+    'required couple' => [['bride_name' => '', 'groom_name' => ''], ['bride_name', 'groom_name']],
+    'name too long' => [['wedding_name' => str_repeat('W', 256)], ['wedding_name']],
+    'location too long' => [['venue' => str_repeat('V', 256), 'city' => str_repeat('C', 256), 'address' => str_repeat('A', 256)], ['venue', 'city', 'address']],
+    'invalid date format' => [['wedding_date' => '12/06/2027'], ['wedding_date']],
+    'negative guest count' => [['initial_guest_count' => -1], ['initial_guest_count']],
+    'fractional guest count' => [['initial_guest_count' => '2.5'], ['initial_guest_count']],
+]);
+
 test('creates a single-day wedding when wedding_end_date equals wedding_date', function () {
     $user = User::factory()->create();
     $payload = weddingCreationPayload([

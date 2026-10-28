@@ -12,6 +12,59 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as GoogleUser;
 
+test('generic login redirects to the canonical owner entry before rendering the form', function () {
+    $response = $this->get(route('login'))->assertRedirect(route('login.owner'));
+
+    $this->get($response->headers->get('Location'))->assertOk()
+        ->assertSessionHas('authentication_entry.pending', ['entry' => 'owner', 'user_id' => null])
+        ->assertInertia(fn (Assert $page) => $page->component('auth/login')->where('authenticationEntry', 'owner'));
+    $this->assertGuest();
+    $this->assertDatabaseCount('weddings', 0);
+    $this->assertDatabaseCount('wedding_members', 0);
+});
+
+test('logout followed by canonical login restores owner navigation without another entry selection', function (string $readiness) {
+    $user = User::factory()->create();
+    $wedding = null;
+    if ($readiness !== 'none') {
+        $wedding = Wedding::factory()->create(['onboarding_status' => $readiness]);
+        WeddingMember::factory()->owner()->for($user)->for($wedding)->create();
+    }
+    $destination = match ($readiness) {
+        'none' => route('weddings.onboarding.create'),
+        'incomplete' => route('weddings.onboarding.edit', $wedding),
+        default => route('weddings.show', $wedding),
+    };
+    $this->get(route('login.owner'));
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])->assertRedirect($destination);
+    $logout = $this->post(route('logout'))->assertRedirect(route('login'));
+    $this->assertGuest();
+    $login = $this->get($logout->headers->get('Location'))->assertRedirect(route('login.owner'));
+    $this->get($login->headers->get('Location'))->assertOk()
+        ->assertSessionHas('authentication_entry.pending', ['entry' => 'owner', 'user_id' => null]);
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+        ->assertRedirect($destination)
+        ->assertSessionHas('authentication_entry.navigation', ['entry' => 'owner', 'user_id' => $user->id]);
+    Auth::forgetGuards();
+    $this->get($destination)->assertOk()->assertSessionMissing('authentication_entry.handoff')
+        ->assertInertia(fn (Assert $page) => $page->where('auth.navigationEntry', 'owner'));
+    $this->get(route('dashboard'))->assertRedirect($destination);
+    $this->assertAuthenticatedAs($user);
+    $this->assertDatabaseCount('weddings', $wedding === null ? 0 : 1);
+    $this->assertDatabaseCount('wedding_members', $wedding === null ? 0 : 1);
+})->with(['none', 'incomplete', 'completed']);
+
+test('canonical login redirect preserves the account status message for the owner form', function () {
+    $response = $this->withSession([
+        'status' => 'Your password has been reset.',
+        '_flash' => ['old' => ['status'], 'new' => []],
+    ])->get(route('login'))->assertRedirect(route('login.owner'));
+
+    $this->get($response->headers->get('Location'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('status', 'Your password has been reset.')
+            ->where('authenticationEntry', 'owner'));
+});
+
 test('manual entry authenticates through Fortify with contextual navigation', function (string $route, AuthenticationEntry $entry) {
     $user = User::factory()->create();
     $this->get(route($route))->assertOk()->assertSessionHas('authentication_entry.pending.entry', $entry->value);
@@ -25,7 +78,7 @@ test('manual entry authenticates through Fortify with contextual navigation', fu
             ->assertSessionHas('authentication_entry.handoff.entry', 'member');
         $this->get(route('invited-projects.index'))->assertOk()->assertSessionMissing('authentication_entry.handoff');
         $this->get(route('invited-projects.index'))->assertOk();
-        $this->get(route('dashboard'))->assertOk();
+        $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'));
     }
     $this->assertAuthenticatedAs($user);
     expect(app(AuthenticationEntryContext::class)->peek(app('request'), $user))->toBe($entry === AuthenticationEntry::Owner ? $entry : null);
@@ -89,7 +142,7 @@ test('verification promotes only the matching authenticated entry', function (st
         $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'))
             ->assertSessionHas('authentication_entry.handoff.entry', 'member');
         $this->get(route('invited-projects.index'))->assertOk()->assertSessionMissing('authentication_entry.handoff');
-        $this->get(route('dashboard'))->assertOk();
+        $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'));
     }
 })->with([
     'owner' => ['login.owner', AuthenticationEntry::Owner],
@@ -179,7 +232,7 @@ test('reactivated unverified account waits for verification before handoff', fun
     $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'))
         ->assertSessionHas('authentication_entry.handoff.entry', 'member');
     $this->get(route('invited-projects.index'))->assertOk()->assertSessionMissing('authentication_entry.handoff');
-    $this->get(route('dashboard'))->assertOk();
+    $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'));
 });
 
 test('handoff rejects another authenticated identity', function () {
@@ -441,8 +494,7 @@ test('verification preserves compatible invited destinations only with current m
         $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'))
             ->assertSessionHas('authentication_entry.handoff.entry', 'member');
         $this->get(route('invited-projects.index'))->assertOk()->assertSessionMissing('authentication_entry.handoff');
-        $this->get(route('dashboard'))->assertOk()->assertSessionMissing('authentication_entry.handoff')
-            ->assertInertia(fn (Assert $page) => $page->has('accessibleWeddings')->missing('invitedWeddings'));
+        $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'))->assertSessionMissing('authentication_entry.handoff');
     } elseif ($entry === 'owner') {
         $response->assertSessionHas('authentication_entry.handoff.entry', 'owner');
     } else {
@@ -600,7 +652,7 @@ test('JSON owner verification retains handoff through dashboard until the owned 
     Auth::forgetGuards();
     $this->get(route('dashboard'))->assertRedirect(route('weddings.show', $wedding))->assertSessionHas('authentication_entry.handoff.entry', 'owner');
     $this->get(route('weddings.show', $wedding))->assertOk()->assertSessionMissing('authentication_entry.handoff');
-    $this->get(route('dashboard'))->assertOk();
+    $this->get(route('dashboard'))->assertRedirect(route('weddings.show', $wedding));
 });
 
 test('JSON member verification returns 204 and retains handoff until the invited consumer', function () {
@@ -633,8 +685,7 @@ test('JSON member verification returns 204 and retains handoff until the invited
         ->where('invitedWeddings.0.membershipId', $membership->id)
         ->where('invitedWeddings.0.wedding.id', $wedding->id));
     $this->get(route('invited-projects.show', $wedding))->assertOk();
-    $this->get(route('dashboard'))->assertOk()->assertSessionMissing('authentication_entry.handoff')
-        ->assertInertia(fn (Assert $page) => $page->has('accessibleWeddings', 1)->missing('invitedWeddings'));
+    $this->get(route('dashboard'))->assertRedirect(route('invited-projects.index'))->assertSessionMissing('authentication_entry.handoff');
 });
 
 test('intended matching leaves the verification route and resolver intact', function () {

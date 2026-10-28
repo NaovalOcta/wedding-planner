@@ -90,6 +90,9 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::loginView(function (Request $request) {
             if ($request->routeIs('login')) {
                 app(AuthenticationEntryContext::class)->clear($request);
+                $request->session()->keep('status');
+
+                return redirect()->route('login.owner');
             }
 
             $entry = app(AuthenticationEntryContext::class)->selected($request);
