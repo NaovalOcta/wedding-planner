@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { usePage } from "@inertiajs/react";
+import { Link, usePage } from "@inertiajs/react";
 import { Pencil, Trash2Icon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
@@ -7,6 +7,7 @@ import { Fragment } from "react/jsx-runtime";
 import { EventTableContentProps, SingleEventTableContentProps } from "@/types/project/table-content";
 import { EventItem } from "@/types/project/event";
 import EventForm from "./event-form";
+import { rundown as event_rundown } from "@/routes/project/event";
 
 export default function EventTableContent({ events, selectedIds, toggleSelect }: EventTableContentProps) {
   // Check if User is Admin
@@ -62,6 +63,23 @@ export default function EventTableContent({ events, selectedIds, toggleSelect }:
     })
   }
 
+  /**
+   * Format Date to DatetimeLocal format
+   * Example: 2027-10-29T10:00
+   */
+  const formatToDatetimeLocal = (date: Date): string => {
+    if (!(date instanceof Date) || isNaN(date.getTime())) return "";
+
+    const pad = (num: number) => String(num).padStart(2, '0');
+    const year = date.getFullYear();
+    const month = pad(date.getMonth() + 1);
+    const day = pad(date.getDate());
+    const hours = pad(date.getHours());
+    const minutes = pad(date.getMinutes());
+
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  };
+
   const tableEventContent = (
     { event, selectedIds, toggleSelect }: SingleEventTableContentProps
   ) => {
@@ -84,9 +102,23 @@ export default function EventTableContent({ events, selectedIds, toggleSelect }:
           <td className="group max-w-40 truncate whitespace-nowrap px-5 py-4 font-semibold cursor-pointer">
             <div className="gap-5 flex flex-row justify-between items-center">
               {/* Title */}
-              <div className="truncate flex flex-col item-start">
-                {event.title}
-              </div>
+              <Link title="Buka Daftar Task" href={
+                isAdmin
+                  ? event_rundown({
+                    role: "admin",
+                    id: 1,
+                    event_id: Number(event.event_id)
+                  })
+                  : event_rundown({
+                    role: "member",
+                    id: 1,
+                    event_id: Number(event.event_id)
+                  })
+              }>
+                <div className="truncate flex flex-col item-start hover:text-accent cursor-pointer">
+                  {event.title}
+                </div>
+              </Link>
               <div className="gap-2 flex flex-row">
                 {/* Edit Button */}
                 <Button

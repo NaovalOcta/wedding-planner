@@ -20,10 +20,6 @@ export default function ManageAppointment() {
   const { open } = useDrawerForm();
   // Dummy Database
   const dummyDatabase = eventDummy;
-  // Upcoming event logic
-  const [currentPage, setCurrentPage] = useState(1);
-  // Items per page
-  const ITEMS_PER_PAGE = 5;
 
   // Handle Create Form with Drawer
   const handleCreateWithDrawer = (): void => {
