@@ -64,10 +64,12 @@ export default function ShowChecklist({
                                 variant="outline"
                                 onClick={() =>
                                     open({
+                                        appearance: 'ctm',
                                         title: 'Edit Checklist',
-                                        render: ({ close }) => (
+                                        render: ({ close, complete }) => (
                                             <ChecklistForm
                                                 close={close}
+                                                complete={complete}
                                                 weddingId={wedding.id}
                                                 checklist={checklist}
                                             />

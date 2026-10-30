@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Tasks\ResolveTaskOrigin;
 use App\Http\Requests\BulkDeleteTasksRequest;
 use App\Models\Wedding;
 use Illuminate\Http\RedirectResponse;
@@ -15,6 +16,7 @@ class TaskBulkDeletionController extends Controller
     public function __invoke(BulkDeleteTasksRequest $request, Wedding $wedding): RedirectResponse
     {
         $ids = $request->resourceIds();
+        $destination = app(ResolveTaskOrigin::class)->handle($request, $wedding);
 
         DB::transaction(function () use ($wedding, $ids): void {
             $parent = Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
@@ -34,6 +36,6 @@ class TaskBulkDeletionController extends Controller
             }
         });
 
-        return to_route('weddings.tasks.index', $wedding);
+        return app(ResolveTaskOrigin::class)->afterMutation($request, $wedding, $destination) ?? to_route('weddings.tasks.index', $wedding);
     }
 }

@@ -16,6 +16,16 @@ function checklistContext(string $role = 'owner'): array
     return [$user, $wedding];
 }
 
+test('checklist index origin keeps create and edit in the same wedding', function () {
+    [$user, $wedding] = checklistContext();
+    $this->actingAs($user)->withHeader('X-CTM-Origin', 'checklists.index');
+    $this->post(route('weddings.checklists.store', $wedding), ['title' => 'Akad', 'description' => 'Persiapan'])
+        ->assertRedirect(route('weddings.checklists.index', $wedding));
+    $checklist = $wedding->checklists()->sole();
+    $this->patch(route('weddings.checklists.update', [$wedding, $checklist]), ['title' => 'Resepsi'])
+        ->assertRedirect(route('weddings.checklists.index', $wedding));
+});
+
 test('owner and member read scoped checklist props and current task counts', function (string $role) {
     [$user, $wedding] = checklistContext($role);
     $checklist = Checklist::factory()->for($wedding)->create();

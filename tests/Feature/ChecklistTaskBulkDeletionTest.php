@@ -15,6 +15,35 @@ function bulkDeletionContext(string $role = 'owner'): array
     return [$user, $wedding];
 }
 
+test('task bulk deletion from checklist index returns to that wedding index', function () {
+    [$user, $wedding] = bulkDeletionContext();
+    $task = Task::factory()->for($wedding)->create();
+    $this->actingAs($user)->withHeader('X-CTM-Origin', 'checklists.index')
+        ->delete(route('weddings.tasks.bulk-destroy', $wedding), ['ids' => [$task->id]])
+        ->assertRedirect(route('weddings.checklists.index', $wedding));
+    $this->assertModelMissing($task);
+});
+
+test('task bulk deletion returns to the authorized checklist detail', function () {
+    [$user, $wedding] = bulkDeletionContext();
+    $checklist = Checklist::factory()->for($wedding)->create();
+    $task = Task::factory()->grouped($checklist)->create();
+    $this->actingAs($user)->withHeader('X-CTM-Origin', 'checklists.show:'.$checklist->id)
+        ->delete(route('weddings.tasks.bulk-destroy', $wedding), ['ids' => [$task->id]])
+        ->assertRedirect(route('weddings.checklists.show', [$wedding, $checklist]));
+    $this->assertModelMissing($task);
+});
+
+test('task bulk deletion rejects an invalid origin before deleting anything', function () {
+    [$user, $wedding] = bulkDeletionContext();
+    $task = Task::factory()->for($wedding)->create();
+    $foreign = Checklist::factory()->create();
+    $this->actingAs($user)->withHeader('X-CTM-Origin', 'checklists.show:'.$foreign->id)
+        ->delete(route('weddings.tasks.bulk-destroy', $wedding), ['ids' => [$task->id]])
+        ->assertSessionHasErrors('origin');
+    $this->assertModelExists($task);
+});
+
 test('owner bulk deletion removes only selected resources in the wedding', function (string $resource, string $model) {
     [$user, $wedding] = bulkDeletionContext();
     $selected = $model::factory()->for($wedding)->count(2)->create();

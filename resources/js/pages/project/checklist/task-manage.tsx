@@ -1,18 +1,14 @@
 import { Head, Link } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
-import { useState } from 'react';
+import { SelectTrigger, SelectValue } from '@radix-ui/react-select';
+import { ArrowUpDown, Filter, Plus } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import TaskTable from '@/components/project/checklist/task/table';
 import TaskForm from '@/components/project/checklist/task/task-form';
 import { SearchBar } from '@/components/search-bar';
 import { Button } from '@/components/ui/button';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
+import { Select, SelectContent, SelectItem } from '@/components/ui/select';
 import { useDrawerForm } from '@/hooks/use-drawer-form';
+import { jakartaDate, visibleTasks } from '@/lib/checklist-task';
 import { index as checklistIndex } from '@/routes/weddings/checklists';
 import { taskStatusEnum } from '@/types/project/checklist-task';
 import type {
@@ -37,31 +33,36 @@ export default function ManageTask({
 }: Props) {
     const { open } = useDrawerForm();
     const [query, setQuery] = useState('');
-    const [filter, setFilter] = useState('all');
-    const [sort, setSort] = useState('newest');
-    const visible = tasks
-        .filter(
-            (task) =>
-                `${task.title} ${task.description ?? ''}`
-                    .toLocaleLowerCase('id-ID')
-                    .includes(query.toLocaleLowerCase('id-ID')) &&
-                (filter === 'all' ||
-                    task.status === filter ||
-                    task.priority === filter),
+    const [draftQuery, setDraftQuery] = useState('');
+    const [filter, setFilter] = useState('');
+    const [sort, setSort] = useState('');
+    const [selection, setSelection] = useState<number[]>([]);
+    useEffect(() => {
+        setSelection([]);
+    }, [wedding.id, checklistId, permissions.bulkDelete]);
+    const confirmChange = (change: () => void) => {
+        if (
+            selection.length &&
+            !window.confirm(
+                'Mengubah tampilan akan menghapus pilihan saat ini. Lanjutkan?',
+            )
         )
-        .toSorted((a, b) => {
-            if (sort === 'name_asc') {
-                return a.title.localeCompare(b.title);
-            }
-            if (sort === 'due_date_asc') {
-                return (a.due_date ?? '9999').localeCompare(
-                    b.due_date ?? '9999',
-                );
-            }
-            return sort === 'oldest'
-                ? a.created_at.localeCompare(b.created_at)
-                : b.created_at.localeCompare(a.created_at);
-        });
+            return false;
+        setSelection([]);
+        change();
+        return true;
+    };
+    const applySearch = () => {
+        if (draftQuery !== query && !confirmChange(() => setQuery(draftQuery)))
+            setDraftQuery(query);
+    };
+    const visible = visibleTasks(
+        tasks,
+        query,
+        filter || 'all',
+        sort || 'all',
+        jakartaDate(new Date()),
+    );
     return (
         <>
             <Head title="Task Management" />
@@ -72,7 +73,7 @@ export default function ManageTask({
                 >
                     ← Checklist Management
                 </Link>
-                <div className="flex flex-col items-start justify-between gap-5 lg:flex-row lg:items-center">
+                <div className="flex flex-col items-center justify-between gap-5 text-center lg:flex-row lg:text-start">
                     <div>
                         <h1 className="text-3xl font-semibold">
                             Task Management
@@ -85,10 +86,12 @@ export default function ManageTask({
                         <Button
                             onClick={() =>
                                 open({
+                                    appearance: 'ctm',
                                     title: 'Create New Task',
-                                    render: ({ close }) => (
+                                    render: ({ close, complete }) => (
                                         <TaskForm
                                             close={close}
+                                            complete={complete}
                                             weddingId={wedding.id}
                                             checklists={checklists}
                                             checklistId={checklistId}
@@ -103,28 +106,47 @@ export default function ManageTask({
                     )}
                 </div>
                 <div className="flex flex-col justify-between gap-5 lg:flex-row">
-                    <SearchBar
-                        aria-label="Cari Task"
-                        placeholder="Cari Task yang anda inginkan..."
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                    />
-                    <Select value={filter} onValueChange={setFilter}>
+                    <form
+                        className="w-full"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            applySearch();
+                        }}
+                    >
+                        <SearchBar
+                            aria-label="Cari Task"
+                            placeholder="Cari Task yang anda inginkan..."
+                            value={draftQuery}
+                            onChange={(e) => {
+                                setDraftQuery(e.target.value);
+                                if (!selection.length) setQuery(e.target.value);
+                            }}
+                            onBlur={applySearch}
+                        />
+                    </form>
+                    <Select
+                        value={filter}
+                        onValueChange={(value) =>
+                            confirmChange(() => setFilter(value))
+                        }
+                    >
                         <SelectTrigger
                             aria-label="Filter Task"
-                            className="w-full lg:w-52"
+                            className="border-border bg-card text-muted-foreground hover:border-accent hover:text-accent w-full max-w-55 cursor-pointer rounded-lg border px-4 py-2 text-sm outline-0 lg:w-55"
                         >
-                            <SelectValue />
+                            <div className="flex w-full items-center justify-between gap-5">
+                                <SelectValue placeholder="Filter" />
+                                <Filter className="size-4.5" />
+                            </div>
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="all">
-                                Semua status / prioritas
-                            </SelectItem>
+                            <SelectItem value="all">All</SelectItem>
                             {taskStatusEnum.map((status) => (
                                 <SelectItem key={status} value={status}>
                                     {status.replace('_', ' ')}
                                 </SelectItem>
                             ))}
+                            <SelectItem value="overdue">Overdue</SelectItem>
                             {['low', 'medium', 'high'].map((priority) => (
                                 <SelectItem key={priority} value={priority}>
                                     {priority} priority
@@ -132,14 +154,23 @@ export default function ManageTask({
                             ))}
                         </SelectContent>
                     </Select>
-                    <Select value={sort} onValueChange={setSort}>
+                    <Select
+                        value={sort}
+                        onValueChange={(value) =>
+                            confirmChange(() => setSort(value))
+                        }
+                    >
                         <SelectTrigger
                             aria-label="Urutkan Task"
-                            className="w-full lg:w-52"
+                            className="border-border bg-card text-muted-foreground hover:border-accent hover:text-accent w-full max-w-50 cursor-pointer rounded-lg border px-4 py-2 text-sm outline-0 lg:w-50"
                         >
-                            <SelectValue />
+                            <div className="flex w-full items-center justify-between gap-5">
+                                <SelectValue placeholder="Sort By" />
+                                <ArrowUpDown className="size-4.5" />
+                            </div>
                         </SelectTrigger>
                         <SelectContent>
+                            <SelectItem value="all">All</SelectItem>
                             <SelectItem value="newest">
                                 Tanggal (Terbaru)
                             </SelectItem>
@@ -149,8 +180,20 @@ export default function ManageTask({
                             <SelectItem value="name_asc">
                                 Nama (A - Z)
                             </SelectItem>
+                            <SelectItem value="name_desc">
+                                Name (Z - A)
+                            </SelectItem>
                             <SelectItem value="due_date_asc">
                                 Tenggat (Terdekat)
+                            </SelectItem>
+                            <SelectItem value="due_date_desc">
+                                Due Date (Desc)
+                            </SelectItem>
+                            <SelectItem value="priority_asc">
+                                Priority (Asc)
+                            </SelectItem>
+                            <SelectItem value="priority_desc">
+                                Priority (Desc)
                             </SelectItem>
                         </SelectContent>
                     </Select>
@@ -160,6 +203,8 @@ export default function ManageTask({
                     checklists={checklists}
                     weddingId={wedding.id}
                     canBulkDelete={permissions.bulkDelete}
+                    selection={selection}
+                    setSelection={setSelection}
                 />
             </div>
         </>

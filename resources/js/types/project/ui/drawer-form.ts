@@ -11,4 +11,5 @@ export type DrawerFormProps = {
     description?: string;
     /** The form / any UI that lives inside the drawer */
     children: ReactNode;
+    appearance?: 'ctm';
 };

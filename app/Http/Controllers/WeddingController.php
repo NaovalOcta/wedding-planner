@@ -87,6 +87,7 @@ class WeddingController extends Controller
     public function show(Request $request, Wedding $wedding, AuthenticationEntryContext $context): Response|RedirectResponse
     {
         Gate::authorize('view', $wedding);
+        $request->attributes->set('navigation_authorized_wedding_id', $wedding->id);
 
         $role = $request->user()->weddingMemberships()->where('wedding_id', $wedding->id)->value('role');
 

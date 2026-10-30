@@ -5,6 +5,10 @@ export const taskStatusEnum = [
     'cancelled',
 ] as const;
 export type ResourcePermissions = { update: boolean; delete: boolean };
+export type ResourceSelection = {
+    resource: 'Checklist' | 'Task';
+    ids: number[];
+};
 export type WeddingContext = { id: number; wedding_name: string };
 export type ChecklistChoice = { id: number; title: string };
 export type TaskItem = {

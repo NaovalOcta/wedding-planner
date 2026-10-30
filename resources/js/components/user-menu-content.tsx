@@ -1,4 +1,4 @@
-import { Link, router } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { LogOut, Settings } from 'lucide-react';
 import {
     DropdownMenuGroup,
@@ -11,6 +11,7 @@ import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { logout } from '@/routes';
 import { edit } from '@/routes/profile';
 import type { User } from '@/types';
+import type { WeddingContext } from '@/types/project/checklist-task';
 
 type Props = {
     user: User;
@@ -18,6 +19,11 @@ type Props = {
 
 export function UserMenuContent({ user }: Props) {
     const cleanup = useMobileNavigation();
+    const page = usePage<{
+        wedding?: WeddingContext;
+        navigationWedding?: WeddingContext | null;
+    }>();
+    const wedding = page.props.wedding ?? page.props.navigationWedding;
 
     const handleLogout = () => {
         cleanup();
@@ -36,8 +42,13 @@ export function UserMenuContent({ user }: Props) {
                 <DropdownMenuItem asChild>
                     <Link
                         className="block w-full cursor-pointer"
-                        href={edit()}
-                        prefetch
+                        href={
+                            wedding
+                                ? edit({
+                                      query: { navigation_wedding: wedding.id },
+                                  })
+                                : edit()
+                        }
                         onClick={cleanup}
                     >
                         <Settings className="mr-2" />

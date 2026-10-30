@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { Lock, User } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
 import '../../../css/settings.css';
@@ -9,6 +9,7 @@ import { cn, toUrl } from '@/lib/utils';
 import { edit as profileEdit } from '@/routes/profile';
 import { edit as securityEdit } from '@/routes/security';
 import type { NavItem } from '@/types';
+import type { WeddingContext } from '@/types/project/checklist-task';
 
 const sidebarNavItems: NavItem[] = [
     { title: 'Profile', href: profileEdit(), icon: User },
@@ -17,6 +18,9 @@ const sidebarNavItems: NavItem[] = [
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
+    const { navigationWedding } = usePage<{
+        navigationWedding?: WeddingContext | null;
+    }>().props;
 
     return (
         <div className="settings-presentation flex h-screen w-full flex-col overflow-hidden bg-white lg:flex-row">
@@ -47,7 +51,25 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                                     },
                                 )}
                             >
-                                <Link href={item.href}>
+                                <Link
+                                    href={
+                                        navigationWedding
+                                            ? item.title === 'Profile'
+                                                ? profileEdit({
+                                                      query: {
+                                                          navigation_wedding:
+                                                              navigationWedding.id,
+                                                      },
+                                                  })
+                                                : securityEdit({
+                                                      query: {
+                                                          navigation_wedding:
+                                                              navigationWedding.id,
+                                                      },
+                                                  })
+                                            : item.href
+                                    }
+                                >
                                     {item.icon && (
                                         <item.icon className="mr-2 h-4 w-4 shrink-0" />
                                     )}

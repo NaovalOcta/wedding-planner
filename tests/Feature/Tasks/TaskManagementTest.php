@@ -27,6 +27,124 @@ function taskInput(array $overrides = []): array
     return array_replace(['title' => 'Pilih katering', 'description' => 'Menu akad', 'due_date' => '2020-01-01', 'status' => 'todo', 'priority' => 'medium'], $overrides);
 }
 
+test('task capacity counts all statuses and rejects incoming tasks without affecting existing edits', function () {
+    [$user, $wedding] = taskContext();
+    $checklist = Checklist::factory()->for($wedding)->create();
+    Task::factory()->grouped($checklist)->count(49)->create(['status' => 'cancelled']);
+    $existing = Task::factory()->grouped($checklist)->create(['status' => 'completed']);
+    $standalone = Task::factory()->for($wedding)->create();
+    $before = $standalone->fresh()->getAttributes();
+
+    $this->actingAs($user)->post(route('weddings.tasks.store', $wedding), taskInput(['checklist_id' => $checklist->id]))->assertSessionHasErrors('checklist_id');
+    $this->patch(route('weddings.tasks.update', [$wedding, $standalone]), ['title' => 'Must not persist', 'checklist_id' => $checklist->id])->assertSessionHasErrors('checklist_id');
+    expect($standalone->fresh()->getAttributes())->toBe($before);
+    $this->patch(route('weddings.tasks.update', [$wedding, $existing]), ['title' => 'Allowed edit'])->assertSessionHasNoErrors();
+    expect($existing->fresh()->title)->toBe('Allowed edit');
+    expect($wedding->tasks()->where('checklist_id', $checklist->id)->count())->toBe(50);
+});
+
+test('task may enter a checklist with 49 tasks but not a legacy checklist above capacity', function () {
+    [$user, $wedding] = taskContext();
+    $checklist = Checklist::factory()->for($wedding)->create();
+    Task::factory()->grouped($checklist)->count(49)->create();
+    $this->actingAs($user)->post(route('weddings.tasks.store', $wedding), taskInput(['checklist_id' => $checklist->id]))->assertSessionHasNoErrors();
+    expect($wedding->tasks()->where('checklist_id', $checklist->id)->count())->toBe(50);
+    $legacy = Task::factory()->grouped($checklist)->create();
+    $this->patch(route('weddings.tasks.update', [$wedding, $legacy]), ['title' => 'Legacy edit'])->assertSessionHasNoErrors();
+    $this->post(route('weddings.tasks.store', $wedding), taskInput(['checklist_id' => $checklist->id]))->assertSessionHasErrors('checklist_id');
+    expect($wedding->tasks()->where('checklist_id', $checklist->id)->count())->toBe(51);
+});
+
+test('incoming tasks reject corrupt foreign wedding references without writing', function () {
+    [$user, $wedding] = taskContext();
+    $checklist = Checklist::factory()->for($wedding)->create();
+    $foreign = Wedding::factory()->create();
+    Task::factory()->grouped($checklist)->create(['wedding_id' => $foreign->id]);
+    $standalone = Task::factory()->for($wedding)->create();
+    $before = $standalone->fresh()->getAttributes();
+
+    $this->actingAs($user)->post(route('weddings.tasks.store', $wedding), taskInput(['checklist_id' => $checklist->id]))->assertSessionHasErrors('checklist_id');
+    $this->patch(route('weddings.tasks.update', [$wedding, $standalone]), ['checklist_id' => $checklist->id, 'status' => 'completed'])->assertSessionHasErrors('checklist_id');
+    expect($standalone->fresh()->getAttributes())->toBe($before);
+    expect($wedding->tasks()->count())->toBe(1);
+});
+
+test('checklist index origin keeps task mutations in the same wedding context', function () {
+    [$user, $wedding] = taskContext();
+    $checklist = Checklist::factory()->for($wedding)->create();
+    $index = route('weddings.checklists.index', $wedding);
+    $this->actingAs($user)->withHeader('X-CTM-Origin', 'checklists.index');
+
+    $this->post(route('weddings.tasks.store', $wedding), taskInput(['checklist_id' => $checklist->id]))->assertRedirect($index);
+    $task = $wedding->tasks()->sole();
+    $this->patch(route('weddings.tasks.update', [$wedding, $task]), ['title' => 'Updated'])->assertRedirect($index);
+    $this->delete(route('weddings.tasks.destroy', [$wedding, $task]))->assertRedirect($index);
+    $this->assertModelMissing($task);
+});
+
+test('unrecognised mutation origin rejects the write', function () {
+    [$user, $wedding] = taskContext();
+    $task = Task::factory()->for($wedding)->create();
+    $original = $task->fresh()->getAttributes();
+    $this->actingAs($user)->withHeader('X-CTM-Origin', 'https://example.com/forged')
+        ->patch(route('weddings.tasks.update', [$wedding, $task]), ['title' => 'Updated'])
+        ->assertSessionHasErrors('origin');
+    expect($task->fresh()->getAttributes())->toBe($original);
+});
+
+test('task index origin keeps create and edit on the task index', function () {
+    [$user, $wedding] = taskContext();
+    $this->actingAs($user)->withHeader('X-CTM-Origin', 'tasks.index');
+    $this->post(route('weddings.tasks.store', $wedding), taskInput())->assertRedirect(route('weddings.tasks.index', $wedding));
+    $task = $wedding->tasks()->sole();
+    $this->patch(route('weddings.tasks.update', [$wedding, $task]), ['title' => 'Updated'])->assertRedirect(route('weddings.tasks.index', $wedding));
+});
+
+test('task mutations return to an authorized checklist detail origin only', function () {
+    [$user, $wedding] = taskContext();
+    $checklist = Checklist::factory()->for($wedding)->create();
+    $foreign = Checklist::factory()->create();
+    $this->actingAs($user)->withHeader('X-CTM-Origin', 'checklists.show:'.$checklist->id);
+    $this->post(route('weddings.tasks.store', $wedding), taskInput(['checklist_id' => $checklist->id]))->assertRedirect(route('weddings.checklists.show', [$wedding, $checklist]));
+    $task = $wedding->tasks()->sole();
+    $this->patch(route('weddings.tasks.update', [$wedding, $task]), ['title' => 'Updated'])->assertRedirect(route('weddings.checklists.show', [$wedding, $checklist]));
+    $before = $task->fresh()->getAttributes();
+    $this->withHeader('X-CTM-Origin', 'checklists.show:'.$foreign->id)->patch(route('weddings.tasks.update', [$wedding, $task]), ['title' => 'Safe'])->assertSessionHasErrors('origin');
+    expect($task->fresh()->getAttributes())->toBe($before);
+    $this->withHeader('X-CTM-Origin', 'checklists.show:'.$checklist->id)->delete(route('weddings.tasks.destroy', [$wedding, $task]))->assertRedirect(route('weddings.checklists.show', [$wedding, $checklist]));
+});
+
+test('invalid or deleted origin refuses task creation and deletion without partial writes', function (string $originType) {
+    [$user, $wedding] = taskContext();
+    $origin = Checklist::factory()->for($wedding)->create();
+    $task = Task::factory()->for($wedding)->create();
+    $header = $originType === 'deleted' ? 'checklists.show:'.$origin->id : 'checklists.show:invalid';
+    if ($originType === 'deleted') {
+        $origin->delete();
+    }
+    $this->actingAs($user)->withHeader('X-CTM-Origin', $header)
+        ->post(route('weddings.tasks.store', $wedding), taskInput())->assertSessionHasErrors('origin');
+    $this->delete(route('weddings.tasks.destroy', [$wedding, $task]))->assertSessionHasErrors('origin');
+    $this->assertModelExists($task);
+    expect($wedding->tasks()->count())->toBe(1);
+})->with(['malformed', 'deleted']);
+
+test('a task save returns to checklist index if its validated origin disappears during the write', function () {
+    [$user, $wedding] = taskContext();
+    $origin = Checklist::factory()->for($wedding)->create();
+    Task::created(function () use ($origin): void {
+        $origin->delete();
+    });
+    try {
+        $this->actingAs($user)->withHeader('X-CTM-Origin', 'checklists.show:'.$origin->id)
+            ->post(route('weddings.tasks.store', $wedding), taskInput(['checklist_id' => null]))
+            ->assertRedirect(route('weddings.checklists.index', $wedding));
+        expect($wedding->tasks()->count())->toBe(1);
+    } finally {
+        Task::flushEventListeners();
+    }
+});
+
 test('owner and member read only target wedding tasks and checklist choices', function (string $role) {
     [$user, $wedding] = taskContext($role);
     $checklist = Checklist::factory()->for($wedding)->create();

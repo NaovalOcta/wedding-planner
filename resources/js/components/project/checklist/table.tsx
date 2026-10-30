@@ -1,101 +1,175 @@
-import { useState } from 'react';
 import BulkDeleteToolbar from './bulk-delete-toolbar';
-import { bulkDestroy } from '@/routes/weddings/checklists';
 import TableContent from './table-content';
+import { bulkDestroy } from '@/routes/weddings/checklists';
+import { bulkDestroy as bulkDestroyTasks } from '@/routes/weddings/tasks';
+import { useState } from 'react';
 import type { ChecklistItem } from '@/types/project/checklist';
+import type {
+    ChecklistChoice,
+    ResourceSelection,
+} from '@/types/project/checklist-task';
 
 type Props = {
     checklists: ChecklistItem[];
+    choices: ChecklistChoice[];
     weddingId: number;
     canBulkDelete?: boolean;
+    selection: ResourceSelection;
+    setSelection: (selection: ResourceSelection) => void;
 };
+
 export default function ChecklistTable({
     checklists,
+    choices,
     weddingId,
     canBulkDelete = false,
+    selection,
+    setSelection,
 }: Props) {
-    const [selection, setSelection] = useState<number[]>([]);
-    const eligible = checklists
-        .filter((checklist) => checklist.permissions?.delete)
-        .map((checklist) => checklist.id);
-    const selectedIds = selection.filter((id) => eligible.includes(id));
-    const toggleSelect = (id: number) =>
-        setSelection(
-            selectedIds.includes(id)
-                ? selectedIds.filter((value) => value !== id)
-                : selectedIds.length < 100
-                  ? [...selectedIds, id]
-                  : selectedIds,
-        );
+    const [eligibleTasks, setEligibleTasks] = useState<number[]>([]);
+    const [refreshRevision, setRefreshRevision] = useState(0);
+    const eligibleChecklists = checklists
+        .filter((item) => item.permissions?.delete)
+        .map((item) => item.id);
+    const eligible =
+        selection.resource === 'Checklist' ? eligibleChecklists : eligibleTasks;
+    const selectedIds = selection.ids;
+    const allSelected =
+        eligible.length > 0 && eligible.every((id) => selectedIds.includes(id));
+    const toggleAll = () => {
+        if (allSelected) setSelection({ ...selection, ids: [] });
+        else if (eligible.length > 100)
+            window.alert('Maksimal 100 Checklist dapat dipilih sekaligus.');
+        else setSelection({ ...selection, ids: eligible });
+    };
+    const toggleSelect = (
+        resource: ResourceSelection['resource'],
+        id: number,
+    ) => {
+        if (
+            selection.resource !== resource &&
+            selectedIds.length &&
+            !window.confirm(
+                'Mengganti jenis pilihan akan menghapus pilihan saat ini. Lanjutkan?',
+            )
+        )
+            return;
+        const ids = selection.resource === resource ? selectedIds : [];
+        if (ids.includes(id))
+            setSelection({
+                resource,
+                ids: ids.filter((value) => value !== id),
+            });
+        else if (ids.length < 100)
+            setSelection({ resource, ids: [...ids, id] });
+        else window.alert('Maksimal 100 item dapat dipilih sekaligus.');
+    };
+    const columns = [
+        ['Title', 'min-w-85 w-85'],
+        ['Description', 'min-w-35 w-50'],
+        ['Status', 'min-w-35 w-35'],
+        ['Priority', 'min-w-30 w-30'],
+        ['Created Date', 'min-w-40 w-40'],
+        ['Due Date', 'min-w-40 w-40'],
+        ['Completed Date', 'min-w-40 w-40'],
+    ];
     return (
-        <div className="space-y-3">
+        <>
             {canBulkDelete && (
                 <BulkDeleteToolbar
                     ids={selectedIds}
-                    action={bulkDestroy(weddingId)}
-                    resource="Checklist"
-                    onDeleted={() => setSelection([])}
+                    action={
+                        selection.resource === 'Checklist'
+                            ? bulkDestroy(weddingId)
+                            : bulkDestroyTasks(weddingId)
+                    }
+                    resource={selection.resource}
+                    onDeleted={() => {
+                        setSelection({ resource: 'Checklist', ids: [] });
+                        setRefreshRevision((value) => value + 1);
+                    }}
+                    floating
+                    onSelectAll={toggleAll}
+                    allSelected={allSelected}
                 />
             )}
-            <div className="border-border bg-card dark:border-sidebar-border w-full overflow-hidden rounded-md border-2 shadow-sm">
+            <div className="border-border bg-card w-full overflow-hidden rounded-md border-2 shadow-sm">
                 <div className="overflow-x-auto">
                     <table className="text-foreground w-full table-auto text-left text-sm">
                         <caption className="sr-only">Daftar Checklist</caption>
                         <thead className="border-border bg-muted/50 text-muted-foreground border-b text-xs uppercase">
                             <tr className="divide-border divide-x">
-                                {canBulkDelete && (
-                                    <th className="px-5 py-3.5">
+                                <th className="w-15 px-5 py-3.5 font-semibold">
+                                    {canBulkDelete && (
                                         <input
                                             type="checkbox"
-                                            aria-label="Pilih semua Checklist (maksimal 100)"
+                                            aria-label="Pilih semua Checklist"
                                             checked={
-                                                eligible.length > 0 &&
-                                                selectedIds.length ===
-                                                    Math.min(
-                                                        eligible.length,
-                                                        100,
+                                                selection.resource ===
+                                                    'Checklist' && allSelected
+                                            }
+                                            onChange={() => {
+                                                if (
+                                                    selection.resource ===
+                                                        'Task' &&
+                                                    selectedIds.length &&
+                                                    !window.confirm(
+                                                        'Mengganti jenis pilihan akan menghapus pilihan saat ini. Lanjutkan?',
                                                     )
-                                            }
-                                            onChange={(e) =>
-                                                setSelection(
-                                                    e.target.checked
-                                                        ? eligible.slice(0, 100)
-                                                        : [],
                                                 )
-                                            }
+                                                    return;
+                                                if (
+                                                    eligibleChecklists.length >
+                                                    100
+                                                )
+                                                    window.alert(
+                                                        'Maksimal 100 Checklist dapat dipilih sekaligus.',
+                                                    );
+                                                else
+                                                    setSelection({
+                                                        resource: 'Checklist',
+                                                        ids:
+                                                            selection.resource ===
+                                                                'Checklist' &&
+                                                            allSelected
+                                                                ? []
+                                                                : eligibleChecklists,
+                                                    });
+                                            }}
+                                            className="accent-primary h-4 w-4 cursor-pointer"
                                         />
-                                    </th>
-                                )}
-                                {[
-                                    'Title',
-                                    'Description',
-                                    'Progress',
-                                    'Created Date',
-                                    'Updated Date',
-                                    'Actions',
-                                ].map((label) => (
+                                    )}
+                                </th>
+                                {columns.map(([label, width]) => (
                                     <th
                                         key={label}
                                         scope="col"
-                                        className="px-5 py-3.5 font-semibold"
+                                        className="p-0 font-semibold"
                                     >
-                                        {label}
+                                        <div
+                                            className={`resize-x overflow-auto px-5 py-3.5 [&::-webkit-resizer]:hidden ${width}`}
+                                        >
+                                            {label}
+                                        </div>
                                     </th>
                                 ))}
                             </tr>
                         </thead>
-                        <tbody className="divide-border divide-y">
+                        <tbody className="divide-border divide-x divide-y">
                             <TableContent
                                 checklists={checklists}
+                                choices={choices}
                                 weddingId={weddingId}
                                 canSelect={canBulkDelete}
-                                selectedIds={selectedIds}
+                                selection={selection}
                                 toggleSelect={toggleSelect}
+                                onTasksAvailable={setEligibleTasks}
+                                refreshRevision={refreshRevision}
                             />
                         </tbody>
                     </table>
                 </div>
             </div>
-        </div>
+        </>
     );
 }

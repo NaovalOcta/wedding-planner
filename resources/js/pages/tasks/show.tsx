@@ -43,10 +43,12 @@ export default function ShowTask({
                             <Button
                                 onClick={() =>
                                     open({
+                                        appearance: 'ctm',
                                         title: 'Edit Task',
-                                        render: ({ close }) => (
+                                        render: ({ close, complete }) => (
                                             <TaskForm
                                                 close={close}
+                                                complete={complete}
                                                 weddingId={wedding.id}
                                                 checklists={checklists}
                                                 task={task}

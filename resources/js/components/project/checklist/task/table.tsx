@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import BulkDeleteToolbar from '../bulk-delete-toolbar';
 import { bulkDestroy } from '@/routes/weddings/tasks';
 import TableContent from './table-content';
@@ -9,26 +8,38 @@ type Props = {
     checklists: ChecklistChoice[];
     weddingId: number;
     canBulkDelete?: boolean;
+    selection?: number[];
+    setSelection?: (ids: number[]) => void;
 };
 export default function TaskTable({
     tasks,
     checklists,
     weddingId,
     canBulkDelete = false,
+    selection: externalSelection,
+    setSelection: setExternalSelection,
 }: Props) {
-    const [selection, setSelection] = useState<number[]>([]);
+    const [localSelection, setLocalSelection] = useState<number[]>([]);
+    const selection = externalSelection ?? localSelection;
+    const setSelection = setExternalSelection ?? setLocalSelection;
     const eligible = tasks
         .filter((task) => task.permissions?.delete)
         .map((task) => task.id);
     const selectedIds = selection.filter((id) => eligible.includes(id));
-    const toggleSelect = (id: number) =>
-        setSelection(
-            selectedIds.includes(id)
-                ? selectedIds.filter((value) => value !== id)
-                : selectedIds.length < 100
-                  ? [...selectedIds, id]
-                  : selectedIds,
-        );
+    const allSelected =
+        eligible.length > 0 && eligible.every((id) => selectedIds.includes(id));
+    const toggleAll = () => {
+        if (allSelected) setSelection([]);
+        else if (eligible.length > 100)
+            window.alert('Maksimal 100 Task dapat dipilih sekaligus.');
+        else setSelection(eligible);
+    };
+    const toggleSelect = (id: number) => {
+        if (selectedIds.includes(id))
+            setSelection(selectedIds.filter((value) => value !== id));
+        else if (selectedIds.length < 100) setSelection([...selectedIds, id]);
+        else window.alert('Maksimal 100 Task dapat dipilih sekaligus.');
+    };
     return (
         <div className="space-y-3">
             {canBulkDelete && (
@@ -37,6 +48,9 @@ export default function TaskTable({
                     action={bulkDestroy(weddingId)}
                     resource="Task"
                     onDeleted={() => setSelection([])}
+                    floating
+                    onSelectAll={toggleAll}
+                    allSelected={allSelected}
                 />
             )}
             <div className="border-border bg-card dark:border-sidebar-border w-full overflow-hidden rounded-md border-2 shadow-sm">
@@ -45,46 +59,35 @@ export default function TaskTable({
                         <caption className="sr-only">Daftar Task</caption>
                         <thead className="border-border bg-muted/50 text-muted-foreground border-b text-xs uppercase">
                             <tr className="divide-border divide-x">
-                                {canBulkDelete && (
-                                    <th className="px-5 py-3.5">
+                                <th className="px-5 py-3.5">
+                                    {canBulkDelete && (
                                         <input
                                             type="checkbox"
                                             aria-label="Pilih semua Task (maksimal 100)"
-                                            checked={
-                                                eligible.length > 0 &&
-                                                selectedIds.length ===
-                                                    Math.min(
-                                                        eligible.length,
-                                                        100,
-                                                    )
-                                            }
-                                            onChange={(e) =>
-                                                setSelection(
-                                                    e.target.checked
-                                                        ? eligible.slice(0, 100)
-                                                        : [],
-                                                )
-                                            }
+                                            checked={allSelected}
+                                            onChange={toggleAll}
                                         />
-                                    </th>
-                                )}
+                                    )}
+                                </th>
                                 {[
-                                    'Title',
-                                    'Description',
-                                    'Checklist',
-                                    'Status',
-                                    'Priority',
-                                    'Created Date',
-                                    'Due Date',
-                                    'Completed Date',
-                                    'Actions',
-                                ].map((label) => (
+                                    ['Title', 'min-w-85 w-85'],
+                                    ['Description', 'min-w-35 w-50'],
+                                    ['Status', 'min-w-35 w-35'],
+                                    ['Priority', 'min-w-30 w-30'],
+                                    ['Created Date', 'min-w-40 w-40'],
+                                    ['Due Date', 'min-w-40 w-40'],
+                                    ['Completed Date', 'min-w-40 w-40'],
+                                ].map(([label, width]) => (
                                     <th
                                         key={label}
                                         scope="col"
-                                        className="px-5 py-3.5 font-semibold"
+                                        className="p-0 font-semibold"
                                     >
-                                        {label}
+                                        <div
+                                            className={`resize-x overflow-auto px-5 py-3.5 [&::-webkit-resizer]:hidden ${width}`}
+                                        >
+                                            {label}
+                                        </div>
                                     </th>
                                 ))}
                             </tr>
@@ -105,3 +108,4 @@ export default function TaskTable({
         </div>
     );
 }
+import { useState } from 'react';
