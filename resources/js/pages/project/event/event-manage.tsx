@@ -209,7 +209,7 @@ export default function ManageAppointment() {
               Diurutkan berdasarkan waktu terdekat
             </div>
           </div>
-          {/* Appointment List */}
+          {/* Event List */}
           <div className="divide-y divide-border">
             {upcomingEvents.length > 0 ? (
               upcomingEvents.map((event) => (
@@ -236,7 +236,7 @@ export default function ManageAppointment() {
                         {event.title}
                       </h3>
                       <span
-                        className={`rounded-full px-3 py-1 text-xs font-medium capitalize text-white ${getStatusColor(event.status)}`}
+                        className={`rounded-full px-3 text-xs font-medium capitalize text-white ${getStatusColor(event.status)}`}
                       >
                         {event.status}
                       </span>
@@ -249,17 +249,6 @@ export default function ManageAppointment() {
                         <CalendarDays className="size-3.5" />
                         {handleDateFormat(new Date(event.start_at))}
                       </span>
-                      {/* <span className="flex items-center gap-1.5">
-                        <Clock3 className="size-3.5" />
-                        {new Date(event.start_at).toLocaleTimeString(
-                          'id-ID',
-                          {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                            hour12: false,
-                          }
-                        )}
-                      </span> */}
                       {event.location && (
                         <span className="flex items-center gap-1.5">
                           <MapPin className="size-3.5" />

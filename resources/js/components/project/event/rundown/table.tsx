@@ -80,6 +80,7 @@ export default function EventRundownTable({ event }: EventProps) {
             {/* Header Tabel */}
             <thead className="border-b border-border bg-muted/50 text-xs uppercase text-muted-foreground">
               <tr className="divide-x divide-border">
+                {/* Checkbox */}
                 <th className="w-15 px-5 py-3.5 font-semibold">
                   <Input
                     type="checkbox"
@@ -89,30 +90,42 @@ export default function EventRundownTable({ event }: EventProps) {
                   />
                 </th>
 
+                {/* Activity Name */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-80 w-80 px-5 py-3.5">
                     Activity Name
                   </div>
                 </th>
 
+                {/* Description */}
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
-                    Start Date
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-80 w-80 px-5 py-3.5">
+                    Description
                   </div>
                 </th>
 
+                {/* Date */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
-                    End Date
+                    Date
                   </div>
                 </th>
 
+                {/* Time */}
+                <th className="p-0 font-semibold">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
+                    Time
+                  </div>
+                </th>
+
+                {/* Created Date */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
                     Created Date
                   </div>
                 </th>
 
+                {/* Updated Date */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
                     Updated Date

@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form } from "@inertiajs/react";
 import { EventRundownItem } from "@/types/project/event_rundown";
+import { TextArea } from "@/components/ui/input-text-area";
 
 type EventRundownFormProps = {
   close: () => void;
@@ -21,6 +22,7 @@ export default function EventRundownForm({
     >
   >({
     activity_name: "",
+    description: "",
     start_at: new Date(),
     end_at: new Date()
   });
@@ -32,6 +34,7 @@ export default function EventRundownForm({
   useEffect(() => {
     setForm({
       activity_name: eventRundown?.activity_name ?? "",
+      description: eventRundown?.description ?? "",
       start_at: eventRundown?.start_at ?? new Date(),
       end_at: eventRundown?.end_at ?? new Date(),
     });
@@ -72,6 +75,19 @@ export default function EventRundownForm({
             })
           }
           placeholder="Masukkan judul aktivitas"
+        />
+      </div>
+      <div>
+        <label htmlFor="description" className="block text-sm font-medium mb-1">
+          Description <span className="text-red-500">*</span>
+        </label>
+        <TextArea
+          id="description"
+          name="description"
+          value={form.description}
+          maxLength={500}
+          onChange={({ target }) => setForm({ ...form, description: target.value })}
+          placeholder="Masukkan deskripsi aktivitas"
         />
       </div>
       {/* Start date */}
