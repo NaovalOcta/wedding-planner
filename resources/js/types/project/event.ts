@@ -1,3 +1,5 @@
+import { EventRundownItem } from "./event_rundown";
+
 export const eventStatus = [
   "pending",
   "planned",
@@ -15,11 +17,16 @@ export type EventItem = {
   end_at: Date
   status: eventStatusEnum
   location?: string
-  cancellation_reason?: string,
+  cancellation_reason?: string
   created_at: Date
   updated_at: Date
+  eventRundown?: EventRundownItem[]
 }
 
 export type EventArrayProps = {
   events: EventItem[]
+}
+
+export type EventProps = {
+  event: EventItem;
 }
