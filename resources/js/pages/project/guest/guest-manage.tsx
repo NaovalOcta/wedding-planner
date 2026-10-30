@@ -8,6 +8,7 @@ import { useDrawerForm } from '@/hooks/use-drawer-form';
 import { guestRelationship } from '@/types/project/guest';
 import { guestDummy } from '@/dummy_data/guest';
 import GuestTable from '@/components/project/guest/table';
+import GuestAnalytics from './component/guest-analytic';
 
 export default function ManageGuest() {
   // Get current url
@@ -16,17 +17,25 @@ export default function ManageGuest() {
   const role = url.includes('member') ? 'member' : 'admin';
   // Used as global state to open drawer for all components
   const { open } = useDrawerForm();
+  // Database
+  const dummyDatabase = guestDummy;
 
+  /**
+   * Function to handle import CSV or PDF
+   */
   const handleImport = (type: "csv" | "pdf"): void => {
     if (window.confirm(`Anda berhasil mengimpor ${type} data!`)) {
     }
-    // TODO: Panggil fungsi import
+    // TODO: Call Import Function
   }
 
+  /**
+   * Function to handle export CSV or PDF
+   */
   const handleExport = (type: "csv" | "pdf"): void => {
     if (window.confirm(`Anda berhasil mengeksport ${type} data!`)) {
     }
-    // TODO: Panggil fungsi export
+    // TODO: Call Export Function
   }
 
   return (
@@ -76,6 +85,8 @@ export default function ManageGuest() {
             </Button>
           </div>
         </div>
+        {/* Guest Analytics Section */}
+        <GuestAnalytics guests={dummyDatabase} />
         {/** Search Section */}
         <div className="w-full gap-5 flex flex-col 2xl:flex-row justify-between">
           {/* Search Bar */}
@@ -127,7 +138,7 @@ export default function ManageGuest() {
 
         {/* Main Content Section */}
         <GuestTable
-          guests={guestDummy}
+          guests={dummyDatabase}
         />
       </div>
     </>
