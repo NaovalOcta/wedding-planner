@@ -52,32 +52,27 @@ export default function EventTableContent({ events, selectedIds, toggleSelect }:
   }
 
   /**
-   * Format Date to Indonesia Date format
-   * Example: 09 Jan 2026
+   * Format DateTimeLocal to Date format
+   * Example: 29 Okt 2027
    */
-  const handleDateFormat = (date: Date) => {
+  const handleDateFormat = (date: Date): string => {
     return date.toLocaleDateString("id-ID", {
       year: "numeric",
       month: "short",
       day: "numeric",
     })
-  }
+  };
 
   /**
-   * Format Date to DatetimeLocal format
-   * Example: 2027-10-29T10:00
+   * Format DateTimeLocal to Time format
+   * Example: 10:00
    */
-  const formatToDatetimeLocal = (date: Date): string => {
-    if (!(date instanceof Date) || isNaN(date.getTime())) return "";
-
+  const handleTimeFormat = (date: Date): string => {
     const pad = (num: number) => String(num).padStart(2, '0');
-    const year = date.getFullYear();
-    const month = pad(date.getMonth() + 1);
-    const day = pad(date.getDate());
     const hours = pad(date.getHours());
     const minutes = pad(date.getMinutes());
 
-    return `${year}-${month}-${day}T${hours}:${minutes}`;
+    return `${hours}:${minutes}`;
   };
 
   const tableEventContent = (
@@ -102,7 +97,7 @@ export default function EventTableContent({ events, selectedIds, toggleSelect }:
           <td className="group max-w-40 truncate whitespace-nowrap px-5 py-4 font-semibold cursor-pointer">
             <div className="gap-5 flex flex-row justify-between items-center">
               {/* Title */}
-              <Link title="Buka Daftar Task" href={
+              <Link title="Buka Daftar Event Rundown" href={
                 isAdmin
                   ? event_rundown({
                     role: "admin",
@@ -149,26 +144,26 @@ export default function EventTableContent({ events, selectedIds, toggleSelect }:
             {event.description || ""}
           </td>
 
-          {/* Start Date */}
+          {/* Date */}
           <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
             <div className="flex items-center gap-2">
               <i className="fa-regular fa-calendar-days fa-fw text-xs" />
               <span>
-                {event.start_at
-                  ? handleDateFormat(event.start_at)
-                  : handleDateFormat(new Date())}
+                {event.start_at && event.end_at
+                  ? handleDateFormat(event.start_at) + " - " + handleDateFormat(event.end_at)
+                  : "-"}
               </span>
             </div>
           </td>
 
-          {/* End Date */}
+          {/* Time */}
           <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
             <div className="flex items-center gap-2">
               <i className="fa-regular fa-calendar-days fa-fw text-xs" />
               <span>
-                {event.end_at
-                  ? handleDateFormat(event.end_at)
-                  : handleDateFormat(new Date())}
+                {event.start_at && event.end_at
+                  ? handleTimeFormat(event.start_at) + " - " + handleTimeFormat(event.end_at)
+                  : "-"}
               </span>
             </div>
           </td>
@@ -192,7 +187,7 @@ export default function EventTableContent({ events, selectedIds, toggleSelect }:
               <span>
                 {event.created_at
                   ? handleDateFormat(event.created_at)
-                  : handleDateFormat(new Date())}
+                  : "-"}
               </span>
             </div>
           </td>
@@ -204,7 +199,7 @@ export default function EventTableContent({ events, selectedIds, toggleSelect }:
               <span>
                 {event.updated_at
                   ? handleDateFormat(event.updated_at)
-                  : handleDateFormat(new Date())}
+                  : "-"}
               </span>
             </div>
           </td>
