@@ -31,6 +31,7 @@ class BudgetController extends Controller
         $budgets = $wedding->budgets()->withExpenseTotals()->with('budgetCategory')->get();
 
         return Inertia::render('budgets/index', [
+            'wedding' => ['id' => $wedding->id, 'wedding_name' => $wedding->wedding_name],
             'weddingId' => $wedding->id,
             'budgets' => $budgets->map(fn (Budget $budget): array => $this->budgetData($budget, $canManage)),
             'availableCategories' => $this->categoryData($wedding, $canManage),
@@ -46,6 +47,7 @@ class BudgetController extends Controller
         $budget = $wedding->budgets()->withExpenseTotals()->with(['budgetCategory', 'expenses'])->findOrFail($budget->id);
 
         return Inertia::render('budgets/show', [
+            'wedding' => ['id' => $wedding->id, 'wedding_name' => $wedding->wedding_name],
             'weddingId' => $wedding->id,
             'budget' => $this->budgetData($budget, $canManage),
             'vendorSelector' => Inertia::optional(function () use ($listVendors, $request, $wedding): array {

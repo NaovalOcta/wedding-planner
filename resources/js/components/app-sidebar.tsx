@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { Info, LayoutGrid, ListChecks, ListTodo } from 'lucide-react';
+import { Info, LayoutGrid, ListChecks, ListTodo, Wallet } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -19,6 +19,7 @@ import { index as checklistIndex } from '@/routes/weddings/checklists';
 import { show as informationShow } from '@/routes/weddings/information';
 import { create as onboardingCreate } from '@/routes/weddings/onboarding';
 import { index as taskIndex } from '@/routes/weddings/tasks';
+import { index as budgetIndex } from '@/routes/weddings/budgets';
 import type { WeddingContext } from '@/types/project/checklist-task';
 import type { NavItem } from '@/types';
 
@@ -73,6 +74,11 @@ export function AppSidebar() {
                       title: 'Task',
                       href: taskIndex(wedding.id),
                       icon: ListTodo,
+                  },
+                  {
+                      title: 'Budget Management',
+                      href: budgetIndex(wedding.id),
+                      icon: Wallet,
                   },
               ]
             : []),
