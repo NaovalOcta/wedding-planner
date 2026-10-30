@@ -1,0 +1,58 @@
+import { EventRundownItem } from "@/types/project/event_rundown";
+
+export const eventRundownDummy: EventRundownItem[] = [
+  {
+    id: 1,
+    event_id: 1,
+    activity_name: "Rundown A",
+    start_at: new Date(),
+    end_at: new Date(),
+    created_at: new Date(),
+    updated_at: new Date(),
+  },
+  {
+    id: 2,
+    event_id: 1,
+    activity_name: "Rundown B",
+    start_at: new Date("2027-05-25"),
+    end_at: new Date("2027-05-25"),
+    created_at: new Date(),
+    updated_at: new Date(),
+  },
+  {
+    id: 3,
+    event_id: 1,
+    activity_name: "Rundown C",
+    start_at: new Date("2027-05-25"),
+    end_at: new Date("2027-05-25"),
+    created_at: new Date(),
+    updated_at: new Date(),
+  },
+  {
+    id: 4,
+    event_id: 2,
+    activity_name: "Rundown D",
+    start_at: new Date("2027-05-25"),
+    end_at: new Date("2027-05-25"),
+    created_at: new Date(),
+    updated_at: new Date(),
+  },
+  {
+    id: 5,
+    event_id: 3,
+    activity_name: "Rundown E",
+    start_at: new Date("2027-05-25"),
+    end_at: new Date("2027-05-25"),
+    created_at: new Date(),
+    updated_at: new Date(),
+  },
+  {
+    id: 6,
+    event_id: 3,
+    activity_name: "Rundown E",
+    start_at: new Date("2027-05-25"),
+    end_at: new Date("2027-05-25"),
+    created_at: new Date(),
+    updated_at: new Date(),
+  },
+];

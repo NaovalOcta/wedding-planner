@@ -1,10 +1,11 @@
 import { EventItem } from "@/types/project/event";
+import { eventRundownDummy } from "./event_rundown";
 
 export const eventDummy: EventItem[] = [
   {
     event_id: 1,
-    title: "photoshoot",
-    description: "Photoshoot untuk hari pernikahan",
+    title: "Event A",
+    description: "Deskripsi Event A",
     start_at: new Date("2027-01-20"),
     end_at: new Date("2027-01-20"),
     status: "planned",
@@ -12,11 +13,12 @@ export const eventDummy: EventItem[] = [
     location: "Jakarta",
     created_at: new Date(),
     updated_at: new Date(),
+    eventRundown: eventRundownDummy
   },
   {
     event_id: 2,
-    title: "Katering",
-    description: "Katering untuk hari pernikahan",
+    title: "Event B",
+    description: "Deskripsi Event B",
     start_at: new Date("2027-05-25"),
     end_at: new Date("2027-05-25"),
     status: "finished",
@@ -24,11 +26,12 @@ export const eventDummy: EventItem[] = [
     location: "Jakarta",
     created_at: new Date(),
     updated_at: new Date(),
+    eventRundown: eventRundownDummy
   },
   {
     event_id: 3,
-    title: "Hiburan",
-    description: "Hiburan untuk hari pernikahan",
+    title: "Event C",
+    description: "Deskripsi Event C",
     start_at: new Date("2027-03-15"),
     end_at: new Date("2027-03-17"),
     status: "planned",
@@ -36,11 +39,12 @@ export const eventDummy: EventItem[] = [
     location: "Jakarta",
     created_at: new Date(),
     updated_at: new Date(),
+    eventRundown: eventRundownDummy
   },
   {
     event_id: 4,
-    title: "Dekorasi",
-    description: "Dekorasi untuk hari pernikahan",
+    title: "Event D",
+    description: "Deskripsi Event D",
     start_at: new Date("2027-07-10"),
     end_at: new Date("2027-07-10"),
     status: "pending",
@@ -48,11 +52,12 @@ export const eventDummy: EventItem[] = [
     location: "Jakarta",
     created_at: new Date(),
     updated_at: new Date(),
+    eventRundown: eventRundownDummy
   },
   {
     event_id: 5,
-    title: "Tarian Pernikahan",
-    description: "Tarian untuk hari pernikahan",
+    title: "Event E",
+    description: "Deskripsi Event E",
     start_at: new Date("2027-08-20"),
     end_at: new Date("2027-08-20"),
     status: "finished",
@@ -60,11 +65,12 @@ export const eventDummy: EventItem[] = [
     location: "Jakarta",
     created_at: new Date(),
     updated_at: new Date(),
+    eventRundown: eventRundownDummy
   },
   {
     event_id: 6,
-    title: "Dekorasi",
-    description: "Dekorasi untuk hari pernikahan",
+    title: "Event F",
+    description: "Deskripsi Event F",
     start_at: new Date("2027-07-10"),
     end_at: new Date("2027-07-10"),
     status: "planned",
@@ -72,17 +78,19 @@ export const eventDummy: EventItem[] = [
     location: "Jakarta",
     created_at: new Date(),
     updated_at: new Date(),
+    eventRundown: eventRundownDummy
   },
   {
     event_id: 7,
-    title: "Venue",
-    description: "Venue untuk hari pernikahan",
+    title: "Event G",
+    description: "Deskripsi Event G",
     start_at: new Date("2027-04-20"),
     end_at: new Date("2027-04-20"),
     status: "canceled",
-    cancellation_reason: "Venue tidak sesuai dengan keinginan",
+    cancellation_reason: "Catatan Event G",
     location: "Jakarta",
     created_at: new Date(),
     updated_at: new Date(),
+    eventRundown: eventRundownDummy
   }
 ];

@@ -57,6 +57,23 @@ export default function EventForm({
     return numeric;
   }
 
+  /**
+   * Format Date to DatetimeLocal format
+   * Example: 2027-10-29T10:00
+   */
+  const formatToDatetimeLocal = (date: Date): string => {
+    if (!(date instanceof Date) || isNaN(date.getTime())) return "";
+
+    const pad = (num: number) => String(num).padStart(2, '0');
+    const year = date.getFullYear();
+    const month = pad(date.getMonth() + 1);
+    const day = pad(date.getDate());
+    const hours = pad(date.getHours());
+    const minutes = pad(date.getMinutes());
+
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  };
+
   return (
     <Form className="p-4 space-y-4 h-[calc(100vh-150px)] overflow-y-auto" onSubmit={(e) => e.preventDefault()}>
       {/* Title */}
@@ -106,8 +123,8 @@ export default function EventForm({
         <Input
           id="start_at"
           name="start_at"
-          type="date"
-          value={form.start_at.toISOString().split('T')[0]}
+          type="datetime-local"
+          value={formatToDatetimeLocal(form.start_at)}
           onChange={(e) => setForm({
             ...form,
             start_at: new Date(e.target.value)
@@ -125,9 +142,9 @@ export default function EventForm({
         <Input
           id="end_at"
           name="end_at"
-          type="date"
-          min={form.start_at ? form.start_at.toISOString().split('T')[0] : undefined}
-          value={form.end_at.toISOString().split('T')[0]}
+          type="datetime-local"
+          min={formatToDatetimeLocal(form.start_at)}
+          value={formatToDatetimeLocal(form.end_at)}
           onChange={(e) => setForm({
             ...form,
             end_at: new Date(e.target.value)

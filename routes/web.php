@@ -12,6 +12,7 @@ use App\Http\Controllers\ProjectDashboard\GuestController;
 use App\Http\Controllers\ProjectDashboard\EventController;
 use App\Http\Controllers\ProjectDashboard\RsvpController;
 use App\Http\Controllers\ProjectDashboard\RsvpSettingController;
+use App\Http\Controllers\ProjectDashboard\EventRundownController;
 
 /**
  * AUTHENTICATION FEATURE
@@ -78,6 +79,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
   // RSVP Settings
   Route::get('/{role}/project/{id}/rsvp-settings', [RsvpSettingController::class, 'show'])->name('project.rsvp_settings');
+  
+  // EVENT RUNDOWN
+  Route::get('/{role}/project/{id}/event/{event_id}/rundown', [EventRundownController::class, 'show'])->name('project.event.rundown');
+  Route::delete('/event/rundown/{ids}/delete', [EventRundownController::class, 'delete'])->name('project.event.rundown.delete'); 
 });
 
 require __DIR__.'/settings.php';
