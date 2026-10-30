@@ -98,29 +98,29 @@ export default function EventTable({ events }: EventArrayProps) {
 
                 {/* Event Title */}
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto  min-w-80 w-80 px-5 py-3.5">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-80 w-80 px-5 py-3.5">
                     Title
                   </div>
                 </th>
 
                 {/* Event Description */}
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-80 w-80 px-5 py-3.5">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
                     Description
                   </div>
                 </th>
 
-                {/* Event Start Date */}
+                {/* Event Date */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
-                    Start Date
+                    Date
                   </div>
                 </th>
 
-                {/* Event End Date */}
+                {/* Event Time */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
-                    End Date
+                    Time
                   </div>
                 </th>
 

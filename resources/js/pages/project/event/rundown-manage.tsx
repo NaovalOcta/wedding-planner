@@ -1,4 +1,4 @@
-import { Head, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { SearchBar } from '@/components/search-bar';
 import { Select, SelectContent, SelectItem } from '@/components/ui/select';
@@ -10,7 +10,7 @@ import { eventRundownDummy } from '@/dummy_data/event_rundown';
 import { EventRundownItem } from '@/types/project/event_rundown';
 import EventRundownForm from '@/components/project/event/rundown/rundown-form';
 import EventRundownTable from '@/components/project/event/rundown/table';
-import EventRundownTimeline from './component/timeline';
+import { event as project_event } from '@/routes/project';
 
 type manageRundownProps = {
   role: string;
@@ -28,8 +28,7 @@ export default function ManageRundown({ role, id, event_id }: manageRundownProps
   // Event Rundown Dummy Database
   const dummyDatabase = eventRundownDummy;
   // Event Dummy Database
-  const eventDatabase = eventDummy[event_id];
-
+  const eventDatabase = eventDummy.filter((event) => event.event_id === event_id)[0];
   // Handle Create Form with Drawer
   const handleCreateWithDrawer = (): void => {
     open<EventRundownItem>({
@@ -58,15 +57,77 @@ export default function ManageRundown({ role, id, event_id }: manageRundownProps
     }
   };
 
+  /**
+   * Upcoming events
+   * - Only event that will be held in the future (not yet completed or canceled)
+   */
+  const upcomingEvents = dummyDatabase
+    .filter((eventRundonw) => {
+      const startAt = new Date(eventRundonw.start_at);
+
+      return (
+        !Number.isNaN(startAt.getTime())
+      );
+    })
+    .sort(
+      (a, b) =>
+        new Date(a.start_at).getTime()
+        -
+        new Date(b.start_at).getTime()
+    );
+
+  /**
+   * Format Date to Indonesia Date format
+   * Example: 09 Jan 2026
+   */
+  const handleDateFormat = (date: Date) => {
+    return date.toLocaleDateString("id-ID", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    })
+  }
+
+  /**
+   * Format DateTimeLocal to Time format
+   * Example: 10:00
+   */
+  const handleTimeFormat = (date: Date): string => {
+    const pad = (num: number) => String(num).padStart(2, '0');
+    const hours = pad(date.getHours());
+    const minutes = pad(date.getMinutes());
+
+    return `${hours}:${minutes}`;
+  };
+
   return (
     <>
       <Head title="Manage Event Rundown" />
       <div className="m-5 sm:m-10 space-y-5">
+        <div>
+          <Link
+            href={project_event({
+              role: role,
+              id: id
+            })}
+            className="w-fit gap-5 flex items-center justify-start rounded-lg text-muted-foreground hover:text-accent"
+          >
+            <i className="fa-solid fa-arrow-left" />
+            <span>
+              Event Management
+            </span>
+          </Link>
+        </div>
         <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-center text-center lg:text-start">
           <div>
             <h1 className="text-3xl text-foreground font-semibold">{eventDatabase.title} Rundown</h1>
             <p className="text-muted-foreground">Kelola Event Rundown pernikahan dibawah ini</p>
           </div>
+          <span
+            className={`rounded-full px-6 py-1 text-sm font-medium capitalize text-white ${getStatusColor(eventDatabase.status)}`}
+          >
+            {eventDatabase.status}
+          </span>
         </div>
         {/* Dashboard overview */}
         <section className="space-y-4">
@@ -88,10 +149,79 @@ export default function ManageRundown({ role, id, event_id }: manageRundownProps
             </p>
           </div>
         </section>
-        {/* <EventRundownTimeline
-          items={dummyDatabase}
-          eventStatus={eventDatabase.status}
-        /> */}
+        {/* Nearest upcoming Events */}
+        <section className="rounded-xl border border-border bg-card text-center sm:text-start">
+          {/* Heading */}
+          <div className="p-5 gap-3 flex flex-col sm:flex-row items-center justify-between border-b border-border">
+            <div>
+              <h2 className="text-lg font-semibold">
+                Event Terdekat
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Jadwal berikutnya yang perlu Anda persiapkan.
+              </p>
+            </div>
+            <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+              <Clock3 className="size-4" />
+              Diurutkan berdasarkan waktu terdekat
+            </div>
+          </div>
+          {/* Appointment List */}
+          <div className="divide-y divide-border">
+            {upcomingEvents.length > 0 ? (
+              upcomingEvents.map((eventRundonw) => (
+                <div
+                  key={eventRundonw.id}
+                  className="flex flex-col gap-4 p-5 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center"
+                >
+                  {/* Date block */}
+                  <div className="flex size-14 shrink-0 flex-col items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <span className="text-xl font-bold leading-none">
+                      {new Date(eventRundonw.start_at).getDate()}
+                    </span>
+                    <span className="mt-1 text-xs uppercase">
+                      {new Date(eventRundonw.start_at).toLocaleDateString(
+                        'id-ID',
+                        { month: 'short' }
+                      )}
+                    </span>
+                  </div>
+                  {/* Event Rundown information */}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-col items-center gap-2 sm:flex-row">
+                      <h3 className="font-semibold wrap-break-word">
+                        {eventRundonw.activity_name}
+                      </h3>
+                    </div>
+                    <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                      {eventRundonw.description || 'Tidak ada deskripsi.'}
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground sm:justify-start">
+                      <span className="flex items-center gap-1.5">
+                        <CalendarDays className="size-3.5" />
+                        {handleDateFormat(new Date(eventRundonw.start_at))} - {handleDateFormat(new Date(eventRundonw.start_at))}
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <Clock3 className="size-3.5" />
+                        {handleTimeFormat(new Date(eventRundonw.start_at))} - {handleTimeFormat(new Date(eventRundonw.start_at))}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="flex flex-col items-center justify-center px-5 py-12 text-center">
+                <CalendarDays className="size-8 text-muted-foreground" />
+                <h3 className="mt-4 font-semibold">
+                  Tidak ada event terdekat
+                </h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Belum ada jadwal mendatang yang perlu ditampilkan.
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
         {/* Add Event Rundown */}
         <Button
           onClick={handleCreateWithDrawer}
@@ -130,8 +260,6 @@ export default function ManageRundown({ role, id, event_id }: manageRundownProps
                   <SelectItem value="date_oldest" className="cursor-pointer">Date (Oldest)</SelectItem>
                   <SelectItem value="start_date_asc" className="cursor-pointer">Start Date (Asc)</SelectItem>
                   <SelectItem value="start_date_desc" className="cursor-pointer">Start Date (Desc)</SelectItem>
-                  <SelectItem value="duration_asc" className="cursor-pointer">Duration (Asc)</SelectItem>
-                  <SelectItem value="duration_desc" className="cursor-pointer">Duration (Desc)</SelectItem>
                 </SelectContent>
               </Select>
             </div>

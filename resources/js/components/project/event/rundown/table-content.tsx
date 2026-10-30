@@ -35,16 +35,28 @@ export default function EventRundownTableContent({ eventRundowns, selectedIds, t
   }
 
   /**
-   * Format Date to Indonesia Date format
-   * Example: 09 Jan 2026
+   * Format DateTimeLocal to Date format
+   * Example: 29 Okt 2027
    */
-  const handleDateFormat = (date: Date) => {
+  const handleDateFormat = (date: Date): string => {
     return date.toLocaleDateString("id-ID", {
       year: "numeric",
       month: "short",
       day: "numeric",
     })
-  }
+  };
+
+  /**
+   * Format DateTimeLocal to Time format
+   * Example: 10:00
+   */
+  const handleTimeFormat = (date: Date): string => {
+    const pad = (num: number) => String(num).padStart(2, '0');
+    const hours = pad(date.getHours());
+    const minutes = pad(date.getMinutes());
+
+    return `${hours}:${minutes}`;
+  };
 
   const tableEventRundownContent = (
     { eventRundown, selectedIds, toggleSelect }: SingleEventRundownTableContentProps
@@ -97,19 +109,32 @@ export default function EventRundownTableContent({ eventRundowns, selectedIds, t
             </div>
           </td>
 
-          {/* Start Date */}
+          {/* Description */}
+          <td className="max-w-80 truncate whitespace-nowrap px-5 py-4 text-muted-foreground">
+            {eventRundown.description}
+          </td>
+
+          {/* Date */}
           <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
             <div className="flex items-center gap-2">
               <i className="fa-regular fa-calendar-days fa-fw text-xs" />
-              <span>{eventRundown.start_at ? handleDateFormat(eventRundown.start_at) : "━"}</span>
+              <span>
+                {eventRundown.start_at && eventRundown.end_at
+                  ? handleDateFormat(eventRundown.start_at) + " - " + handleDateFormat(eventRundown.end_at)
+                  : "-"}
+              </span>
             </div>
           </td>
 
-          {/* End Date */}
+          {/* Time */}
           <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
             <div className="flex items-center gap-2">
               <i className="fa-regular fa-calendar-days fa-fw text-xs" />
-              <span>{eventRundown.end_at ? handleDateFormat(eventRundown.end_at) : "━"}</span>
+              <span>
+                {eventRundown.start_at && eventRundown.end_at
+                  ? handleTimeFormat(eventRundown.start_at) + " - " + handleTimeFormat(eventRundown.end_at)
+                  : "-"}
+              </span>
             </div>
           </td>
 
