@@ -153,4 +153,4 @@ export default function Profile({
         </>
     );
 }
-Profile.layout = { breadcrumbs: [{ title: 'Profile settings', href: edit() }] };
+Profile.layout = { breadcrumbs: [{ title: 'Profile settings', href: edit({ query: { nav_origin: 'account' } }) }] };

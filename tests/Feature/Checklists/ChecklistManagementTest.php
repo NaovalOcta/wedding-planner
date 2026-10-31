@@ -181,7 +181,7 @@ test('checklist routes recheck dual role revocation unknown role and account gat
 
 test('checklist routes require authentication and verified active account', function () {
     $wedding = Wedding::factory()->create();
-    $this->get(route('weddings.checklists.index', $wedding))->assertRedirect(route('login'));
+    $this->get(route('weddings.checklists.index', $wedding))->assertRedirect(route('login.owner'));
     $user = User::factory()->unverified()->create();
     WeddingMember::factory()->owner()->create(['user_id' => $user->id, 'wedding_id' => $wedding->id]);
     $this->actingAs($user)->post(route('weddings.checklists.store', $wedding), ['title' => 'New', 'description' => 'New'])->assertRedirect(route('verification.notice'));

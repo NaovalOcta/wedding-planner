@@ -78,7 +78,7 @@ test('subsequent requests recheck removed and demoted relationships', function (
 test('account gates protect direct project and owner mutation requests', function (string $account) {
     $wedding = Wedding::factory()->create();
     if ($account === 'guest') {
-        $destination = route('login');
+        $destination = route('login.owner');
     } else {
         $user = $account === 'unverified' ? User::factory()->unverified()->create() : User::factory()->deactivatedAt()->create();
         WeddingMember::factory()->owner()->for($user)->for($wedding)->create();

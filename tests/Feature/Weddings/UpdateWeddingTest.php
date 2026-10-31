@@ -363,7 +363,7 @@ test('redirects unauthenticated guest to login without modifying wedding', funct
     $payload = weddingUpdatePayload(['wedding_name' => 'Hacked Wedding Name']);
 
     $this->put(route('weddings.update', $wedding), $payload)
-        ->assertRedirect(route('login'));
+        ->assertRedirect(route('login.owner'));
 
     expect($wedding->fresh()->wedding_name)->toBe('Protected Wedding Name');
 });

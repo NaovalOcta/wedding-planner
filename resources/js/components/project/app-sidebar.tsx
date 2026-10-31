@@ -1,0 +1,134 @@
+import { Link, usePage } from '@inertiajs/react';
+import { LayoutGrid, ListCheck, DollarSignIcon, Users, CalendarClock, User, CalendarDays, CheckCircle, Settings, CalendarRange, UserCheck } from 'lucide-react';
+import AppLogo from '@/components/project/app-logo';
+import { NavMain } from '@/components/nav-main';
+import { NavUser } from '@/components/nav-user';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarTrigger,
+  useSidebar,
+} from '@/components/ui/sidebar';
+import type { Auth, NavItem } from '@/types';
+
+type PageProps = {
+  auth: Auth;
+};
+
+export function AppSidebar() {
+  {/* Membuat AppLogo hanya muncul ketika sidebar sedang terbuka. */ }
+  const { open } = useSidebar();
+  const { auth } = usePage<PageProps>().props;
+  const { url, props } = usePage();
+  const dashboardTarget = props.navigationContext?.dashboardTarget;
+  if (!dashboardTarget) { return null; }
+
+  const mainNavItems: NavItem[] = [
+    {
+      title: 'Dashboard',
+      href: dashboardTarget,
+      icon: LayoutGrid,
+      isActive: url.split('?')[0] === dashboardTarget
+    },
+
+    // Category 1: Planning
+    {
+      title: 'Planning',
+      icon: CalendarRange,
+      isActive: ['checklist', 'budget', 'vendor', 'appointment', 'event'].some((path) => url.includes(path)),
+      items: [
+        {
+          title: 'Checklist',
+          disabled: true,
+          icon: ListCheck,
+          isActive: url.includes('checklist'),
+        },
+        {
+          title: 'Budget',
+          disabled: true,
+          icon: DollarSignIcon,
+          isActive: url.includes('budget'),
+        },
+        {
+          title: 'Vendor',
+          disabled: true,
+          icon: Users,
+          isActive: url.includes('vendor'),
+        },
+        {
+          title: 'Appointment',
+          disabled: true,
+          icon: CalendarClock,
+          isActive: url.includes('appointment'),
+        },
+        {
+          title: 'Event',
+          disabled: true,
+          icon: CalendarDays,
+          isActive: url.includes('event'),
+        },
+      ],
+    },
+    // Category 2: Guest
+    {
+      title: 'Guest',
+      icon: UserCheck,
+      isActive: ['guest', 'rsvp-manage', 'rsvp-setting'].some((path) => url.includes(path)),
+      items: [
+        {
+          title: 'Guest',
+          disabled: true,
+          icon: User,
+          isActive: url.includes('guest'),
+        },
+        {
+          title: 'RSVP',
+          disabled: true,
+          icon: CheckCircle,
+          isActive: url.includes('rsvp-manage'),
+        },
+        {
+          title: 'RSVP Setting',
+          disabled: true,
+          icon: Settings,
+          isActive: url.includes('rsvp-setting'),
+        },
+      ],
+    },
+  ];
+
+  return (
+    <Sidebar collapsible="icon" variant="inset" className="border-r-2 border-border shadow-sm">
+      <div className={`${open ? "" : "p-2"} flex items-center justify-between`}>
+        {/* SidebarHeader hanya tampil jika sidebar sedang terbuka */}
+        {open && (
+          <SidebarHeader className="overflow-hidden">
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton variant="muted" size="lg" asChild>
+                  <Link href={dashboardTarget}>
+                    <AppLogo />
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarHeader>
+        )}
+        {/* SidebarTrigger tetap dirender di luar kondisi agar selalu muncul */}
+        <SidebarTrigger className={`${open ? "-ml-1 mr-1" : "mx-auto"} hidden md:flex`} />
+      </div>
+      <SidebarContent>
+        <NavMain items={mainNavItems} />
+      </SidebarContent>
+      {/* TODO: Implement Footer Navigation */}
+      <SidebarFooter>
+        <NavUser />
+      </SidebarFooter>
+    </Sidebar>
+  );
+}

@@ -107,7 +107,7 @@ test('creates a multi-day wedding when wedding_end_date is after wedding_date', 
 test('redirects guests to login without creating a Wedding', function () {
     $payload = weddingCreationPayload();
 
-    $this->post(route('weddings.store'), $payload)->assertRedirect(route('login'));
+    $this->post(route('weddings.store'), $payload)->assertRedirect(route('login.owner'));
 
     $this->assertDatabaseMissing('weddings', ['wedding_name' => $payload['wedding_name']]);
 });
@@ -189,7 +189,7 @@ test('renders the Wedding Project route for an authorized owner', function () {
 
     $this->actingAs($user)
         ->get(route('weddings.show', $wedding))
-        ->assertInertia(fn (Assert $page) => $page->component('dashboard'));
+        ->assertInertia(fn (Assert $page) => $page->component('project/dashboard'));
 });
 
 test('returns 403 for a non-member visiting a Wedding Project route', function () {

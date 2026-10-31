@@ -103,7 +103,7 @@ test('redirects unauthenticated user trying to delete a wedding to login', funct
 
     $response = $this->delete(route('weddings.destroy', $wedding));
 
-    $response->assertRedirect(route('login'));
+    $response->assertRedirect(route('login.owner'));
 });
 
 test('blocked deletion preserves root and memberships', function () {

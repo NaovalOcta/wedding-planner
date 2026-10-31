@@ -47,7 +47,7 @@ function credentialClient(TestCase $test, string $session, string $method, strin
 
 test('ordinary guests receive native login redirects with intended destinations and no session attribution', function (string $route) {
     credentialClient($this, Str::random(40), 'get', $route)
-        ->assertRedirect(route('login'))->assertSessionMissing('status')
+        ->assertRedirect(route('login.owner'))->assertSessionMissing('status')
         ->assertSessionHas('url.intended', route($route));
 
     $this->getJson(route($route))->assertUnauthorized()->assertExactJson(['message' => 'Unauthenticated.']);
@@ -60,7 +60,7 @@ test('expired authenticated database sessions receive an honest native login red
     DB::table('sessions')->where('id', $session)->update(['last_activity' => time() - (config('session.lifetime') + 1) * 60]);
 
     credentialClient($this, $session, 'get', 'profile.edit')
-        ->assertRedirect(route('login'))->assertSessionMissing('status');
+        ->assertRedirect(route('login.owner'))->assertSessionMissing('status');
 
     $this->assertGuest();
     $this->assertModelExists($user);
@@ -87,15 +87,15 @@ test('password change revokes independent database sessions and old remember cre
     expect($user->fresh()->remember_token)->not->toBe($oldRemember);
     expect(Password::tokenExists($user->fresh(), $token))->toBeFalse();
     expect(Password::tokenExists($other->fresh(), $otherToken))->toBeTrue();
-    credentialClient($this, $sessionA, 'get', 'profile.edit')->assertRedirect(route('login'));
-    credentialClient($this, $sessionB, 'get', 'profile.edit')->assertRedirect(route('login'))->assertSessionMissing('status');
+    credentialClient($this, $sessionA, 'get', 'profile.edit')->assertRedirect(route('login.owner'));
+    credentialClient($this, $sessionB, 'get', 'profile.edit')->assertRedirect(route('login.owner'))->assertSessionMissing('status');
     credentialClient($this, $sessionC, 'get', 'profile.edit')->assertOk();
     Auth::forgetGuards();
     app('session')->forgetDrivers();
     app()->forgetInstance('session.store');
     $this->withCookie(config('session.cookie'), Str::random(40))
         ->withCookie(Auth::guard('web')->getRecallerName(), $user->id.'|'.$oldRemember.'|'.Auth::guard('web')->hashPasswordForCookie($user->password))
-        ->get(route('profile.edit'))->assertRedirect(route('login'));
+        ->get(route('profile.edit'))->assertRedirect(route('login.owner'));
     credentialClient($this, Str::random(40), 'post', 'login.store', ['email' => $user->email, 'password' => 'password'])
         ->assertSessionHasErrors('email');
     credentialClient($this, Str::random(40), 'post', 'login.store', ['email' => $user->email, 'password' => 'changed-password'])
@@ -116,8 +116,8 @@ test('reset revokes database sessions and consumes its native token once', funct
         'email' => $user->email, 'token' => $token, 'password' => 'reset-password', 'password_confirmation' => 'reset-password',
     ])->assertRedirect(route('login'));
 
-    credentialClient($this, $sessionA, 'get', 'profile.edit')->assertRedirect(route('login'));
-    credentialClient($this, $sessionB, 'get', 'profile.edit')->assertRedirect(route('login'));
+    credentialClient($this, $sessionA, 'get', 'profile.edit')->assertRedirect(route('login.owner'));
+    credentialClient($this, $sessionB, 'get', 'profile.edit')->assertRedirect(route('login.owner'));
     credentialClient($this, $sessionC, 'get', 'profile.edit')->assertOk();
     credentialClient($this, Str::random(40), 'post', 'password.update', [
         'email' => $user->email, 'token' => $token, 'password' => 'losing-password', 'password_confirmation' => 'losing-password',
@@ -129,7 +129,7 @@ test('reset revokes database sessions and consumes its native token once', funct
     app('redirect')->setSession(app('session')->driver());
     $this->withCookie(config('session.cookie'), Str::random(40))
         ->withCookie(Auth::guard('web')->getRecallerName(), $user->id.'|'.$oldRemember.'|'.Auth::guard('web')->hashPasswordForCookie($oldHash))
-        ->get(route('profile.edit'))->assertRedirect(route('login'));
+        ->get(route('profile.edit'))->assertRedirect(route('login.owner'));
 });
 
 test('failed password changes preserve independent sessions remember credentials and recovery tokens', function (string $failure) {
@@ -276,7 +276,7 @@ test('a regenerated session from an in-flight old request cannot restore access 
     $handler = new DatabaseSessionHandler(DB::connection(), 'sessions', 120, app());
     $handler->write($regenerated, $captured);
 
-    credentialClient($this, $regenerated, 'get', 'profile.edit')->assertRedirect(route('login'))->assertSessionMissing('status');
+    credentialClient($this, $regenerated, 'get', 'profile.edit')->assertRedirect(route('login.owner'))->assertSessionMissing('status');
 });
 
 test('concurrent credential requests accept only the first authorized commit', function (string $winner, string $loser, bool $failFirst, string $winningPassword) {
@@ -428,7 +428,7 @@ test('an in-flight login using the old password cannot create a usable session a
         $result = $process->wait();
         expect($result->exitCode())->toBe(0);
         expect($result->output())->toBe('302');
-        credentialClient($this, file_get_contents($sessionFile), 'get', 'profile.edit')->assertRedirect(route('login'));
+        credentialClient($this, file_get_contents($sessionFile), 'get', 'profile.edit')->assertRedirect(route('login.owner'));
     } finally {
         while (DB::transactionLevel() > 0) {
             DB::rollBack();

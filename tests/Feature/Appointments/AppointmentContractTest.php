@@ -44,7 +44,7 @@ test('recurrence store returns all occurrence assessments and explicit group del
 test('HTTP scopes guests contextual members foreign entities inactive and unverified users', function () {
     [$owner,$wedding] = appointmentContext();
     $child = Appointment::factory()->for($wedding)->create();
-    $this->get(route('weddings.appointments.index', $wedding))->assertRedirect(route('login'));
+    $this->get(route('weddings.appointments.index', $wedding))->assertRedirect(route('login.owner'));
     $member = User::factory()->create();
     WeddingMember::factory()->for($member)->for($wedding)->create();
     $this->actingAs($member)->get(route('weddings.appointments.index', $wedding))->assertOk();

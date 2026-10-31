@@ -65,9 +65,9 @@ test('guests cannot manage profile photos', function () {
     $photo = UploadedFile::fake()->image('photo.jpg');
 
     $this->put(route('profile-photo.update'), ['photo' => $photo])
-        ->assertRedirect(route('login'));
+        ->assertRedirect(route('login.owner'));
     $this->delete(route('profile-photo.destroy'))
-        ->assertRedirect(route('login'));
+        ->assertRedirect(route('login.owner'));
 });
 
 test('multipart photo upload uses the canonical put route and leaves profile information unchanged', function (): void {

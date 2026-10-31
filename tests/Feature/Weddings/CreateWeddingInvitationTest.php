@@ -245,7 +245,7 @@ test('redirects guests away from invitation creation', function () {
     $wedding = Wedding::factory()->create();
 
     $this->post(route('weddings.invitations.store', $wedding), ['email' => 'target@example.test'])
-        ->assertRedirect(route('login'));
+        ->assertRedirect(route('login.owner'));
 });
 
 test('throttles only the same owner Wedding and normalized target email combination', function () {

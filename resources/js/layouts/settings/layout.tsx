@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { Lock, User } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
 import '../../../css/settings.css';
@@ -8,14 +8,15 @@ import { useCurrentUrl } from '@/hooks/use-current-url';
 import { cn, toUrl } from '@/lib/utils';
 import { edit as profileEdit } from '@/routes/profile';
 import { edit as securityEdit } from '@/routes/security';
-import type { NavItem } from '@/types';
-
-const sidebarNavItems: NavItem[] = [
-    { title: 'Profile', href: profileEdit(), icon: User },
-    { title: 'Security', href: securityEdit(), icon: Lock },
-];
+import { navigationQuery } from '@/types/navigation';
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
+    const context = usePage().props.navigationContext;
+    const options = { query: navigationQuery(context) };
+    const sidebarNavItems = [
+        { title: 'Profile', href: profileEdit(options), icon: User },
+        { title: 'Security', href: securityEdit(options), icon: Lock },
+    ];
     const { isCurrentOrParentUrl } = useCurrentUrl();
 
     return (
@@ -43,7 +44,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                                     'text-foreground hover:bg-sidebar-accent justify-start whitespace-nowrap lg:w-full',
                                     {
                                         'bg-accent hover:bg-accent text-white hover:text-white':
-                                            isCurrentOrParentUrl(item.href),
+                                            isCurrentOrParentUrl(toUrl(item.href).split('?')[0]),
                                     },
                                 )}
                             >

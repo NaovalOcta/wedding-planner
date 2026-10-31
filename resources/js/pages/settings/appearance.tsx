@@ -20,5 +20,5 @@ export default function Appearance() {
     );
 }
 Appearance.layout = {
-    breadcrumbs: [{ title: 'Appearance settings', href: edit() }],
+    breadcrumbs: [{ title: 'Appearance settings', href: edit({ query: { nav_origin: 'account' } }) }],
 };

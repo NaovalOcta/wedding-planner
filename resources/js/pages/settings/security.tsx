@@ -10,9 +10,11 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { edit } from '@/routes/security';
 import { googleConfirmation, store, update } from '@/routes/user-password';
+import { navigationQuery } from '@/types/navigation';
 import type { SecuritySettingsProps } from '@/types/settings';
 
 export default function Security(props: SecuritySettingsProps) {
+    const navigationContext = usePage().props.navigationContext;
     const feedback = useAccountRequestFeedback();
     const passwordInput = useRef<HTMLInputElement>(null);
     const currentPasswordInput = useRef<HTMLInputElement>(null);
@@ -60,7 +62,7 @@ export default function Security(props: SecuritySettingsProps) {
                     )}
                     {feedback.failure?.unknownOutcome && (
                         <Button variant="outline" asChild>
-                            <Link href={edit()}>Reload Security settings</Link>
+                            <Link href={edit({ query: navigationQuery(navigationContext) })}>Reload Security settings</Link>
                         </Button>
                     )}
                     {feedback.cooldownActive && (
@@ -191,5 +193,5 @@ export default function Security(props: SecuritySettingsProps) {
     );
 }
 Security.layout = {
-    breadcrumbs: [{ title: 'Security settings', href: edit() }],
+    breadcrumbs: [{ title: 'Security settings', href: edit({ query: { nav_origin: 'account' } }) }],
 };

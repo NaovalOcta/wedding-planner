@@ -5,10 +5,10 @@ use Illuminate\Support\Facades\RateLimiter;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 
-test('login screen can be rendered', function () {
-    $response = $this->get(route('login'));
-
-    $response->assertOk();
+test('default login redirects to the owner entry', function () {
+    $this->get('/')->assertRedirect(route('login.owner'));
+    $this->get(route('login'))->assertRedirect(route('login.owner'));
+    $this->get(route('login.owner'))->assertOk()->assertSessionHas('authentication_entry.pending.entry', 'owner');
 });
 
 test('users can authenticate using the login screen', function () {
@@ -59,7 +59,7 @@ test('users can logout', function () {
 
     $response = $this->actingAs($user)->post(route('logout'));
 
-    $response->assertRedirect(route('login'));
+    $response->assertRedirect(route('login.owner'));
 
     $this->assertGuest();
 });
@@ -107,12 +107,13 @@ test('logout invalidates entry and transient OAuth state and renews CSRF before 
     $this->withSession([
         'google_auth_intent' => 'sensitive', 'google_sensitive_pending_user_id' => $user->id,
         'google_sensitive_confirmation_user_id' => $user->id, 'state' => 'transient-state',
-    ])->post(route('logout'))->assertRedirect(route('login'))->assertSessionMissing([
+    ])->post(route('logout'))->assertRedirect(route('login.owner'))->assertSessionMissing([
         'authentication_entry.pending', 'authentication_entry.handoff', 'google_auth_intent',
         'google_sensitive_pending_user_id', 'google_sensitive_confirmation_user_id', 'state',
     ]);
     expect(session()->token() !== $csrfToken)->toBeTrue();
     $this->assertGuest();
-    $this->get(route('dashboard'))->assertRedirect(route('login'));
-    $this->get(route('login'))->assertInertia(fn (Assert $page) => $page->where('auth.user', null));
+    $this->get(route('dashboard'))->assertRedirect(route('login.owner'));
+    $this->get(route('login.owner'))->assertInertia(fn (Assert $page) => $page->where('auth.user', null));
+    $this->get(route('login.member'))->assertSessionHas('authentication_entry.pending.entry', 'member');
 });

@@ -97,6 +97,6 @@ test('Budget Actions reauthorize revoked membership against the persisted Weddin
 
 test('Budget routes redirect guests to login', function () {
     $budget = Budget::factory()->create();
-    $this->get(route('weddings.budgets.index', $budget->wedding))->assertRedirect(route('login'));
-    $this->post(route('weddings.budgets.store', $budget->wedding), [])->assertRedirect(route('login'));
+    $this->get(route('weddings.budgets.index', $budget->wedding))->assertRedirect(route('login.owner'));
+    $this->post(route('weddings.budgets.store', $budget->wedding), [])->assertRedirect(route('login.owner'));
 });

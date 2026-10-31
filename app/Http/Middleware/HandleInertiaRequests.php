@@ -2,8 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Actions\Weddings\ResolveNavigationContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -39,6 +41,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'navigationContext' => Inertia::always(fn () => app(ResolveNavigationContext::class)->handle($request)),
             'auth' => [
                 'user' => fn () => $request->user() ? [
                     ...Arr::except($request->user()->toArray(), ['profile_photo']),

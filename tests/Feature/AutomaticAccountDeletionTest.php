@@ -235,7 +235,7 @@ test('a session for an automatically deleted account cannot open the manual fall
     $loginKey = $this->app['auth']->guard('web')->getName();
     $this->artisan('accounts:delete-expired')->assertSuccessful();
     $this->app['auth']->forgetGuards();
-    $this->withSession([$loginKey => $account->id])->get(route('account.permanent-deletion.show'))->assertRedirect(route('login'));
+    $this->withSession([$loginKey => $account->id])->get(route('account.permanent-deletion.show'))->assertRedirect(route('login.owner'));
     $this->assertGuest();
 });
 

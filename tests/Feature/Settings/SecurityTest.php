@@ -31,12 +31,12 @@ test('guests cannot change or add a local password', function () {
         'current_password' => 'password',
         'password' => 'new-password',
         'password_confirmation' => 'new-password',
-    ])->assertRedirect(route('login'));
+    ])->assertRedirect(route('login.owner'));
 
     $this->post(route('user-password.store'), [
         'password' => 'new-password',
         'password_confirmation' => 'new-password',
-    ])->assertRedirect(route('login'));
+    ])->assertRedirect(route('login.owner'));
 });
 
 test('unverified users cannot change or add a local password', function () {
@@ -186,7 +186,7 @@ test('local-password users can view security without a confirmed-password sessio
 });
 
 test('guests cannot view security', function () {
-    $this->get(route('security.edit'))->assertRedirect(route('login'));
+    $this->get(route('security.edit'))->assertRedirect(route('login.owner'));
 });
 
 test('password changes ignore a client supplied user identifier', function () {
@@ -389,7 +389,7 @@ test('an eligible Google-only user can add a local password without losing Googl
     ])->assertForbidden();
     expect(Hash::check('new-password', $user->fresh()->password))->toBeTrue();
 
-    $this->post(route('logout'))->assertRedirect(route('login'));
+    $this->post(route('logout'))->assertRedirect(route('login.owner'));
 
     $this->post(route('login.store'), [
         'email' => $user->email,

@@ -30,7 +30,7 @@ test('member login handoff navigates to invited weddings while selection authori
     $selectedId = $listing->inertiaProps('invitedWeddings.0.wedding.id');
 
     $this->get(route('invited-projects.show', $selectedId))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('dashboard')->missing('invitedWeddings'));
+        ->assertInertia(fn (Assert $page) => $page->component('project/dashboard')->missing('invitedWeddings'));
     $this->assertDatabaseHas('wedding_members', [
         'id' => $membership->id, 'user_id' => $user->id, 'wedding_id' => $wedding->id, 'role' => 'member',
     ]);
@@ -97,7 +97,7 @@ test('direct member selection renders the shared resource without a handoff', fu
     });
 
     $this->actingAs($user)->get(route('invited-projects.show', $wedding))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('dashboard')->missing('invitedWeddings'));
+        ->assertInertia(fn (Assert $page) => $page->component('project/dashboard')->missing('invitedWeddings'));
     expect($authorizationCount)->toBe(1);
 });
 

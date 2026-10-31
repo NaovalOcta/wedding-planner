@@ -115,5 +115,5 @@ test('rejects an existing membership and replayed invitation redemption', functi
 
 test('redirects guests away from invitation redemption', function () {
     $this->post(route('wedding-invitations.redeem'), ['code' => 'token'])
-        ->assertRedirect(route('login'));
+        ->assertRedirect(route('login.owner'));
 });

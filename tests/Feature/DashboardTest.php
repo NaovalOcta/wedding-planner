@@ -7,7 +7,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 test('guests are redirected to the login page', function () {
     $response = $this->get(route('dashboard'));
-    $response->assertRedirect(route('login'));
+    $response->assertRedirect(route('login.owner'));
 });
 
 test('authenticated users can visit the dashboard', function () {
@@ -55,7 +55,7 @@ test('member authentication retains handoff until the invited projects consumer'
 });
 
 test('dashboard compatibility navigation requires authentication', function () {
-    $this->get('/dashboard')->assertRedirect(route('login'));
+    $this->get('/dashboard')->assertRedirect(route('login.owner'));
     $this->actingAs(User::factory()->create())->get('/dashboard')
         ->assertRedirect('/admin/dashboard');
 });

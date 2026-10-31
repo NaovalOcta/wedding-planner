@@ -4,6 +4,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
+import WeddingProjectLayout from '@/layouts/wedding-project-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
@@ -11,14 +12,16 @@ const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 void createInertiaApp({
   title: (title) => (title ? `${title} - ${appName}` : appName),
   // Choose a main layout based of current route.tsx
-  layout: (name) => {
+  layout: (name, page) => {
+    const context = page.props.navigationContext;
+    const outer = context !== null && typeof context === 'object' && 'state' in context && context.state === 'ready' && 'origin' in context && context.origin === 'invited-projects' ? WeddingProjectLayout : AppLayout;
     switch (true) {
       case name.startsWith('auth/'):
         return AuthLayout;
       case name.startsWith('settings/'):
-        return [AppLayout, SettingsLayout];
+        return [outer, SettingsLayout];
       default:
-        return AppLayout;
+        return outer;
     }
   },
   strictMode: true,

@@ -8,6 +8,7 @@ use App\Actions\Weddings\CompleteWeddingOnboarding;
 use App\Actions\Weddings\CreateWedding;
 use App\Actions\Weddings\ListAccessibleWeddings;
 use App\Actions\Weddings\ListInvitedWeddings;
+use App\Actions\Weddings\ResolveNavigationContext;
 use App\Actions\Weddings\ResolveOwnedWedding;
 use App\Actions\Weddings\ResolveWeddingMembership;
 use App\Actions\Weddings\UpdateWedding;
@@ -58,6 +59,7 @@ class WeddingController extends Controller
 
         return Inertia::render('weddings/onboarding', [
             'weddingId' => null,
+            'onboardingTarget' => null,
             'onboardingInput' => [],
         ]);
     }
@@ -103,7 +105,9 @@ class WeddingController extends Controller
             $context->consume($request, $request->user());
         }
 
-        return Inertia::render('dashboard');
+        $request->attributes->set(ResolveNavigationContext::class, $wedding);
+
+        return Inertia::render('project/dashboard');
     }
 
     public function editOnboarding(Request $request, Wedding $wedding, AuthenticationEntryContext $context): Response
@@ -117,6 +121,7 @@ class WeddingController extends Controller
 
         return Inertia::render('weddings/onboarding', [
             'weddingId' => $wedding->id,
+            'onboardingTarget' => route('weddings.onboarding.complete', (string) $wedding->getRawOriginal('id'), false),
             'onboardingInput' => [],
         ]);
     }
@@ -162,6 +167,8 @@ class WeddingController extends Controller
         if ($context->peek($request, $request->user()) === AuthenticationEntry::Member) {
             $context->consume($request, $request->user());
         }
+
+        $request->attributes->set(ResolveNavigationContext::class, 'invited-projects');
 
         return Inertia::render('dashboard', [
             'invitedWeddings' => $weddings,

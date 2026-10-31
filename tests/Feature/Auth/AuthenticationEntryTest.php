@@ -36,6 +36,18 @@ test('manual entry authenticates through Fortify with contextual navigation', fu
     'member' => ['login.member', AuthenticationEntry::Member],
 ]);
 
+test('default login replaces a member entry before owner authentication', function () {
+    $user = User::factory()->create();
+
+    $this->get(route('login.member'))->assertSessionHas('authentication_entry.pending.entry', 'member');
+    $this->get(route('login'))->assertRedirect(route('login.owner'));
+    $this->get(route('login.owner'))->assertSessionHas('authentication_entry.pending', ['entry' => 'owner', 'user_id' => null]);
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+        ->assertRedirect(route('weddings.onboarding.create'))
+        ->assertSessionHas('authentication_entry.handoff', ['entry' => 'owner', 'user_id' => $user->id]);
+    $this->assertAuthenticatedAs($user);
+});
+
 test('invalid credentials retain pending entry for retry without handoff', function (string $route, AuthenticationEntry $entry) {
     $user = User::factory()->create();
     $this->get(route($route))->assertOk();
@@ -100,7 +112,8 @@ test('selecting another entry replaces pending', function () {
     $this->get(route('login.owner'));
     $this->get(route('login.member'))->assertSessionHas('authentication_entry.pending.entry', 'member');
     $this->get(route('login.owner'))->assertSessionHas('authentication_entry.pending.entry', 'owner');
-    $this->get(route('login'))->assertSessionMissing('authentication_entry.pending');
+    $this->get(route('login'))->assertRedirect(route('login.owner'));
+    $this->get(route('login.owner'))->assertSessionHas('authentication_entry.pending', ['entry' => 'owner', 'user_id' => null]);
 });
 
 test('selecting a new entry clears an existing handoff in the lifecycle service', function () {

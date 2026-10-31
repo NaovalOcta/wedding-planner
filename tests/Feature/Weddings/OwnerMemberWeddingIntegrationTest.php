@@ -61,7 +61,7 @@ test('the same owner and member switches authentication entries through logout w
                 ->missing('invitedWeddings'));
 
         if ($index === 0) {
-            $this->post(route('logout'))->assertRedirect(route('login'))
+            $this->post(route('logout'))->assertRedirect(route('login.owner'))
                 ->assertSessionMissing('authentication_entry.pending')
                 ->assertSessionMissing('authentication_entry.handoff');
             Auth::forgetGuards();

@@ -9,7 +9,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Socialite\Two\User as GoogleUser;
 
 test('guests cannot view the profile page', function () {
-    $this->get(route('profile.edit'))->assertRedirect(route('login'));
+    $this->get(route('profile.edit'))->assertRedirect(route('login.owner'));
 });
 
 test('profile page is displayed', function () {
@@ -23,7 +23,7 @@ test('profile page is displayed', function () {
 });
 
 test('guests cannot update profile information', function () {
-    $this->patch(route('profile.update'), [])->assertRedirect(route('login'));
+    $this->patch(route('profile.update'), [])->assertRedirect(route('login.owner'));
 });
 
 test('profile update rejects missing and invalid profile fields', function (array $input, array $errors) {

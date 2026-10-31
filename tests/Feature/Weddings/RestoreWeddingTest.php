@@ -145,7 +145,7 @@ test('redirects unauthenticated user trying to restore a wedding to login', func
 
     $response = $this->post(route('weddings.restore', $wedding));
 
-    $response->assertRedirect(route('login'));
+    $response->assertRedirect(route('login.owner'));
 });
 
 test('denies owner from restoring a non-cancelled wedding', function () {

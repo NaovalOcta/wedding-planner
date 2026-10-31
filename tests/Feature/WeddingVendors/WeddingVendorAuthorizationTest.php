@@ -84,7 +84,7 @@ test('Vendor routes inherit login email verification and active account restrict
     $wedding = Wedding::factory()->create();
     $url = route('weddings.vendors.index', $wedding);
     if ($state === 'guest') {
-        $this->get($url)->assertRedirect(route('login'));
+        $this->get($url)->assertRedirect(route('login.owner'));
     } elseif ($state === 'unverified') {
         $this->actingAs(User::factory()->unverified()->create())->get($url)->assertRedirect(route('verification.notice'));
     } else {

@@ -23,7 +23,7 @@ export function NavFooter({
         >
             <SidebarGroupContent>
                 <SidebarMenu>
-                    {items.map((item) => (
+                    {items.map((item) => item.href === undefined ? null : (
                         <SidebarMenuItem key={item.title}>
                             <SidebarMenuButton
                                 asChild

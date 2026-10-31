@@ -1,7 +1,8 @@
+import { DrawerFormProvider } from '@/hooks/use-drawer-form';
 import AppLayoutTemplate from '@/layouts/app/app-sidebar-layout';
 import type { BreadcrumbItem } from '@/types';
 
-export default function AppLayout({
+export default function ProjectLayout({
   breadcrumbs = [], // Automatic from system
   children,         // Automatic from system
 }: {
@@ -10,7 +11,9 @@ export default function AppLayout({
 }) {
   return (
     <AppLayoutTemplate breadcrumbs={breadcrumbs}>
-      {children}
+      <DrawerFormProvider>
+        {children}
+      </DrawerFormProvider>
     </AppLayoutTemplate>
   );
 }
