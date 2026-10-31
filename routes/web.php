@@ -41,7 +41,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
   Route::delete('/admin/manage-project/delete/{id}', [WeddingProjectsController::class, 'delete'])->name('admin.manage_project.delete');
 
   // DASHBOARD PROJECT
-  Route::inertia('/admin/project/1/dashboard', 'project/dashboard')->name('dashboard');
+  Route::inertia('/admin/project/1/dashboard', 'project/dashboard/dashboard-manage')->name('dashboard');
   Route::get('/{role}/project/{id}/dashboard/', [DashboardController::class, 'show'])->name('project.dashboard');
 
   // CHECKLIST

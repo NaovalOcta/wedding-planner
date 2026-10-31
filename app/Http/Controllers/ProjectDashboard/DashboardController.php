@@ -14,7 +14,7 @@ class DashboardController extends Controller
    */
   public function show(Request $request, $role, $id): Response
   {
-    return Inertia::render('project/dashboard', [
+    return Inertia::render('project/dashboard/dashboard-manage', [
       "role" => $role,
       "id" => $id,
     ]);

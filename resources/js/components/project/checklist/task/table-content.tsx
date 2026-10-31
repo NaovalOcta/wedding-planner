@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
 import { TaskItem } from "@/types/project/task";
 import TaskForm from "@/components/project/checklist/task/task-form";
+import { Badge } from "@/components/ui/badge";
 
 export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: TaskTableContentProps) {
   // Check if User is Admin
@@ -14,17 +15,21 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
   // Used as global state to open drawer for all components
   const { open } = useDrawerForm();
 
-  const getStatusColor = (status: string) => {
+  /**
+   * Get Wedding Status Badge
+   */
+  const getStatusBadge = (status: string) => {
+    const baseBadgeStyle = "w-full px-5 text-white text-xs";
+
     switch (status) {
       case 'todo':
-        return 'bg-card-tag-todo'
+        return <Badge className={`${baseBadgeStyle} bg-stone-500 capitalize`}>{status}</Badge>;
       case 'completed':
-        return 'bg-card-tag-completed';
+        return <Badge className={`${baseBadgeStyle} bg-emerald-500 capitalize`}>{status}</Badge>;
       case 'canceled':
-        return 'bg-card-tag-canceled';
-      case 'in progress':
+        return <Badge className={`${baseBadgeStyle} bg-red-500 capitalize`}>{status}</Badge>;
       default:
-        return 'bg-card-tag-in-progress';
+        return <Badge className={`${baseBadgeStyle} bg-blue-500 capitalize`}>{status}</Badge>;
     }
   };
 
@@ -77,7 +82,7 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
   ) => {
     return (
       <>
-        {/* Baris Task */}
+        {/* Task Row */}
         <tr
           key={task.task_id}
           className={
@@ -91,7 +96,7 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
               onChange={() => toggleSelect(Number(task.task_id))}
             />
           </td>
-          {/* Nama task */}
+          {/* Name Task */}
           <td className="group max-w-45 truncate whitespace-nowrap px-5 py-4 font-semibold cursor-pointer">
             <div className="gap-5 flex flex-row justify-between items-center">
               {/* Title */}
@@ -123,16 +128,14 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
             </div>
           </td>
 
-          {/* Deskripsi */}
+          {/* Description */}
           <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground">
             {task.description || "━"}
           </td>
 
           {/* Status */}
           <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground ">
-            <div className={`py-0.5 gap-2 flex items-center justify-center text-white rounded-sm capitalize ${getStatusColor(task.status || "todo")}`}>
-              {task.status}
-            </div>
+            {getStatusBadge(task.status || "todo")}
           </td>
 
           {/* Priority */}
@@ -143,15 +146,7 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
             </span>
           </td>
 
-          {/* Tanggal Dibuat */}
-          <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
-            <div className="flex items-center gap-2">
-              <i className="fa-regular fa-calendar-days fa-fw text-xs" />
-              <span>{task.created_at ? handleDateFormat(task.created_at) : "━"}</span>
-            </div>
-          </td>
-
-          {/* Tanggal Deadline */}
+          {/* Due Date */}
           <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
             <div className="flex items-center gap-2">
               <i className="fa-regular fa-calendar-days fa-fw text-xs" />
@@ -159,11 +154,19 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
             </div>
           </td>
 
-          {/* Tanggal Diselesaikan */}
+          {/* Completed Date */}
           <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
             <div className="flex items-center gap-2">
               <i className="fa-regular fa-calendar-days fa-fw text-xs" />
               <span>{task.completed_at ? handleDateFormat(task.completed_at) : "━"}</span>
+            </div>
+          </td>
+
+          {/* Created Date */}
+          <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <i className="fa-regular fa-calendar-days fa-fw text-xs" />
+              <span>{task.created_at ? handleDateFormat(task.created_at) : "━"}</span>
             </div>
           </td>
         </tr>
