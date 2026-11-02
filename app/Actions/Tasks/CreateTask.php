@@ -21,6 +21,9 @@ class CreateTask
             if ($checklistId !== null && $parent->checklists()->whereKey($checklistId)->lockForUpdate()->first() === null) {
                 throw ValidationException::withMessages(['checklist_id' => __('The selected checklist id is invalid.')]);
             }
+            if ($checklistId !== null) {
+                (new EnsureChecklistCapacity)->handle($parent, $checklistId);
+            }
             $task = $parent->tasks()->make($validatedData);
             $task->completed_at = null;
             $task->save();

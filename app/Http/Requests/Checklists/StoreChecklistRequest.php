@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests\Checklists;
 
+use App\Actions\Tasks\ParseChecklistTaskIdentifier;
 use App\Concerns\ChecklistValidationRules;
 use App\Models\Checklist;
 use App\Models\Wedding;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreChecklistRequest extends FormRequest
@@ -13,6 +15,17 @@ class StoreChecklistRequest extends FormRequest
 
     public function authorize(): bool
     {
+        foreach (['wedding'] as $key) {
+            $bound = $this->route($key);
+            if (! $bound instanceof Model) {
+                return false;
+            }
+            try {
+                (new ParseChecklistTaskIdentifier)->modelKey($bound);
+            } catch (\InvalidArgumentException) {
+                abort(404);
+            }
+        }
         $wedding = $this->route('wedding');
 
         return $wedding instanceof Wedding && (bool) $this->user()?->can('create', [Checklist::class, $wedding]);

@@ -33,14 +33,14 @@ test('owner and member read only target wedding tasks and checklist choices', fu
     $task = Task::factory()->grouped($checklist)->create();
     Task::factory()->create();
     $this->actingAs($user)->get(route('weddings.tasks.index', $wedding))
-        ->assertInertia(fn (Assert $page) => $page->component('tasks/index', false)
-            ->has('tasks', 1)->where('tasks.0.id', $task->id)->has('checklists', 1)
-            ->where('checklists.0.id', $checklist->id)->where('checklists.0.title', $checklist->title)
-            ->missing('checklists.0.name')->where('permissions.create', $role === 'owner'));
+        ->assertInertia(fn (Assert $page) => $page->component('project/checklist/task-manage')
+            ->has('tasks', 1)->where('tasks.0.id', (string) $task->id)->has('checklists', 1)
+            ->where('checklists.0.id', (string) $checklist->id)->where('checklists.0.title', $checklist->title)
+            ->missing('checklists.0.name')->where('permissions.createTask', $role === 'owner'));
     $this->get(route('weddings.tasks.show', [$wedding, $task]))
-        ->assertInertia(fn (Assert $page) => $page->component('tasks/show', false)
-            ->where('task.id', $task->id)->where('permissions.update', $role === 'owner')
-            ->where('checklists.0.title', $checklist->title)->missing('checklists.0.name'));
+        ->assertRedirect(route('weddings.tasks.index', $wedding));
+    $this->get(route('weddings.tasks.index', $wedding))->assertInertia(fn (Assert $page) => $page
+        ->where('tasks.0.permissions.update', $role === 'owner')->where('checklists.0.title', $checklist->title)->missing('checklists.0.name'));
 })->with(['owner', 'member']);
 
 test('owner creates standalone and grouped tasks with manual status and priority', function (?string $status, string $priority, bool $grouped) {
@@ -176,7 +176,7 @@ test('task routes enforce cancelled and deleted parent access', function (string
         if ($deleted) {
             $response->assertNotFound();
         } elseif ($role === 'owner') {
-            $response->assertOk();
+            $operation === 'show' ? $response->assertRedirect(route('weddings.tasks.index', $wedding)) : $response->assertOk();
         } else {
             $response->assertForbidden();
         }
@@ -203,7 +203,7 @@ test('task routes recheck dual role revocation unknown role and account gates', 
     $resource = Task::factory()->for($joined)->create();
     $this->actingAs($user)->post(route('weddings.tasks.store', $owned), taskInput())->assertSessionHasNoErrors();
     $this->post(route('weddings.tasks.store', $joined), taskInput())->assertForbidden();
-    $this->get(route('weddings.tasks.show', [$joined, $resource]))->assertOk();
+    $this->get(route('weddings.tasks.show', [$joined, $resource]))->assertRedirect(route('weddings.tasks.index', $joined));
     $membership->delete();
     $this->get(route('weddings.tasks.show', [$joined, $resource]))->assertForbidden();
     WeddingMember::factory()->create(['user_id' => $user->id, 'wedding_id' => $joined->id, 'role' => 'unknown']);

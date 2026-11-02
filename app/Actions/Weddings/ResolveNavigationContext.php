@@ -11,7 +11,7 @@ class ResolveNavigationContext
     public function __construct(private ResolveWeddingMembership $resolveWeddingMembership) {}
 
     /**
-     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string}|null
+     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string}|null
      */
     public function handle(Request $request): ?array
     {
@@ -125,19 +125,19 @@ class ResolveNavigationContext
     }
 
     /**
-     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string}
+     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string}
      */
     private function account(string $state, bool $fallback = true): array
     {
         return [
             'state' => $state, 'origin' => 'account', 'weddingId' => null,
-            'dashboardTarget' => null, 'returnTarget' => null,
+            'dashboardTarget' => null, 'returnTarget' => null, 'checklistTarget' => null,
             'fallbackTarget' => $fallback ? route('dashboard', absolute: false) : null,
         ];
     }
 
     /**
-     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string}
+     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string}
      */
     private function readyWedding(string $id): array
     {
@@ -146,11 +146,12 @@ class ResolveNavigationContext
         return [
             'state' => 'ready', 'origin' => 'wedding-dashboard', 'weddingId' => $id,
             'dashboardTarget' => $target, 'returnTarget' => $target, 'fallbackTarget' => null,
+            'checklistTarget' => route('weddings.checklists.index', $id, false),
         ];
     }
 
     /**
-     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string}
+     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string}
      */
     private function invited(): array
     {
@@ -158,7 +159,7 @@ class ResolveNavigationContext
 
         return [
             'state' => 'ready', 'origin' => 'invited-projects', 'weddingId' => null,
-            'dashboardTarget' => null, 'returnTarget' => $target, 'fallbackTarget' => $target,
+            'dashboardTarget' => null, 'returnTarget' => $target, 'fallbackTarget' => $target, 'checklistTarget' => null,
         ];
     }
 }

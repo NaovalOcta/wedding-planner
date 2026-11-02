@@ -23,6 +23,9 @@ class UpdateTask
                 throw ValidationException::withMessages(['checklist_id' => __('The selected checklist id is invalid.')]);
             }
             $lockedTask = $parent->tasks()->whereKey($task->id)->lockForUpdate()->firstOrFail();
+            if ($checklistId !== null && $checklistId !== $lockedTask->checklist_id) {
+                (new EnsureChecklistCapacity)->handle($parent, $checklistId);
+            }
             $newStatus = $validatedData['status'] ?? $lockedTask->status;
             if ($lockedTask->status !== 'completed' && $newStatus === 'completed') {
                 $lockedTask->completed_at = now();

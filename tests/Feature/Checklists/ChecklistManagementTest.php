@@ -23,15 +23,15 @@ test('owner and member read scoped checklist props and current task counts', fun
     Checklist::factory()->create();
 
     $this->actingAs($user)->get(route('weddings.checklists.index', $wedding))
-        ->assertInertia(fn (Assert $page) => $page->component('checklists/index', false)
-            ->has('checklists', 1)->where('checklists.0.id', $checklist->id)
+        ->assertInertia(fn (Assert $page) => $page->component('project/checklist/checklist-manage')
+            ->has('checklists', 1)->where('checklists.0.id', (string) $checklist->id)
             ->where('checklists.0.title', $checklist->title)->missing('checklists.0.name')
-            ->where('checklists.0.tasks_count', 2)->where('permissions.create', $role === 'owner'));
+            ->where('checklists.0.tasks_count', 2)->where('permissions.createChecklist', $role === 'owner'));
     $this->get(route('weddings.checklists.show', [$wedding, $checklist]))
-        ->assertInertia(fn (Assert $page) => $page->component('checklists/show', false)
-            ->where('checklist.id', $checklist->id)->where('checklist.tasks_count', 2)
-            ->where('checklist.title', $checklist->title)->missing('checklist.name')
-            ->where('permissions.delete', $role === 'owner'));
+        ->assertInertia(fn (Assert $page) => $page->component('project/checklist/checklist-manage')
+            ->where('checklists.0.id', (string) $checklist->id)->where('checklists.0.tasks_count', 2)
+            ->where('checklists.0.title', $checklist->title)->missing('checklists.0.name')
+            ->where('checklists.0.permissions.delete', $role === 'owner'));
 })->with(['owner', 'member']);
 
 test('owner creates updates and deletes an empty checklist', function () {

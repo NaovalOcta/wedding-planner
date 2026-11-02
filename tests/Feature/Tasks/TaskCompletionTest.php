@@ -46,7 +46,7 @@ test('completed same status and omitted status edits preserve timestamps includi
         'title' => 'Edited', 'description' => 'Edited', 'due_date' => '2020-01-01', 'priority' => 'high', 'checklist_id' => $checklist->id,
     ])->assertSessionHasNoErrors();
     $this->assertDatabaseHas('tasks', ['id' => $task->id, 'status' => 'completed', 'priority' => 'high', 'completed_at' => $timestamp, 'checklist_id' => $checklist->id]);
-    $this->get(route('weddings.tasks.show', [$wedding, $task]))->assertOk();
+    $this->get(route('weddings.tasks.show', [$wedding, $task]))->assertRedirect(route('weddings.tasks.index', $wedding));
     $this->assertDatabaseHas('tasks', ['id' => $task->id, 'completed_at' => $timestamp]);
 })->with([null, '2026-10-01 11:00:00']);
 

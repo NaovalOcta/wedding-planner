@@ -1,4 +1,4 @@
-import { ReactNode, useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { PanelLeftClose } from "lucide-react";
 import { DrawerFormProps } from "@/types/project/ui/drawer-form";
@@ -9,16 +9,33 @@ export default function DrawerForm({
   title,
   description,
   children,
+  guarded = false,
 }: DrawerFormProps) {
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!isOpen || !guarded) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const focusable = () => [...(panel.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex="0"]') ?? [])].filter(element => element.offsetParent !== null);
+    focusable()[0]?.focus();
+    const trap = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const items = focusable(), first = items[0], last = items.at(-1);
+      if (!first) { event.preventDefault(); return; }
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', trap);
+    return () => { document.removeEventListener('keydown', trap); previous?.focus(); };
+  }, [isOpen, guarded]);
   /* ----- close on ESC ----- */
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (isOpen && e.key === "Escape") onClose();
     };
 
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [onClose]);
+  }, [onClose, isOpen]);
 
   return (
     <>
@@ -34,6 +51,9 @@ export default function DrawerForm({
 
       {/* ---- drawer (slide‑in from right) ---- */}
       <aside
+        ref={panel}
+        inert={!isOpen ? true : undefined}
+        aria-hidden={!isOpen ? true : undefined}
         className={`
           fixed inset-y-0 right-0 z-50 w-full max-w-md
           bg-card shadow-2xl

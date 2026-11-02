@@ -38,8 +38,8 @@ test('authentication entry preserves contextual Budget and Checklist permissions
 
     $this->get(route('weddings.budgets.show', [$joined, $budget]))
         ->assertInertia(fn (Assert $page) => $page->component('budgets/show', false)->where('budget.permissions.update', false));
-    $this->get(route('weddings.tasks.show', [$joined, $task]))
-        ->assertInertia(fn (Assert $page) => $page->component('tasks/show', false)->where('permissions.update', false));
+    $this->get(route('weddings.tasks.show', [$joined, $task]))->assertRedirect(route('weddings.tasks.index', $joined));
+    $this->get(route('weddings.tasks.index', $joined))->assertInertia(fn (Assert $page) => $page->component('project/checklist/task-manage')->where('tasks.0.permissions.update', false));
     $this->patch(route('weddings.budgets.update', [$joined, $budget]), ['name' => 'Forged'])->assertForbidden();
     $this->patch(route('weddings.checklists.update', [$joined, $checklist]), ['title' => 'Forged'])->assertForbidden();
     $this->patch(route('weddings.tasks.update', [$joined, $task]), ['title' => 'Forged'])->assertForbidden();
@@ -68,7 +68,7 @@ test('membership leave or revocation immediately removes Budget and Task access 
     $checklist = Checklist::factory()->for($joined)->create();
     $task = Task::factory()->grouped($checklist)->create();
     $this->actingAs($user)->get(route('weddings.budgets.show', [$joined, $budget]))->assertOk();
-    $this->get(route('weddings.tasks.show', [$joined, $task]))->assertOk();
+    $this->get(route('weddings.tasks.show', [$joined, $task]))->assertRedirect(route('weddings.tasks.index', $joined));
 
     if ($leave) {
         $this->delete(route('weddings.membership.destroy', $joined))->assertRedirect();
