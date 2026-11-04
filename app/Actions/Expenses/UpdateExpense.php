@@ -33,6 +33,7 @@ class UpdateExpense
             $expense = $budget->expenses()->lockForUpdate()->findOrFail($persisted->id);
             Gate::forUser($user)->authorize('update', $expense);
             $data = Validator::make($this->normalizeExpenseInput($data), $this->expenseRules($wedding, true, $expense, $data))->validate();
+            $this->validatePaymentPair($data, $expense);
             Validator::make($this->normalizeExpenseInput(['description' => $data['description'] ?? $expense->description]),
                 ['description' => ['required', 'string']])->validate();
             if ($expense->wedding_vendor_id !== null) {
@@ -45,7 +46,7 @@ class UpdateExpense
                 }
                 $expense->weddingVendor()->associate($vendor);
             }
-            $expense->fill(Arr::only($data, ['vendor_name', 'amount', 'expense_date', 'description', 'notes']));
+            $expense->fill(Arr::only($data, ['vendor_name', 'amount', 'paid_amount', 'expense_date', 'description', 'notes']));
             if (! $expense->save()) {
                 throw new RuntimeException('Expense could not be saved.');
             }

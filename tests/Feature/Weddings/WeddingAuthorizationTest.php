@@ -309,7 +309,7 @@ test('discovered wedding policy protects the common resource', function (?string
     if ($allowed && $role === 'owner') {
         $response->assertRedirect(route('weddings.onboarding.edit', $wedding));
     } elseif ($allowed) {
-        $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('dashboard'));
+        $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('project/dashboard'));
     } else {
         $response->assertForbidden();
     }
@@ -352,7 +352,7 @@ test('wedding access uses the current relationship regardless of authentication 
     }
 
     $this->get(route($route, $memberWedding))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('dashboard'));
+        ->assertInertia(fn (Assert $page) => $page->component('project/dashboard'));
     $this->get(route($route, [
         'wedding' => $unrelatedWedding->id,
         'wedding_id' => $memberWedding->id,

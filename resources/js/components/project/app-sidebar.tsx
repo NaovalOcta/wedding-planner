@@ -1,3 +1,4 @@
+import { index as budgetIndex } from '@/actions/App/Http/Controllers/BudgetController';
 import { Link, usePage } from '@inertiajs/react';
 import { LayoutGrid, ListCheck, DollarSignIcon, Users, CalendarClock, User, CalendarDays, CheckCircle, Settings, CalendarRange, UserCheck } from 'lucide-react';
 import AppLogo from '@/components/project/app-logo';
@@ -14,16 +15,12 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
-import type { Auth, NavItem } from '@/types';
+import type { NavItem } from '@/types';
 
-type PageProps = {
-  auth: Auth;
-};
 
 export function AppSidebar() {
   {/* Membuat AppLogo hanya muncul ketika sidebar sedang terbuka. */ }
   const { open } = useSidebar();
-  const { auth } = usePage<PageProps>().props;
   const { url, props } = usePage();
   const dashboardTarget = props.navigationContext?.dashboardTarget;
   if (!dashboardTarget) { return null; }
@@ -50,7 +47,8 @@ export function AppSidebar() {
         },
         {
           title: 'Budget',
-          disabled: true,
+          href: props.navigationContext?.state === 'ready' && props.navigationContext.weddingId ? budgetIndex.url({ wedding: props.navigationContext.weddingId }) : undefined,
+          disabled: props.navigationContext?.state !== 'ready' || !props.navigationContext.weddingId,
           icon: DollarSignIcon,
           isActive: url.includes('budget'),
         },

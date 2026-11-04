@@ -228,7 +228,7 @@ test('does not add unapproved financial columns', function () {
     $expectedColumns = [
         'budget_categories' => ['id', 'name', 'wedding_id', 'category_scope_id'],
         'budgets' => ['id', 'wedding_id', 'budget_category_id', 'estimated_amount', 'currency', 'name', 'notes'],
-        'expenses' => ['id', 'budget_id', 'vendor_name', 'description', 'notes', 'amount', 'expense_date', 'payment_status', 'wedding_vendor_id'],
+        'expenses' => ['id', 'budget_id', 'vendor_name', 'description', 'notes', 'amount', 'expense_date', 'payment_status', 'wedding_vendor_id', 'paid_amount'],
     ];
 
     foreach ($expectedColumns as $table => $columns) {

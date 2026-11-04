@@ -3,13 +3,25 @@
 namespace App\Http\Middleware;
 
 use App\Actions\Weddings\ResolveNavigationContext;
+use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Inertia\Inertia;
 use Inertia\Middleware;
+use Symfony\Component\HttpFoundation\Response;
 
 class HandleInertiaRequests extends Middleware
 {
+    public function handle(Request $request, Closure $next): Response
+    {
+        $response = parent::handle($request, $next);
+        if ($request->routeIs('weddings.budgets.show') && ! $request->header('X-Inertia') && $request->wantsJson()) {
+            $response->setVary('Accept', false);
+        }
+
+        return $response;
+    }
+
     /**
      * The root template that's loaded on the first page visit.
      *

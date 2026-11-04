@@ -12,7 +12,7 @@ export default function Appearance() {
                 <Heading
                     variant="small"
                     title="Appearance settings"
-                    description="Update the appearance settings for your account"
+                    description="Aplikasi menggunakan tampilan terang."
                 />
                 <AppearanceTabs />
             </div>
@@ -20,5 +20,10 @@ export default function Appearance() {
     );
 }
 Appearance.layout = {
-    breadcrumbs: [{ title: 'Appearance settings', href: edit({ query: { nav_origin: 'account' } }) }],
+    breadcrumbs: [
+        {
+            title: 'Appearance settings',
+            href: edit({ query: { nav_origin: 'account' } }),
+        },
+    ],
 };

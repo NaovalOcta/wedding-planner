@@ -31,7 +31,7 @@ test('Vendor creates shared inline categories on create and update without autom
     expect($vendor->budgetCategory->name)->toBe('Tenda');
     $this->assertDatabaseCount('budgets', 0);
     $this->actingAs($user)->get(route('weddings.budgets.index', $wedding))->assertInertia(fn (Assert $page) => $page
-        ->component('budgets/index', false)->has('availableCategories', 2));
+        ->component('project/budget/budget-manage')->has('availableCategories', 2));
 });
 
 test('inline category and Vendor roll back together on failed create or update', function (bool $updating) {
@@ -64,7 +64,7 @@ test('category deletion refuses any Vendor reference including foreign corruptio
     $this->assertModelExists($category);
     $this->assertModelExists($vendor);
     $this->actingAs($user)->get(route('weddings.budgets.index', $wedding))->assertInertia(fn (Assert $page) => $page
-        ->component('budgets/index', false)->where('availableCategories.0.permissions.delete', false));
+        ->component('project/budget/budget-manage')->where('availableCategories.0.permissions.delete', false));
 })->with(['same Wedding' => [false], 'corrupt foreign reference' => [true]]);
 
 test('Vendor category selection rejects foreign scope conflicting input and duplicate shared names', function () {

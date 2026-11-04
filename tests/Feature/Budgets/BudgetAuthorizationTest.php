@@ -42,9 +42,9 @@ test('Member can read Budget props but every Budget and category mutation is den
     $category = BudgetCategory::factory()->custom($wedding)->create();
     $budget = Budget::factory()->for($wedding)->for($category)->create();
     $this->actingAs($user)->get(route('weddings.budgets.index', $wedding))->assertInertia(fn (Assert $page) => $page
-        ->component('budgets/index', false)->where('permissions.create_budget', false));
+        ->component('project/budget/budget-manage')->where('permissions.create_budget', false));
     $this->get(route('weddings.budgets.show', [$wedding, $budget]))->assertInertia(fn (Assert $page) => $page
-        ->component('budgets/show', false)->where('budget.permissions.update', false));
+        ->component('project/budget/budget-manage')->where('budget.permissions.update', false));
     $this->post(route('weddings.budgets.store', $wedding), ['role' => 'owner'])->assertForbidden();
     $this->patch(route('weddings.budgets.update', [$wedding, $budget]), ['name' => 'Forged'])->assertForbidden();
     $this->delete(route('weddings.budgets.destroy', [$wedding, $budget]))->assertForbidden();

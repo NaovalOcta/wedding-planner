@@ -1,206 +1,315 @@
-import { Button } from "@/components/ui/button";
-import { BudgetItem, BudgetExpenseItem } from "@/types/project/budget";
-import { dummyBudgetPayments } from "@/dummy_data/budget";
-import { Plus, PenBoxIcon, Trash2Icon, Wallet, Receipt } from "lucide-react";
-import ExpensesForm from "@/components/project/budget/expenses-form";
-import { useDrawerForm } from "@/hooks/use-drawer-form";
+import { Button } from '@/components/ui/button';
+import type {
+    BudgetDTO,
+    ExpenseDTO,
+    BudgetPageProps,
+} from '@/types/project/budget';
+import { Plus, PenBoxIcon, Trash2Icon, Wallet, Receipt } from 'lucide-react';
+import ExpensesForm from '@/components/project/budget/expenses-form';
+import { useDrawerForm } from '@/hooks/use-drawer-form';
+import { useRef, useState } from 'react';
+import { router, usePage } from '@inertiajs/react';
+import { destroy } from '@/actions/App/Http/Controllers/ExpenseController';
+import { displayDate, formatMoney } from '@/lib/budget';
+import type { ExpenseEntry } from '@/hooks/use-budget-expenses';
 
 interface DropdownExpenseProps {
-  budget: BudgetItem;
-  isExpanded: boolean;
-  payments?: BudgetExpenseItem[];
+    budget: BudgetDTO;
+    isExpanded: boolean;
+    entry?: ExpenseEntry;
+    retry: () => void;
+    pending: boolean;
+    onPendingChange: (value: boolean) => void;
 }
 
 export default function DropdownExpense({
-  budget,
-  isExpanded,
-  payments = dummyBudgetPayments,
+    budget,
+    isExpanded,
+    entry,
+    retry,
+    pending,
+    onPendingChange,
 }: DropdownExpenseProps) {
-  if (!isExpanded) return null;
-  // Used as global state to open drawer for all components
-  const { open } = useDrawerForm();
-  // Total Paid Calculation
-  const totalPaid = budget.total_paid
-    ?? payments.reduce(
-      (sum, p) =>
-        sum + p.amount,
-      0
-    );
-  // Remaining Amount Calculation
-  const remainingAmount = budget.remaining_amount
-    ?? Math.max(
-      0,
-      budget.estimated_amount - totalPaid
-    );
+    const { open } = useDrawerForm();
+    const { weddingId } = usePage<BudgetPageProps>().props;
+    const [error, setError] = useState('');
+    const deleting = useRef(false);
+    const payments =
+        entry?.status === 'success' ? (entry.data?.expenses ?? []) : [];
+    const canCreate =
+        entry?.status === 'success' &&
+        entry.data?.permissions.create_expense &&
+        budget.permissions.update;
+    const handleDelete = (expense: ExpenseDTO) => {
+        if (
+            pending ||
+            deleting.current ||
+            !expense.permissions.delete ||
+            !budget.permissions.update
+        )
+            return;
+        if (
+            !window.confirm(
+                'Hapus pengeluaran ini? Budget tetap dipertahankan.',
+            )
+        )
+            return;
+        deleting.current = true;
+        onPendingChange(true);
+        setError('');
+        router.delete(
+            destroy.url({
+                wedding: weddingId,
+                budget: budget.id,
+                expense: expense.id,
+            }),
+            {
+                preserveState: true,
+                preserveScroll: true,
+                onError: (errors) => setError(Object.values(errors).join(' ')),
+                onFinish: () => {
+                    deleting.current = false;
+                    onPendingChange(false);
+                },
+            },
+        );
+    };
+    const handleCreateExpenseForm = () => {
+        if (!canCreate || pending) return;
+        open({
+            title: 'Create New Expenses',
+            description:
+                'Silahkan lengkapi data dibawah untuk membuat pengeluaran baru',
+            guarded: true,
+            scopeKey: weddingId,
+            render: (controls) => (
+                <ExpensesForm {...controls} budget={budget} />
+            ),
+        });
+    };
+    const handleEditExpenseForm = (expense: ExpenseDTO) => {
+        if (
+            !expense.permissions.update ||
+            !budget.permissions.update ||
+            pending
+        )
+            return;
+        open({
+            title: expense.vendor_name ?? expense.description,
+            description:
+                'Silahkan lengkapi data dibawah untuk mengedit pengeluaran',
+            guarded: true,
+            scopeKey: weddingId,
+            render: (controls) => (
+                <ExpensesForm {...controls} budget={budget} expense={expense} />
+            ),
+        });
+    };
+    if (!isExpanded) return null;
+    return (
+        <tr className="border-border bg-muted/20 border-b transition-all">
+            <td colSpan={8} className="p-4 sm:p-6">
+                <div className="border-border bg-card flex flex-col justify-between gap-5 rounded-lg border p-5 shadow-xs">
+                    {/* Expenses Summary Section */}
+                    <div className="flex w-full flex-row items-center md:flex-col md:items-start">
+                        {/* Header */}
+                        <h4 className="mb-6 text-base font-bold">
+                            Ringkasan Pembayaran
+                        </h4>
+                        {/* Detail Summary */}
+                        <div className="grid w-full grid-cols-1 gap-4">
+                            {/* Total Paid */}
+                            <div className="border-border bg-muted/30 flex w-full items-center gap-3.5 rounded-lg border p-4">
+                                <div className="flex size-10 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                    <Wallet className="size-5" />
+                                </div>
+                                <div>
+                                    <p className="text-muted-foreground text-xs font-medium">
+                                        Total Pembayaran
+                                    </p>
+                                    <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
+                                        {formatMoney(budget.total_paid_amount)}
+                                    </p>
+                                </div>
+                            </div>
+                            {/* Remaining Amount */}
+                            <div className="border-border bg-muted/30 flex w-full items-center gap-3.5 rounded-lg border p-4">
+                                <div className="flex size-10 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400">
+                                    <Receipt className="size-5" />
+                                </div>
+                                <div>
+                                    <p className="text-muted-foreground text-xs font-medium">
+                                        Sisa Pembayaran
+                                    </p>
+                                    <p className="text-lg font-bold text-rose-600 dark:text-rose-400">
+                                        {formatMoney(budget.remaining_payment)}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
 
-  // Used to delete budget
-  const handleDelete = (id: number) => {
-    if (window.confirm("Apakah kamu yakin ingin menghapus data ini?")) {
-      // TODO: Panggil router.delete() Inertia
-    }
-  };
-
-  // Handle Create Expense Form with Drawer
-  const handleCreateExpenseForm = (): void => {
-    open<BudgetExpenseItem>({
-      title: 'Create New Expenses',
-      description: 'Silahkan lengkapi data dibawah untuk membuat pengeluaran baru',
-      render: ({ close }) => (
-        <ExpensesForm
-          close={close}
-        />
-      )
-    })
-  }
-
-  // Handle Edit Budget Expense Form with Drawer
-  const handleEditExpenseForm = (expense: BudgetExpenseItem): void => {
-    open<BudgetExpenseItem>({
-      title: expense.vendor_name,
-      description: 'Silahkan lengkapi data dibawah untuk mengedit pengeluaran',
-      render: ({ close }) => (
-        <ExpensesForm
-          close={close}
-          expense={expense}
-        />
-      )
-    })
-  }
-
-  return (
-    <tr className="border-b border-border bg-muted/20 transition-all">
-      <td colSpan={8} className="p-4 sm:p-6">
-        <div className="p-5 gap-5 flex flex-col  justify-between rounded-lg border border-border bg-card shadow-xs">
-          {/* Expenses Summary Section */}
-          <div className="w-full flex flex-row md:flex-col items-center md:items-start">
-            {/* Header */}
-            <h4 className="mb-6 text-base font-bold">
-              Ringkasan Pembayaran
-            </h4>
-            {/* Detail Summary */}
-            <div className="w-full gap-4 grid grid-cols-1">
-              {/* Total Paid */}
-              <div className="w-full flex items-center gap-3.5 rounded-lg border border-border bg-muted/30 p-4">
-                <div className="flex size-10 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                  <Wallet className="size-5" />
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground font-medium">Total Pembayaran</p>
-                  <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
-                    Rp {totalPaid.toLocaleString("id-ID")}
-                  </p>
-                </div>
-              </div>
-              {/* Remaining Amount */}
-              <div className="w-full flex items-center gap-3.5 rounded-lg border border-border bg-muted/30 p-4">
-                <div className="flex size-10 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400">
-                  <Receipt className="size-5" />
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground font-medium">Jumlah Tersisa</p>
-                  <p className="text-lg font-bold text-rose-600 dark:text-rose-400">
-                    Rp {remainingAmount.toLocaleString("id-ID")}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="w-full space-y-5">
-            {/* Header & Add Payment Button */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h4 className="text-base font-semibold text-foreground">
-                  Daftar Pembayaran
-                </h4>
-                <p className="text-xs text-muted-foreground">
-                  Daftar pengeluaran dan vendor terkait anggaran ini
-                </p>
-              </div>
-              {/* Add Expenses Button */}
-              <Button
-                className="gap-2 cursor-pointer w-fit"
-                onClick={handleCreateExpenseForm}
-              >
-                <Plus className="size-4" />
-                <span>Tambah Pembayaran</span>
-              </Button>
-            </div>
-            {/* Payment Item List Table */}
-            {/**
-             * NOTES:
-             * - Pisah menjadi File Baru
-             * - Tambahkan Bulk Delete Functionality
-             */}
-            <div className="overflow-x-auto rounded-md border border-border">
-              <table className="w-full text-left text-xs">
-                {/* Table Header */}
-                <thead className="border-b border-border bg-muted/50 text-muted-foreground uppercase font-semibold">
-                  <tr className="divide-x divide-border">
-                    <th className="px-4 py-3">Vendor Name</th>
-                    <th className="px-4 py-3">Description</th>
-                    <th className="px-4 py-3">Payment Amount</th>
-                    <th className="px-4 py-3">Expense Date</th>
-                    <th className="px-4 py-3 text-center w-28">Action</th>
-                  </tr>
-                </thead>
-                {/* Table Content */}
-                <tbody className="divide-y divide-border">
-                  {payments.length > 0 ? (
-                    payments.map((item) => (
-                      <tr key={item.expense_id} className="divide-x divide-border hover:bg-muted/30 transition-colors">
-                        <td className="px-4 py-3 font-medium text-foreground">{item.vendor_name}</td>
-                        <td className="px-4 py-3 text-muted-foreground">
-                          {item.description}
-                        </td>
-                        <td className="px-4 py-3 font-semibold text-emerald-600 dark:text-emerald-400">
-                          Rp {item.amount.toLocaleString("id-ID")}
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground">
-                          {new Date(item.expense_date).toLocaleDateString("id-ID", {
-                            year: "numeric",
-                            month: "short",
-                            day: "numeric",
-                          })}
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          {/* Action Button */}
-                          <div className="flex items-center justify-center gap-1.5">
+                    <div className="w-full space-y-5">
+                        {/* Header & Add Payment Button */}
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <h4 className="text-foreground text-base font-semibold">
+                                    Daftar Pembayaran
+                                </h4>
+                                <p className="text-muted-foreground text-xs">
+                                    Daftar pengeluaran dan vendor terkait
+                                    anggaran ini
+                                </p>
+                            </div>
+                            {/* Add Expenses Button */}
                             <Button
-                              variant="outline"
-                              size="sm"
-                              className="text-muted-foreground hover:text-amber-500 cursor-pointer"
-                              onClick={() => handleEditExpenseForm(item)}
-                              title="Edit Pembayaran"
+                                className="w-fit cursor-pointer gap-2"
+                                onClick={handleCreateExpenseForm}
+                                disabled={!canCreate || pending}
                             >
-                              <PenBoxIcon />
+                                <Plus className="size-4" />
+                                <span>Tambah Pembayaran</span>
                             </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="text-muted-foreground hover:text-destructive cursor-pointer"
-                              onClick={() => handleDelete(item.expense_id)}
-                              title="Hapus Pembayaran"
+                        </div>
+                        {error && (
+                            <p
+                                role="alert"
+                                className="text-destructive text-sm"
                             >
-                              <Trash2Icon />
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">
-                        Belum ada item pembayaran.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </td>
-    </tr>
-  );
+                                {error}
+                            </p>
+                        )}
+                        {(!entry || entry.status === 'loading') && (
+                            <p
+                                role="status"
+                                className="text-muted-foreground animate-pulse text-sm"
+                            >
+                                Memuat pengeluaran...
+                            </p>
+                        )}
+                        {entry?.status === 'error' && (
+                            <div role="alert">
+                                <p>{entry.error}</p>
+                                <Button variant="outline" onClick={retry}>
+                                    Coba lagi
+                                </Button>
+                            </div>
+                        )}
+                        {/* Payment Item List Table */}
+
+                        <div className="border-border overflow-x-auto rounded-md border">
+                            <table className="w-full text-left text-xs">
+                                {/* Table Header */}
+                                <thead className="border-border bg-muted/50 text-muted-foreground border-b font-semibold uppercase">
+                                    <tr className="divide-border divide-x">
+                                        <th className="px-4 py-3">
+                                            Vendor Name
+                                        </th>
+                                        <th className="px-4 py-3">
+                                            Description
+                                        </th>
+                                        <th className="px-4 py-3">
+                                            Expense Amount
+                                        </th>
+                                        <th className="px-4 py-3">
+                                            Expense Date
+                                        </th>
+                                        <th className="w-28 px-4 py-3 text-center">
+                                            Action
+                                        </th>
+                                    </tr>
+                                </thead>
+                                {/* Table Content */}
+                                <tbody className="divide-border divide-y">
+                                    {payments.length > 0 ? (
+                                        payments.map((item) => (
+                                            <tr
+                                                key={item.id}
+                                                className="divide-border hover:bg-muted/30 divide-x transition-colors"
+                                            >
+                                                <td className="text-foreground px-4 py-3 font-medium">
+                                                    {item.vendor_name}
+                                                </td>
+                                                <td className="text-muted-foreground px-4 py-3">
+                                                    {item.description}
+                                                </td>
+                                                <td className="px-4 py-3 font-semibold text-emerald-600 dark:text-emerald-400">
+                                                    {formatMoney(item.amount)}
+                                                </td>
+                                                <td className="text-muted-foreground px-4 py-3">
+                                                    {displayDate(
+                                                        item.expense_date,
+                                                    )}
+                                                </td>
+                                                <td className="px-4 py-3 text-center">
+                                                    {/* Action Button */}
+                                                    <div className="flex items-center justify-center gap-1.5">
+                                                        <Button
+                                                            variant="outline"
+                                                            size="sm"
+                                                            className="text-muted-foreground cursor-pointer hover:text-amber-500"
+                                                            onClick={() =>
+                                                                handleEditExpenseForm(
+                                                                    item,
+                                                                )
+                                                            }
+                                                            title="Edit Pembayaran"
+                                                            disabled={
+                                                                pending ||
+                                                                !budget
+                                                                    .permissions
+                                                                    .update ||
+                                                                !item
+                                                                    .permissions
+                                                                    .update
+                                                            }
+                                                        >
+                                                            <PenBoxIcon />
+                                                        </Button>
+                                                        <Button
+                                                            variant="outline"
+                                                            size="sm"
+                                                            className="text-muted-foreground hover:text-destructive cursor-pointer"
+                                                            onClick={() =>
+                                                                handleDelete(
+                                                                    item,
+                                                                )
+                                                            }
+                                                            title="Hapus Pembayaran"
+                                                            disabled={
+                                                                pending ||
+                                                                !budget
+                                                                    .permissions
+                                                                    .update ||
+                                                                !item
+                                                                    .permissions
+                                                                    .delete
+                                                            }
+                                                        >
+                                                            <Trash2Icon />
+                                                        </Button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))
+                                    ) : (
+                                        <tr>
+                                            <td
+                                                colSpan={5}
+                                                className="text-muted-foreground px-4 py-6 text-center"
+                                            >
+                                                {entry?.status === 'success'
+                                                    ? 'Belum ada item pembayaran.'
+                                                    : 'Pengeluaran belum dimuat.'}
+                                            </td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </td>
+        </tr>
+    );
 }

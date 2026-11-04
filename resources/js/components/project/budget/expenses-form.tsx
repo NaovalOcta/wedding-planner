@@ -1,144 +1,212 @@
-import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Form } from "@inertiajs/react";
-import { BudgetExpenseItem } from "@/types/project/budget";
-import { TextArea } from "@/components/ui/input-text-area";
-
-type BudgetExpensesFormProps = {
-  close: () => void;
-  expense?: BudgetExpenseItem
-}
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useForm, usePage } from '@inertiajs/react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { TextArea } from '@/components/ui/input-text-area';
+import {
+    store,
+    update,
+} from '@/actions/App/Http/Controllers/ExpenseController';
+import type {
+    BudgetDTO,
+    BudgetPageProps,
+    ExpenseDTO,
+} from '@/types/project/budget';
+import type { DrawerControls } from '@/hooks/use-drawer-form';
+import { expensePayload, localDate } from '@/lib/budget';
 
 export default function ExpensesForm({
-  close,
-  expense
-}: BudgetExpensesFormProps) {
-  // Used to set the initial value of the form
-  const [form, setForm] = useState<
-    Omit<
-      BudgetExpenseItem,
-      "expense_id" | "budget_id" | "payment_status"
-    >
-  >({
-    vendor_name: "",
-    description: "",
-    amount: 0,
-    expense_date: new Date(),
-  });
-
-  /**
-   * If task Exist -> Fill the data
-   * If task Not Exist -> Set the data to Empty
-   */
-  useEffect(() => {
-    setForm({
-      vendor_name: expense?.vendor_name ?? "",
-      description: expense?.description ?? "",
-      amount: expense?.amount ?? 0,
-      expense_date: expense?.expense_date ?? new Date(),
+    budget,
+    expense,
+    close,
+    complete,
+    isCurrent,
+    setGuard,
+}: DrawerControls & { budget: BudgetDTO; expense?: ExpenseDTO }) {
+    const { weddingId, budgets } = usePage<BudgetPageProps>().props;
+    const [wedding] = useState(weddingId);
+    const pendingRef = useRef(false);
+    const editable =
+        weddingId === wedding &&
+        !!budgets.find((row) => row.id === budget.id)?.permissions.update &&
+        (!expense || expense.permissions.update);
+    const form = useForm({
+        vendor_name: expense?.vendor_name ?? '',
+        description: expense?.description ?? '',
+        amount: expense?.amount ?? '',
+        paid_amount: expense ? (expense.paid_amount ?? '') : '0',
+        expense_date: expense?.expense_date ?? localDate(),
     });
-  }, [expense]);
-
-  /**
-   * Handle Numeric Input Reformat
-   * Example: 10000 -> 10.000
-   */
-  const handleNumericFormatChange = (value: string) => {
-    const raw = value.replace(/\./g, '');
-    const numeric = raw ? Number(raw) : 0;
-    return numeric;
-  }
-
-  return (
-    <Form className="p-4 space-y-4" onSubmit={(e) => e.preventDefault()}>
-      {/* Name */}
-      <div>
-        <label htmlFor="vendor_name" className="block text-sm font-medium mb-1">
-          Vendor Name
-        </label>
-        <Input
-          id="vendor_name"
-          name="vendor_name"
-          value={form.vendor_name}
-          onChange={
-            (e) => setForm({
-              ...form,
-              vendor_name: e.target.value
-            })
-          }
-          placeholder="Masukkan nama Vendor disini"
-        />
-      </div>
-      {/* Expense Date */}
-      <div>
-        <label htmlFor="expense_date" className="block text-sm font-medium mb-1">
-          Expense Date
-        </label>
-        <Input
-          id="expense_date"
-          name="expense_date"
-          type="date"
-          value={form.expense_date.toISOString().split("T")[0]}
-          onChange={
-            (e) => setForm({
-              ...form,
-              expense_date: new Date(e.target.value)
-            })
-          }
-        />
-      </div>
-      {/* Description */}
-      <div>
-        <label htmlFor="description" className="block text-sm font-medium mb-1">
-          Description
-        </label>
-        <TextArea
-          id="description"
-          name="description"
-          value={form.description}
-          onChange={
-            (e) => setForm({
-              ...form,
-              description: e.target.value
-            })
-          }
-          placeholder="Masukkan deskripsi disini"
-        />
-      </div>
-      {/* Amount */}
-      <div>
-        <label htmlFor="amount" className="block text-sm font-medium mb-1">
-          Payment Amount
-        </label>
-        <Input
-          id="amount"
-          name="amount"
-          type="text"
-          min="0"
-          step="10000"
-          value={form.amount ? form.amount.toLocaleString('id-ID') : ''}
-          onChange={
-            (e) => setForm({
-              ...form,
-              amount: handleNumericFormatChange(e.target.value)
-            })
-          }
-          placeholder="Masukkan jumlah"
-        />
-      </div>
-      {/* Action buttons */}
-      <div className="gap-3 flex flex-col sm:flex-row justify-start pt-2">
-        <Button
-          variant="outline"
-          type="button"
-          onClick={close}
-          className="hover:text-accent"
-        >
-          Cancel
-        </Button>
-        <Button type="submit">Submit</Button>
-      </div>
-    </Form>
-  );
+    useEffect(
+        () => setGuard({ dirty: form.isDirty, pending: form.processing }),
+        [form.isDirty, form.processing, setGuard],
+    );
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        if (!editable || pendingRef.current || !isCurrent()) return;
+        try {
+            const payload = expensePayload(form.data, expense);
+            form.transform(() => payload);
+        } catch (error) {
+            form.setError(
+                'paid_amount',
+                error instanceof Error
+                    ? error.message
+                    : 'Periksa data pembayaran.',
+            );
+            return;
+        }
+        pendingRef.current = true;
+        const options = {
+            preserveState: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                if (isCurrent()) complete();
+            },
+            onFinish: () => {
+                pendingRef.current = false;
+            },
+        };
+        const args = { wedding, budget: budget.id };
+        if (expense)
+            form.patch(update.url({ ...args, expense: expense.id }), options);
+        else form.post(store.url(args), options);
+    };
+    return (
+        <form className="space-y-4 p-4" onSubmit={submit}>
+            <fieldset
+                disabled={form.processing || !editable}
+                className="space-y-4"
+            >
+                <div>
+                    <label
+                        htmlFor="vendor_name"
+                        className="mb-1 block text-sm font-medium"
+                    >
+                        Vendor Name
+                    </label>
+                    <Input
+                        id="vendor_name"
+                        name="vendor_name"
+                        value={form.data.vendor_name}
+                        readOnly={!!expense?.wedding_vendor_id}
+                        onChange={(event) =>
+                            form.setData('vendor_name', event.target.value)
+                        }
+                        placeholder="Masukkan nama Vendor disini"
+                    />
+                </div>
+                <div>
+                    <label
+                        htmlFor="expense_date"
+                        className="mb-1 block text-sm font-medium"
+                    >
+                        Expense Date
+                    </label>
+                    <Input
+                        id="expense_date"
+                        name="expense_date"
+                        type="date"
+                        value={form.data.expense_date}
+                        onChange={(event) =>
+                            form.setData('expense_date', event.target.value)
+                        }
+                        required
+                    />
+                </div>
+                <div>
+                    <label
+                        htmlFor="description"
+                        className="mb-1 block text-sm font-medium"
+                    >
+                        Description
+                    </label>
+                    <TextArea
+                        id="description"
+                        name="description"
+                        value={form.data.description}
+                        onChange={(event) =>
+                            form.setData('description', event.target.value)
+                        }
+                        placeholder="Masukkan deskripsi disini"
+                        required
+                    />
+                </div>
+                <div>
+                    <label
+                        htmlFor="amount"
+                        className="mb-1 block text-sm font-medium"
+                    >
+                        Expense Amount
+                    </label>
+                    <Input
+                        id="amount"
+                        name="amount"
+                        type="text"
+                        inputMode="numeric"
+                        value={form.data.amount}
+                        onChange={(event) =>
+                            form.setData('amount', event.target.value)
+                        }
+                        placeholder="Masukkan jumlah"
+                        required
+                    />
+                </div>
+                <div>
+                    <label
+                        htmlFor="paid_amount"
+                        className="mb-1 block text-sm font-medium"
+                    >
+                        Paid Amount
+                    </label>
+                    <Input
+                        id="paid_amount"
+                        name="paid_amount"
+                        type="text"
+                        inputMode="numeric"
+                        value={form.data.paid_amount}
+                        onChange={(event) =>
+                            form.setData('paid_amount', event.target.value)
+                        }
+                        required={!expense || expense.paid_amount !== null}
+                        placeholder={
+                            expense?.paid_amount === null
+                                ? 'Belum diketahui'
+                                : '0'
+                        }
+                    />
+                    {expense?.paid_amount === null && (
+                        <p className="text-muted-foreground text-xs">
+                            Kosong mempertahankan pembayaran yang belum
+                            diketahui.
+                        </p>
+                    )}
+                </div>
+            </fieldset>
+            {Object.entries(form.errors).map(([key, message]) => (
+                <p key={key} role="alert" className="text-destructive text-sm">
+                    {message}
+                </p>
+            ))}
+            {!editable && (
+                <p role="alert">
+                    Akses perubahan pengeluaran tidak tersedia. Muat ulang data.
+                </p>
+            )}
+            <div className="flex flex-col justify-start gap-3 pt-2 sm:flex-row">
+                <Button
+                    variant="outline"
+                    type="button"
+                    onClick={close}
+                    disabled={form.processing}
+                    className="hover:text-accent"
+                >
+                    Cancel
+                </Button>
+                <Button type="submit" disabled={form.processing || !editable}>
+                    Submit
+                </Button>
+            </div>
+        </form>
+    );
 }

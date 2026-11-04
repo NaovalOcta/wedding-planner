@@ -163,10 +163,10 @@ test('category deletion capability reflects current Budget usage', function () {
     Budget::factory()->for($wedding)->for($used)->create();
 
     $this->actingAs($user)->get(route('weddings.budgets.index', $wedding))
-        ->assertInertia(fn (Assert $page) => $page->component('budgets/index', false)
-            ->where('availableCategories.0.id', $used->id)
+        ->assertInertia(fn (Assert $page) => $page->component('project/budget/budget-manage')
+            ->where('availableCategories.0.id', (string) $used->id)
             ->where('availableCategories.0.permissions.delete', false)
-            ->where('availableCategories.1.id', $unused->id)
+            ->where('availableCategories.1.id', (string) $unused->id)
             ->where('availableCategories.1.permissions.delete', true));
 });
 
@@ -189,7 +189,7 @@ test('global category counts never include foreign Wedding usage or private cate
     Expense::factory()->count(3)->for($foreign)->create();
     BudgetCategory::factory()->custom($foreign->wedding)->create(['name' => 'Private']);
     $this->actingAs($user)->get(route('weddings.budgets.index', $wedding))->assertInertia(fn (Assert $page) => $page
-        ->component('budgets/index', false)->has('availableCategories', 1)
+        ->component('project/budget/budget-manage')->has('availableCategories', 1)
         ->where('availableCategories.0.budgets_count', 1)->where('availableCategories.0.expenses_count', 1)
         ->where('availableCategories.0.permissions.delete', false));
 });

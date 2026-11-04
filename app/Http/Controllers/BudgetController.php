@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Budgets\CalculateBudgetFinancials;
 use App\Actions\Budgets\CreateBudget;
 use App\Actions\Budgets\DeleteBudget;
+use App\Actions\Budgets\DeleteBudgets;
 use App\Actions\Budgets\GetWeddingBudgetSummary;
 use App\Actions\Budgets\UpdateBudget;
+use App\Actions\Weddings\ResolveNavigationContext;
 use App\Actions\WeddingVendors\ListWeddingVendors;
+use App\Http\Requests\Budgets\BulkDeleteBudgetsRequest;
 use App\Http\Requests\Budgets\StoreBudgetRequest;
 use App\Http\Requests\Budgets\UpdateBudgetRequest;
 use App\Http\Requests\WeddingVendors\VendorSelectorRequest;
@@ -16,6 +20,7 @@ use App\Models\Expense;
 use App\Models\Wedding;
 use App\Models\WeddingVendor;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -27,11 +32,13 @@ class BudgetController extends Controller
     public function index(Request $request, Wedding $wedding, GetWeddingBudgetSummary $getWeddingBudgetSummary): Response
     {
         Gate::authorize('viewAny', [Budget::class, $wedding]);
+        $request->attributes->set(ResolveNavigationContext::class, $wedding);
         $canManage = $request->user()->can('update', $wedding);
         $budgets = $wedding->budgets()->withExpenseTotals()->with('budgetCategory')->get();
 
-        return Inertia::render('budgets/index', [
-            'weddingId' => $wedding->id,
+        return Inertia::render('project/budget/budget-manage', [
+            'weddingId' => (string) $wedding->id,
+            'activeBudgetId' => null, 'budget' => null, 'expenses' => [],
             'budgets' => $budgets->map(fn (Budget $budget): array => $this->budgetData($budget, $canManage)),
             'availableCategories' => $this->categoryData($wedding, $canManage),
             'permissions' => ['create_budget' => $canManage, 'create_custom_category' => $canManage],
@@ -39,34 +46,50 @@ class BudgetController extends Controller
         ]);
     }
 
-    public function show(VendorSelectorRequest $request, Wedding $wedding, Budget $budget, ListWeddingVendors $listVendors): Response
+    public function show(VendorSelectorRequest $request, Wedding $wedding, Budget $budget, ListWeddingVendors $listVendors, GetWeddingBudgetSummary $getWeddingBudgetSummary): Response|JsonResponse
     {
         Gate::authorize('view', $budget);
+        $request->attributes->set(ResolveNavigationContext::class, $wedding);
+        request()->attributes->set(ResolveNavigationContext::class, $wedding);
         $canManage = $request->user()->can('update', $wedding);
         $budget = $wedding->budgets()->withExpenseTotals()->with(['budgetCategory', 'expenses'])->findOrFail($budget->id);
 
-        return Inertia::render('budgets/show', [
-            'weddingId' => $wedding->id,
+        $expenses = $budget->expenses->map(fn (Expense $expense): array => [
+            'id' => (string) $expense->id, 'vendor_name' => $expense->vendor_name,
+            'wedding_vendor_id' => $expense->wedding_vendor_id === null ? null : (string) $expense->wedding_vendor_id,
+            'amount' => $expense->amount, 'paid_amount' => $expense->paid_amount,
+            'expense_date' => $expense->expense_date->toDateString(),
+            'description' => $expense->description, 'notes' => $expense->notes,
+            'permissions' => ['update' => $canManage, 'delete' => $canManage],
+        ]);
+        if (! $request->header('X-Inertia') && $request->wantsJson()) {
+            return response()->json([
+                'weddingId' => (string) $wedding->id, 'budget' => $this->budgetData($budget, $canManage),
+                'expenses' => $expenses, 'permissions' => ['create_expense' => $canManage],
+            ])->header('Cache-Control', 'private, no-store')->setVary(['Accept', 'X-Inertia'], false);
+        }
+
+        return Inertia::render('project/budget/budget-manage', [
+            'weddingId' => (string) $wedding->id,
+            'activeBudgetId' => (string) $budget->id,
+            'budgets' => $wedding->budgets()->withExpenseTotals()->with('budgetCategory')->get()
+                ->map(fn (Budget $item): array => $this->budgetData($item, $canManage)),
+            'summary' => $getWeddingBudgetSummary->handle($request->user(), $wedding),
             'budget' => $this->budgetData($budget, $canManage),
             'vendorSelector' => Inertia::optional(function () use ($listVendors, $request, $wedding): array {
                 $vendors = $listVendors->selector($request->user(), $wedding, $request->validated());
 
                 return ['data' => $vendors->getCollection()->map(fn (WeddingVendor $vendor): array => [
-                    'id' => $vendor->id, 'vendor_name' => $vendor->vendor_name,
-                    'budget_category' => ['id' => $vendor->budgetCategory->id, 'name' => $vendor->budgetCategory->name],
+                    'id' => (string) $vendor->id, 'vendor_name' => $vendor->vendor_name,
+                    'budget_category' => ['id' => (string) $vendor->budgetCategory->id, 'name' => $vendor->budgetCategory->name],
                     'booking_status' => $vendor->booking_status->value, 'priority' => $vendor->priority->value,
                 ])->values()->all(), 'links' => $vendors->linkCollection()->all(),
                     'meta' => ['current_page' => $vendors->currentPage(), 'last_page' => $vendors->lastPage(),
                         'per_page' => $vendors->perPage(), 'total' => $vendors->total(), 'from' => $vendors->firstItem(), 'to' => $vendors->lastItem()]];
             }),
-            'expenses' => $budget->expenses->map(fn (Expense $expense): array => [
-                'id' => $expense->id, 'vendor_name' => $expense->vendor_name, 'wedding_vendor_id' => $expense->wedding_vendor_id,
-                'amount' => $expense->amount, 'expense_date' => $expense->expense_date->toDateString(),
-                'description' => $expense->description, 'notes' => $expense->notes,
-                'permissions' => ['update' => $canManage, 'delete' => $canManage],
-            ]),
+            'expenses' => $expenses,
             'availableCategories' => $this->categoryData($wedding, $canManage),
-            'permissions' => ['create_custom_category' => $canManage, 'create_expense' => $canManage],
+            'permissions' => ['create_budget' => $canManage, 'create_custom_category' => $canManage, 'create_expense' => $canManage],
         ]);
     }
 
@@ -92,19 +115,30 @@ class BudgetController extends Controller
         return to_route('weddings.budgets.index', $wedding);
     }
 
+    public function bulkDestroy(BulkDeleteBudgetsRequest $request, Wedding $wedding, DeleteBudgets $deleteBudgets): RedirectResponse
+    {
+        $deleteBudgets->handle($request->user(), $wedding, $request->validated('budget_ids'));
+
+        return to_route('weddings.budgets.index', $wedding);
+    }
+
     /** @return array<string, mixed> */
     private function budgetData(Budget $budget, bool $canManage): array
     {
         return [
-            'id' => $budget->id, 'name' => $budget->name,
+            'id' => (string) $budget->id, 'name' => $budget->name,
             'estimated_amount' => $budget->estimated_amount, 'currency' => $budget->currency,
             'notes' => $budget->notes,
-            'budget_category' => ['id' => $budget->budgetCategory->id, 'name' => $budget->budgetCategory->name],
+            'budget_category' => ['id' => (string) $budget->budgetCategory->id, 'name' => $budget->budgetCategory->name],
             'expenses_count' => (int) $budget->getAttribute('expenses_count'),
             'total_expense' => (string) ($budget->getAttribute('total_expense') ?? '0'),
             'remaining_budget' => (string) $budget->getAttribute('remaining_budget'),
             'is_over_budget' => str_starts_with((string) $budget->getAttribute('remaining_budget'), '-'),
             'permissions' => ['update' => $canManage, 'delete' => $canManage],
+            ...(new CalculateBudgetFinancials)->handle($budget->estimated_amount,
+                (string) ($budget->getAttribute('total_expense') ?? '0'),
+                (string) ($budget->getAttribute('known_paid_amount') ?? '0'),
+                (int) $budget->getAttribute('unknown_payment_expenses_count')),
         ];
     }
 
@@ -120,7 +154,7 @@ class BudgetController extends Controller
                 ->where('budgets.wedding_id', $wedding->id)])
             ->orderByRaw('wedding_id IS NOT NULL')->orderBy('name')->orderBy('id')
             ->get()->map(fn (BudgetCategory $category): array => [
-                'id' => $category->id, 'name' => $category->name,
+                'id' => (string) $category->id, 'name' => $category->name,
                 'is_predefined' => $category->wedding_id === null,
                 'budgets_count' => (int) $category->getAttribute('budgets_count'),
                 'expenses_count' => (int) $category->getAttribute('expenses_count'),

@@ -29,13 +29,14 @@ class CreateExpense
             $wedding = Wedding::query()->lockForUpdate()->findOrFail($persistedBudget->wedding_id);
             Gate::forUser($user)->authorize('update', $wedding);
             $data = Validator::make($this->normalizeExpenseInput($data), $this->expenseRules($wedding, data: $data))->validate();
+            $this->validatePaymentPair($data);
             $vendor = isset($data['wedding_vendor_id']) ? $this->resolveWeddingVendor->handle($user, $wedding, (int) $data['wedding_vendor_id']) : null;
             $budget = $wedding->budgets()->lockForUpdate()->findOrFail($persistedBudget->id);
             Gate::forUser($user)->authorize('create', [Expense::class, $budget]);
             $expense = new Expense;
             $expense->budget()->associate($budget);
             $expense->payment_status = null;
-            $expense->fill(Arr::only($data, ['vendor_name', 'amount', 'expense_date', 'description', 'notes']));
+            $expense->fill(Arr::only($data, ['vendor_name', 'amount', 'paid_amount', 'expense_date', 'description', 'notes']));
             $expense->weddingVendor()->associate($vendor);
             if ($vendor !== null) {
                 $expense->vendor_name = $vendor->vendor_name;

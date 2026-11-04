@@ -24,9 +24,9 @@ test('Owner of one Wedding remains a read only Member in another Wedding', funct
     $ownedBudget = Budget::factory()->for($owned)->create(['estimated_amount' => 100]);
     $joinedBudget = Budget::factory()->for($joined)->create(['estimated_amount' => 200]);
     $this->actingAs($user)->get(route('weddings.budgets.index', $owned))->assertInertia(fn (Assert $page) => $page
-        ->component('budgets/index', false)->where('summary.total_estimated_budget', '100')->where('permissions.create_budget', true));
+        ->component('project/budget/budget-manage')->where('summary.total_estimated_budget', '100')->where('permissions.create_budget', true));
     $this->get(route('weddings.budgets.index', $joined))->assertInertia(fn (Assert $page) => $page
-        ->component('budgets/index', false)->where('summary.total_estimated_budget', '200')->where('permissions.create_budget', false));
+        ->component('project/budget/budget-manage')->where('summary.total_estimated_budget', '200')->where('permissions.create_budget', false));
     $this->patch(route('weddings.budgets.update', [$joined, $joinedBudget]), ['estimated_amount' => 1])->assertForbidden();
     $this->assertModelExists($ownedBudget);
     expect($joinedBudget->fresh()->estimated_amount)->toBe('200');
@@ -42,7 +42,7 @@ test('Cancelled Wedding follows existing policy with Owner reads allowed and wri
     $this->actingAs($user);
     $response = $this->get(route('weddings.budgets.index', $wedding));
     if ($canRead) {
-        $response->assertInertia(fn (Assert $page) => $page->component('budgets/index', false)->where('permissions.create_budget', false));
+        $response->assertInertia(fn (Assert $page) => $page->component('project/budget/budget-manage')->where('permissions.create_budget', false));
     } else {
         $response->assertForbidden();
     }
