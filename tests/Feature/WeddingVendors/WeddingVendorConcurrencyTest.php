@@ -110,7 +110,7 @@ test('Vendor deletion serializes independent Expense and Appointment association
         if ($deleteWins) {
             app(DeleteWeddingVendor::class)->handle($user, $vendor, ['confirmed' => true]);
         } elseif ($writer === 'expense') {
-            app(CreateExpense::class)->handle($user, $budget, ['wedding_vendor_id' => $vendor->id, 'amount' => 100, 'expense_date' => '2027-01-15', 'description' => 'Concurrent invoice']);
+            app(CreateExpense::class)->handle($user, $budget, ['paid_amount' => '0', 'wedding_vendor_id' => $vendor->id, 'amount' => 100, 'expense_date' => '2027-01-15', 'description' => 'Concurrent invoice']);
         } else {
             app(CreateAppointment::class)->handle($user, $wedding, ['wedding_vendor_id' => $vendor->id, 'title' => 'Concurrent consultation', 'location' => 'Venue', 'appointment_date' => '2027-01-15', 'start_time' => '10:00:00', 'duration' => 60]);
         }

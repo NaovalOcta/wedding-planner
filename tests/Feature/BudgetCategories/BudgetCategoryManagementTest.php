@@ -23,6 +23,48 @@ function categoryOwnerContext(): array
     return [$user, $wedding];
 }
 
+test('category changes return to the originating Budget detail in the same Wedding', function (string $method) {
+    [$user, $wedding] = categoryOwnerContext();
+    $category = BudgetCategory::factory()->custom($wedding)->create();
+    $budget = Budget::factory()->for($wedding)->create();
+    $detail = route('weddings.budgets.show', [$wedding, $budget]);
+
+    $this->actingAs($user)->from($detail);
+    if ($method === 'PATCH') {
+        $this->patch(route('weddings.budget-categories.update', [$wedding, $category]), ['name' => 'Updated category'])
+            ->assertRedirect($detail);
+        expect($category->fresh()->name)->toBe('Updated category');
+    } else {
+        $this->delete(route('weddings.budget-categories.destroy', [$wedding, $category]))
+            ->assertRedirect($detail);
+        $this->assertModelMissing($category);
+    }
+})->with(['PATCH', 'DELETE']);
+
+test('category changes fall back to Budget index for untrusted or stale origins', function (string $origin) {
+    [$user, $wedding] = categoryOwnerContext();
+    $category = BudgetCategory::factory()->custom($wedding)->create();
+    $foreign = Budget::factory()->create();
+    $budget = Budget::factory()->for($wedding)->create();
+    $index = route('weddings.budgets.index', $wedding);
+    $referer = match ($origin) {
+        'foreign Wedding' => route('weddings.budgets.show', [$foreign->wedding_id, $foreign]),
+        'foreign Budget' => $index.'/'.$foreign->id,
+        'external host' => 'https://external.example'.route('weddings.budgets.show', [$wedding, $budget], false),
+        'stale Budget' => route('weddings.budgets.show', [$wedding, $budget]),
+        default => $index,
+    };
+    if ($origin === 'stale Budget') {
+        $budget->delete();
+    }
+
+    $this->actingAs($user)->from($referer)->patch(
+        route('weddings.budget-categories.update', [$wedding, $category]),
+        ['name' => 'Updated category'],
+    )->assertRedirect($index);
+    expect($category->fresh()->name)->toBe('Updated category');
+})->with(['foreign Wedding', 'foreign Budget', 'external host', 'stale Budget', 'Budget index']);
+
 test('inline category creation trims Unicode whitespace and permits persistent reuse and same ID rename', function () {
     [$user, $wedding] = categoryOwnerContext();
     $this->actingAs($user)->post(route('weddings.budgets.store', $wedding), [
@@ -163,10 +205,10 @@ test('category deletion capability reflects current Budget usage', function () {
     Budget::factory()->for($wedding)->for($used)->create();
 
     $this->actingAs($user)->get(route('weddings.budgets.index', $wedding))
-        ->assertInertia(fn (Assert $page) => $page->component('budgets/index', false)
-            ->where('availableCategories.0.id', $used->id)
+        ->assertInertia(fn (Assert $page) => $page->component('project/budget/budget-manage')
+            ->where('availableCategories.0.id', (string) $used->id)
             ->where('availableCategories.0.permissions.delete', false)
-            ->where('availableCategories.1.id', $unused->id)
+            ->where('availableCategories.1.id', (string) $unused->id)
             ->where('availableCategories.1.permissions.delete', true));
 });
 
@@ -189,7 +231,7 @@ test('global category counts never include foreign Wedding usage or private cate
     Expense::factory()->count(3)->for($foreign)->create();
     BudgetCategory::factory()->custom($foreign->wedding)->create(['name' => 'Private']);
     $this->actingAs($user)->get(route('weddings.budgets.index', $wedding))->assertInertia(fn (Assert $page) => $page
-        ->component('budgets/index', false)->has('availableCategories', 1)
+        ->component('project/budget/budget-manage')->has('availableCategories', 1)
         ->where('availableCategories.0.budgets_count', 1)->where('availableCategories.0.expenses_count', 1)
         ->where('availableCategories.0.permissions.delete', false));
 });

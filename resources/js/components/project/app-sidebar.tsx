@@ -1,3 +1,4 @@
+import { index as budgetIndex } from '@/actions/App/Http/Controllers/BudgetController';
 import { Link, usePage } from '@inertiajs/react';
 import {
     LayoutGrid,
@@ -39,6 +40,10 @@ export function AppSidebar() {
         return null;
     }
 
+    const navigationContext = props.navigationContext;
+    const budgetWeddingId =
+        navigationContext?.state === 'ready' ? navigationContext.weddingId : null;
+
     const mainNavItems: NavItem[] = [
         {
             title: 'Dashboard',
@@ -68,7 +73,10 @@ export function AppSidebar() {
                 },
                 {
                     title: 'Budget',
-                    disabled: true,
+                    href: budgetWeddingId
+                        ? budgetIndex.url({ wedding: budgetWeddingId })
+                        : undefined,
+                    disabled: !budgetWeddingId,
                     icon: DollarSignIcon,
                     isActive: url.includes('budget'),
                 },

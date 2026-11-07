@@ -35,7 +35,7 @@ test('listing exposes bounded paginator exact money shared categories defaults a
         ->missing('vendors.data.0.payment_status')->missing('vendors.data.0.marketplace_vendor_reference')
         ->missing('vendors.data.0.wedding_id')->missing('availableCategories.0.category_scope_id'));
     $this->get(route('weddings.budgets.index', $wedding))->assertInertia(fn (Assert $page) => $page
-        ->component('budgets/index', false)->where('availableCategories.0.id', $venue->id)->where('availableCategories.1.id', $custom->id));
+        ->component('project/budget/budget-manage')->where('availableCategories.0.id', (string) $venue->id)->where('availableCategories.1.id', (string) $custom->id));
     $this->get(route('weddings.vendors.show', [$wedding, $vendor]))->assertInertia(fn (Assert $page) => $page
         ->component('wedding-vendors/show', false)->where('vendor.agreed_price', '999999999999999')->missing('deleteImpact'));
 });
@@ -60,18 +60,18 @@ test('Expense selector is optional bounded Wedding scoped and readable by contex
     WeddingVendor::query()->whereKey($target->id)->update(['vendor_name' => 'Needle selector']);
     $url = route('weddings.budgets.show', [$wedding, $budget]);
     $initial = $this->actingAs($member)->get($url);
-    $initial->assertInertia(fn (Assert $page) => $page->component('budgets/show', false)->missing('vendorSelector'));
+    $initial->assertInertia(fn (Assert $page) => $page->component('project/budget/budget-manage')->missing('vendorSelector'));
 
-    $response = $this->get($url, ['X-Inertia' => 'true', 'X-Inertia-Version' => $initial->viewData('page')['version'], 'X-Inertia-Partial-Component' => 'budgets/show', 'X-Inertia-Partial-Data' => 'vendorSelector']);
+    $response = $this->get($url, ['X-Inertia' => 'true', 'X-Inertia-Version' => $initial->viewData('page')['version'], 'X-Inertia-Partial-Component' => 'project/budget/budget-manage', 'X-Inertia-Partial-Data' => 'vendorSelector']);
 
     $response->assertOk()->assertJsonCount(20, 'props.vendorSelector.data')->assertJsonPath('props.vendorSelector.meta.total', 60);
     $rows = $response->json('props.vendorSelector.data');
-    expect(array_column($rows, 'id'))->not->toContain($foreign->id);
+    expect(array_column($rows, 'id'))->not->toContain((string) $foreign->id);
     expect(array_unique(array_column($rows, 'booking_status')))->toHaveCount(3);
     expect(array_keys($rows[0]))->toBe(['id', 'vendor_name', 'budget_category', 'booking_status', 'priority']);
     $this->get(route('weddings.budgets.show', ['wedding' => $wedding, 'budget' => $budget, 'vendor_q' => 'Needle', 'vendor_page' => 1, 'vendor_per_page' => 50]), [
-        'X-Inertia' => 'true', 'X-Inertia-Version' => $initial->viewData('page')['version'], 'X-Inertia-Partial-Component' => 'budgets/show', 'X-Inertia-Partial-Data' => 'vendorSelector',
-    ])->assertJsonCount(1, 'props.vendorSelector.data')->assertJsonPath('props.vendorSelector.data.0.id', $target->id)->assertJsonPath('props.vendorSelector.meta.per_page', 50);
+        'X-Inertia' => 'true', 'X-Inertia-Version' => $initial->viewData('page')['version'], 'X-Inertia-Partial-Component' => 'project/budget/budget-manage', 'X-Inertia-Partial-Data' => 'vendorSelector',
+    ])->assertJsonCount(1, 'props.vendorSelector.data')->assertJsonPath('props.vendorSelector.data.0.id', (string) $target->id)->assertJsonPath('props.vendorSelector.meta.per_page', 50);
 
     $this->getJson(route('weddings.budgets.show', ['wedding' => $wedding, 'budget' => $budget, 'vendor_per_page' => 51]))
         ->assertUnprocessable()->assertJsonValidationErrors('vendor_per_page');

@@ -189,7 +189,7 @@ test('wedding endpoints preserve authentication verification and account active 
     $this->get(route('invited-projects.show', $wedding))->assertRedirect(route($destination));
     $this->get(route('weddings.show', $wedding))->assertRedirect(route($destination));
 })->with([
-    'guest' => ['guest', 'login'],
+    'guest' => ['guest', 'login.owner'],
     'unverified' => ['unverified', 'verification.notice'],
     'deactivated' => ['deactivated', 'account.reactivate.show'],
 ]);

@@ -33,9 +33,9 @@ test('Owner creates reads partially updates and deletes an individual Budget wit
     expect($budget->currency)->toBe('idr');
 
     $this->get(route('weddings.budgets.index', $wedding))->assertInertia(fn (Assert $page) => $page
-        ->component('budgets/index', false)->has('budgets', 1)->where('budgets.0.estimated_amount', '999999999999999'));
+        ->component('project/budget/budget-manage')->has('budgets', 1)->where('budgets.0.estimated_amount', '999999999999999'));
     $this->get(route('weddings.budgets.show', [$wedding, $budget]))->assertInertia(fn (Assert $page) => $page
-        ->component('budgets/show', false)->where('budget.id', $budget->id));
+        ->component('project/budget/budget-manage')->where('budget.id', (string) $budget->id));
     $this->patch(route('weddings.budgets.update', [$wedding, $budget]), ['name' => 'Updated'])
         ->assertRedirect(route('weddings.budgets.show', [$wedding, $budget]));
     expect($budget->fresh()->notes)->toBe('Preserve');

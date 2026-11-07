@@ -1,156 +1,187 @@
-import { router } from '@inertiajs/react';
 import {
     createContext,
+    useCallback,
     useContext,
-    useRef,
     useEffect,
+    useRef,
     useState,
     type ReactNode,
     type ReactElement,
 } from 'react';
+import { router, usePage } from '@inertiajs/react';
 import DrawerForm from '@/components/ui/drawer-form';
+import { createDrawerGuard } from '@/lib/drawer-guard';
 
 export type FormPayload = Record<string, unknown>;
 export type DrawerControls = {
     close: () => void;
-    protect: (guard: () => 'clean' | 'dirty' | 'pending') => () => void;
     complete: () => void;
+    isCurrent: () => boolean;
+    setGuard: (state: { dirty: boolean; pending: boolean }) => void;
+    token: number;
+    protect: (supplier: () => 'clean' | 'dirty' | 'pending') => () => void;
 };
-interface OpenOptions<_T extends FormPayload = FormPayload> {
+interface OpenOptions<T extends FormPayload = FormPayload> {
     title: string;
     description?: string;
     guarded?: boolean;
-    render: (params: DrawerControls) => ReactElement;
+    scopeKey?: string;
+    render: (params: DrawerControls & { payload?: T }) => ReactElement;
 }
 interface DrawerFormContextValue {
-    open: <T extends FormPayload>(opts: OpenOptions<T>) => void;
+    open: <T extends FormPayload>(options: OpenOptions<T>) => void;
     close: () => void;
 }
+interface DrawerOpening {
+    title: string;
+    description?: string;
+    guarded?: boolean;
+    scopeKey?: string;
+    path: string;
+    controls: DrawerControls;
+    render: () => ReactElement;
+}
+
+function matchesPage(
+    opening: DrawerOpening,
+    url: string,
+    weddingId: unknown,
+): boolean {
+    return (
+        (!opening.guarded ||
+            opening.path === new URL(url, window.location.origin).pathname) &&
+        (opening.scopeKey === undefined || opening.scopeKey === weddingId)
+    );
+}
+
 const DrawerFormContext = createContext<DrawerFormContextValue>({
     open: () => {},
     close: () => {},
 });
+
 export function DrawerFormProvider({ children }: { children: ReactNode }) {
-    const [opening, setOpening] = useState<{
-        opts: OpenOptions;
-        identity: object;
-        key: number;
-        path: string;
-    } | null>(null);
+    const [lifecycle] = useState(createDrawerGuard);
+    const [opening, setOpening] = useState<DrawerOpening | null>(null);
     const [visible, setVisible] = useState(false);
-    const sequence = useRef(0);
-    const active = useRef<typeof opening>(null);
-    const guard = useRef<(() => 'clean' | 'dirty' | 'pending') | null>(null);
-    function dismiss(identity: object): boolean {
-        if (active.current?.identity !== identity) return false;
-        if (active.current.opts.guarded) {
-            const state = guard.current?.() ?? 'clean';
-            if (state === 'pending') return false;
-            if (
-                state === 'dirty' &&
-                !window.confirm(
-                    'Discard Changes? Pilih Cancel untuk Keep Editing.',
-                )
-            )
-                return false;
-            if (
-                active.current?.identity !== identity ||
-                guard.current?.() === 'pending'
-            )
-                return false;
-        }
-        const guarded = active.current.opts.guarded;
-        active.current = null;
-        guard.current = null;
-        setVisible(false);
-        if (guarded) setOpening(null);
-        return true;
-    }
+    const active = useRef<DrawerOpening | null>(null);
+    const page = usePage();
+    // Inertia can render the next page before its navigate event clears the opening.
+    const pageOpening =
+        opening && matchesPage(opening, page.url, page.props.weddingId)
+            ? opening
+            : null;
+
+    const dismiss = useCallback(
+        (token: number) => {
+            const current = active.current;
+            if (current?.controls.token !== token) return false;
+            const closed = lifecycle.close(token, () =>
+                window.confirm(
+                    current.scopeKey === undefined
+                        ? 'Discard Changes? Pilih Cancel untuk Keep Editing.'
+                        : 'Batal dan buang perubahan yang belum disimpan?',
+                ),
+            );
+            if (!closed) return false;
+
+            active.current = null;
+            setVisible(false);
+            if (current.guarded) setOpening(null);
+            return true;
+        },
+        [lifecycle],
+    );
+
+    const complete = useCallback(
+        (token: number) => {
+            if (!lifecycle.complete(token)) return;
+            active.current = null;
+            setVisible(false);
+            setOpening(null);
+        },
+        [lifecycle],
+    );
+
     const close = () => {
-        if (active.current) dismiss(active.current.identity);
+        if (active.current) dismiss(active.current.controls.token);
     };
-    const open = <T extends FormPayload>(opts: OpenOptions<T>) => {
-        if (active.current && !dismiss(active.current.identity)) return;
+    const open = <T extends FormPayload>(options: OpenOptions<T>) => {
+        const previous = active.current;
+        if (previous && !dismiss(previous.controls.token)) return;
+        const token = lifecycle.open(options.guarded);
+        const controls: DrawerControls = {
+            token,
+            close: () => {
+                dismiss(token);
+            },
+            complete: () => complete(token),
+            isCurrent: () => lifecycle.isCurrent(token),
+            setGuard: (state) => lifecycle.update(token, state),
+            protect: (supplier) => lifecycle.protect(token, supplier),
+        };
         const next = {
-            opts,
-            identity: {},
-            key: opts.guarded ? ++sequence.current : 0,
+            title: options.title,
+            description: options.description,
+            guarded: options.guarded,
+            scopeKey: options.scopeKey,
             path: window.location.pathname,
+            controls,
+            render: () => options.render(controls),
         };
         active.current = next;
-        guard.current = null;
         setOpening(next);
         setVisible(true);
     };
+
     useEffect(() => {
         const before = router.on('before', (event) => {
             const current = active.current;
             if (
-                current?.opts.guarded &&
+                current?.guarded &&
                 event.detail.visit.method === 'get' &&
-                event.detail.visit.url.pathname !== current.path
+                event.detail.visit.url.pathname !== current.path &&
+                !dismiss(current.controls.token)
             ) {
-                if (!dismiss(current.identity)) event.preventDefault();
+                event.preventDefault();
             }
         });
         const navigate = router.on('navigate', (event) => {
             const current = active.current;
             if (
-                current?.opts.guarded &&
-                new URL(event.detail.page.url, window.location.origin)
-                    .pathname !== current.path
+                current &&
+                !matchesPage(
+                    current,
+                    event.detail.page.url,
+                    event.detail.page.props.weddingId,
+                )
             ) {
-                active.current = null;
-                guard.current = null;
-                setVisible(false);
-                setOpening(null);
+                complete(current.controls.token);
             }
         });
         return () => {
             before();
             navigate();
         };
-    }, []);
-    const controls = (identity: object): DrawerControls => ({
-        close: () => {
-            dismiss(identity);
-        },
-        protect: (protection) => {
-            if (
-                active.current?.identity !== identity ||
-                !active.current.opts.guarded
-            )
-                return () => {};
-            guard.current = protection;
-            return () => {
-                if (
-                    active.current?.identity === identity &&
-                    guard.current === protection
-                )
-                    guard.current = null;
-            };
-        },
-        complete: () => {
-            if (active.current?.identity !== identity) return;
-            active.current = null;
-            guard.current = null;
-            setVisible(false);
-            setOpening(null);
-        },
-    });
+    }, [complete, dismiss]);
+
+    useEffect(() => {
+        if (opening && !pageOpening) {
+            complete(opening.controls.token);
+        }
+    }, [opening, pageOpening, complete]);
     return (
         <DrawerFormContext.Provider value={{ open, close }}>
             {children}
             <DrawerForm
-                isOpen={visible}
+                isOpen={visible && pageOpening !== null}
                 onClose={close}
-                title={opening?.opts.title ?? ''}
-                description={opening?.opts.description}
-                guarded={opening?.opts.guarded}
+                title={pageOpening?.title ?? ''}
+                description={pageOpening?.description}
+                guarded={pageOpening?.guarded}
             >
-                {opening && (
-                    <div key={opening.key}>
-                        {opening.opts.render(controls(opening.identity))}
+                {pageOpening && (
+                    <div key={pageOpening.guarded ? pageOpening.controls.token : 0}>
+                        {pageOpening.render()}
                     </div>
                 )}
             </DrawerForm>

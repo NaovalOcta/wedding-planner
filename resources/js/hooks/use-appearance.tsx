@@ -1,5 +1,3 @@
-import { useSyncExternalStore } from 'react';
-
 export type ResolvedAppearance = 'light' | 'dark';
 export type Appearance = ResolvedAppearance | 'system';
 export type UseAppearanceReturn = {
@@ -7,21 +5,23 @@ export type UseAppearanceReturn = {
     readonly resolvedAppearance: ResolvedAppearance;
     readonly updateAppearance: (mode: Appearance) => void;
 };
-const subscribe = (_callback: () => void) => () => {};
-const snapshot = (): Appearance => 'light';
 
 export function initializeTheme(): void {
     if (typeof document === 'undefined') return;
     document.documentElement.classList.remove('dark');
     document.documentElement.style.colorScheme = 'light';
+    try {
+        localStorage.setItem('appearance', 'light');
+    } catch {
+        // Rendering stays light when browser storage is unavailable.
+    }
+    document.cookie = 'appearance=light;path=/;max-age=31536000;SameSite=Lax';
 }
 
 export function useAppearance(): UseAppearanceReturn {
-    const appearance = useSyncExternalStore(subscribe, snapshot, snapshot);
-    const updateAppearance = (_mode: Appearance): void => initializeTheme();
     return {
-        appearance,
+        appearance: 'light',
         resolvedAppearance: 'light',
-        updateAppearance,
-    } as const;
+        updateAppearance: initializeTheme,
+    };
 }

@@ -17,13 +17,29 @@ class BudgetCategoryController extends Controller
     {
         $updateBudgetCategory->handle($request->user(), $budgetCategory, $request->validated());
 
-        return to_route('weddings.budgets.index', $wedding);
+        return $this->redirectToBudgetPage($request, $wedding);
     }
 
     public function destroy(Request $request, Wedding $wedding, BudgetCategory $budgetCategory, DeleteBudgetCategory $deleteBudgetCategory): RedirectResponse
     {
         Gate::authorize('delete', $budgetCategory);
         $deleteBudgetCategory->handle($request->user(), $budgetCategory);
+
+        return $this->redirectToBudgetPage($request, $wedding);
+    }
+
+    private function redirectToBudgetPage(Request $request, Wedding $wedding): RedirectResponse
+    {
+        $index = preg_quote(route('weddings.budgets.index', $wedding), '~');
+        $referer = $request->headers->get('referer', '');
+
+        if (preg_match('~\A'.$index.'/([1-9][0-9]{0,18})(?:\?[^#]*)?\z~', $referer, $matches) === 1) {
+            $budget = $wedding->budgets()->find($matches[1]);
+
+            if ($budget && (string) $budget->getKey() === $matches[1] && $request->user()->can('view', $budget)) {
+                return to_route('weddings.budgets.show', [$wedding, $budget]);
+            }
+        }
 
         return to_route('weddings.budgets.index', $wedding);
     }

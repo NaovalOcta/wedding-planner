@@ -26,7 +26,7 @@ function vendorExpenseContext(): array
 test('Expense accepts no Vendor manual name or same Wedding selection without automatic matching', function () {
     [$user, $budget] = vendorExpenseContext();
     $vendor = WeddingVendor::factory()->for($budget->wedding)->create(['vendor_name' => 'Historical name', 'booking_status' => 'cancelled']);
-    $base = ['amount' => '999999999999999', 'expense_date' => '2027-01-15', 'description' => 'Service invoice'];
+    $base = ['paid_amount' => '0', 'amount' => '999999999999999', 'expense_date' => '2027-01-15', 'description' => 'Service invoice'];
     $create = app(CreateExpense::class);
 
     $none = $create->handle($user, $budget, $base);
@@ -48,7 +48,7 @@ test('Expense snapshot follows the complete relink detach and manual PATCH contr
     [$user, $budget] = vendorExpenseContext();
     $vendor = WeddingVendor::factory()->for($budget->wedding)->create(['vendor_name' => 'Original']);
     $other = WeddingVendor::factory()->for($budget->wedding)->create(['vendor_name' => 'Other']);
-    $expense = app(CreateExpense::class)->handle($user, $budget, ['amount' => 50, 'expense_date' => '2027-01-15', 'description' => 'Invoice', 'wedding_vendor_id' => $vendor->id]);
+    $expense = app(CreateExpense::class)->handle($user, $budget, ['paid_amount' => '0', 'amount' => 50, 'expense_date' => '2027-01-15', 'description' => 'Invoice', 'wedding_vendor_id' => $vendor->id]);
     app(UpdateWeddingVendor::class)->handle($user, $vendor, ['vendor_name' => 'Renamed', 'agreed_price' => 900, 'booking_status' => 'booked']);
     $update = app(UpdateExpense::class);
 
@@ -84,7 +84,7 @@ test('Expense rejects foreign missing Vendor and conflicting client snapshots th
     [$user, $budget] = vendorExpenseContext();
     $vendor = WeddingVendor::factory()->for($budget->wedding)->create();
     $foreign = WeddingVendor::factory()->create();
-    $base = ['amount' => 10, 'expense_date' => '2027-01-15', 'description' => 'Invoice'];
+    $base = ['paid_amount' => '0', 'amount' => 10, 'expense_date' => '2027-01-15', 'description' => 'Invoice'];
     $url = route('weddings.budgets.expenses.store', [$budget->wedding, $budget]);
     $this->actingAs($user)->post($url, [...$base, 'wedding_vendor_id' => $foreign->id])->assertSessionHasErrors('wedding_vendor_id');
     $this->post($url, [...$base, 'wedding_vendor_id' => 99999999])->assertSessionHasErrors('wedding_vendor_id');

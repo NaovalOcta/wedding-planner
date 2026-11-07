@@ -1,4 +1,4 @@
-import { BudgetItem } from './budget';
+import { BudgetDTO } from './budget';
 import { VendorItem } from './vendor';
 import { AppointmentItem } from './appointment';
 import { GuestItem } from './guest';
@@ -25,15 +25,15 @@ export type SingleTaskTableContentProps = {
 };
 
 export type BudgetTableContentProps = {
-    budgets: BudgetItem[];
-    selectedIds: number[];
-    toggleSelect: (budgetId: number) => void;
+    budgets: BudgetDTO[];
+    selectedIds: string[];
+    toggleSelect: (budgetId: string) => void;
 };
 
 export type SingleBudgetTableContentProps = {
-    budget: BudgetItem;
-    selectedIds: number[];
-    toggleSelect: (budgetId: number) => void;
+    budget: BudgetDTO;
+    selectedIds: string[];
+    toggleSelect: (budgetId: string) => void;
 };
 
 export type VendorTableContentProps = {

@@ -26,6 +26,8 @@ test('empty Wedding summary returns exact zero amounts', function () {
     expect(app(GetWeddingBudgetSummary::class)->handle($user, $wedding))->toBe([
         'total_estimated_budget' => '0', 'total_expense' => '0', 'remaining_budget' => '0',
         'is_over_budget' => false, 'currency' => 'idr',
+        'known_paid_amount' => '0', 'unknown_payment_expenses_count' => 0, 'payment_data_complete' => true,
+        'total_paid_amount' => '0', 'remaining_payment' => '0', 'budget_utilization_percentage' => null, 'payment_progress_percentage' => null,
     ]);
 });
 
@@ -41,7 +43,7 @@ test('Wedding summary counts each estimate once includes all payment values and 
     Expense::factory()->for($foreign)->create(['amount' => 999999999]);
 
     $this->actingAs($user)->get(route('weddings.budgets.index', $wedding))->assertInertia(fn (Assert $page) => $page
-        ->component('budgets/index', false)->where('summary.total_estimated_budget', '105000000')
+        ->component('project/budget/budget-manage')->where('summary.total_estimated_budget', '105000000')
         ->where('summary.total_expense', '115000000')->where('summary.remaining_budget', '-10000000')
         ->where('summary.is_over_budget', true)->where('summary.currency', 'idr'));
 });
@@ -61,10 +63,10 @@ test('aggregate money above JavaScript safe integer remains exact strings in Wed
     $first = $budgets->first();
     Expense::factory()->count(11)->for($first)->create(['amount' => '999999999999999']);
     $this->actingAs($user)->get(route('weddings.budgets.index', $wedding))->assertInertia(fn (Assert $page) => $page
-        ->component('budgets/index', false)->where('summary.total_estimated_budget', '9999999999999990')
+        ->component('project/budget/budget-manage')->where('summary.total_estimated_budget', '9999999999999990')
         ->where('summary.total_expense', '10999999999999989')->where('summary.remaining_budget', '-999999999999999'));
     $this->get(route('weddings.budgets.show', [$wedding, $first]))->assertInertia(fn (Assert $page) => $page
-        ->component('budgets/show', false)->where('budget.total_expense', '10999999999999989')
+        ->component('project/budget/budget-manage')->where('budget.total_expense', '10999999999999989')
         ->where('budget.remaining_budget', '-9999999999999990')->where('budget.is_over_budget', true));
 });
 
@@ -73,7 +75,7 @@ test('summary preserves used categories and refreshes after explicit Budget dele
     $category = BudgetCategory::factory()->custom($wedding)->create();
     $budget = Budget::factory()->for($wedding)->for($category)->create(['estimated_amount' => 100]);
     $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), [
-        'vendor_name' => 'Vendor', 'amount' => 80, 'expense_date' => '2027-01-15', 'description' => 'Service invoice',
+        'paid_amount' => '0', 'vendor_name' => 'Vendor', 'amount' => 80, 'expense_date' => '2027-01-15', 'description' => 'Service invoice',
     ])->assertSessionHasNoErrors();
     $expense = $budget->expenses()->sole();
     expect(app(GetWeddingBudgetSummary::class)->handle($user, $wedding)['total_expense'])->toBe('80');
@@ -120,4 +122,35 @@ test('summary Action denies unrelated accounts', function () {
     $foreign = User::factory()->create();
     expect(fn () => app(GetWeddingBudgetSummary::class)->handle($foreign, $wedding))
         ->toThrow(AuthorizationException::class);
+});
+
+test('Wedding payment summary stays authoritative through unknown completion and deletion', function () {
+    [$user, $wedding] = summaryOwnerContext();
+    $first = Budget::factory()->for($wedding)->create(['estimated_amount' => '1000']);
+    $second = Budget::factory()->for($wedding)->create(['estimated_amount' => '2000']);
+    Expense::factory()->for($first)->create(['amount' => '400', 'paid_amount' => '100']);
+    Expense::factory()->for($first)->create(['amount' => '600', 'paid_amount' => '600']);
+    Expense::factory()->for($second)->create(['amount' => '500', 'paid_amount' => '0']);
+    Expense::factory()->create(['amount' => '999999999999999', 'paid_amount' => '999999999999999']);
+    $get = app(GetWeddingBudgetSummary::class);
+    $summary = $get->handle($user, $wedding);
+    expect($summary['total_estimated_budget'])->toBe('3000');
+    expect($summary['total_expense'])->toBe('1500');
+    expect($summary['total_paid_amount'])->toBe('700');
+    expect($summary['remaining_payment'])->toBe('800');
+    expect($summary['budget_utilization_percentage'])->toBe('50.00');
+    expect($summary['payment_progress_percentage'])->toBe('46.67');
+    $unknown = Expense::factory()->for($first)->create(['amount' => '0', 'paid_amount' => null]);
+    $summary = $get->handle($user, $wedding);
+    expect($summary['payment_data_complete'])->toBeFalse();
+    expect($summary['known_paid_amount'])->toBe('700');
+    expect($summary['total_paid_amount'])->toBeNull();
+    expect($summary['remaining_payment'])->toBeNull();
+    expect($summary['payment_progress_percentage'])->toBeNull();
+    $this->actingAs($user)->getJson(route('weddings.budgets.show', [$wedding, $first]))->assertJsonPath('budget.payment_data_complete', false);
+    $this->patch(route('weddings.budgets.expenses.update', [$wedding, $first, $unknown]), ['paid_amount' => '0'])->assertSessionHasNoErrors();
+    expect($get->handle($user, $wedding)['payment_progress_percentage'])->toBe('46.67');
+    $this->delete(route('weddings.budgets.bulk-destroy', $wedding), ['budget_ids' => [(string) $first->id]])->assertSessionHasNoErrors();
+    expect($get->handle($user, $wedding)['total_paid_amount'])->toBe('0');
+    expect($get->handle($user, $wedding)['total_expense'])->toBe('500');
 });

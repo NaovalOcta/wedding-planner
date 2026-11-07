@@ -41,7 +41,9 @@ class Budget extends Model
     #[Scope]
     protected function withExpenseTotals(Builder $query): void
     {
-        $query->select('budgets.*')->withCount('expenses')->withSum('expenses as total_expense', 'amount')
+        $query->select('budgets.*')->withCount('expenses')
+            ->withCount(['expenses as unknown_payment_expenses_count' => fn (Builder $expenses) => $expenses->whereNull('paid_amount')])
+            ->withSum('expenses as known_paid_amount', 'paid_amount')->withSum('expenses as total_expense', 'amount')
             ->selectRaw('estimated_amount - COALESCE((SELECT SUM(amount) FROM expenses WHERE expenses.budget_id = budgets.id), 0) AS remaining_budget');
     }
 

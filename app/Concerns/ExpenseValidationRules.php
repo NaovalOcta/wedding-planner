@@ -4,8 +4,10 @@ namespace App\Concerns;
 
 use App\Models\Expense;
 use App\Models\Wedding;
+use Brick\Math\BigDecimal;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 trait ExpenseValidationRules
 {
@@ -24,12 +26,23 @@ trait ExpenseValidationRules
                 Rule::exists('wedding_vendors', 'id')->where(fn (Builder $query) => $query->where('wedding_id', $wedding->id))],
             'vendor_name' => $selectedId !== null ? ['missing'] : ['sometimes', 'nullable', 'string', 'max:255'],
             'amount' => [...($updating ? ['sometimes'] : []), ...$this->moneyRules()],
+            'paid_amount' => [...($updating ? ['sometimes'] : []), ...$this->moneyRules()],
             'expense_date' => [...$required, 'date_format:Y-m-d'],
             'description' => [...$required, 'string'],
             'notes' => ['sometimes', 'nullable', 'string'],
             'budget_category_id' => ['missing'],
             ...$this->financialAuthorityRules(),
         ];
+    }
+
+    /** @param array<string, mixed> $data */
+    protected function validatePaymentPair(array $data, ?Expense $expense = null): void
+    {
+        $amount = $data['amount'] ?? $expense?->amount;
+        $paid = array_key_exists('paid_amount', $data) ? $data['paid_amount'] : $expense?->paid_amount;
+        if ($paid !== null && $amount !== null && BigDecimal::of($paid)->isGreaterThan($amount)) {
+            throw ValidationException::withMessages(['paid_amount' => 'Pembayaran tidak boleh melebihi jumlah pengeluaran.']);
+        }
     }
 
     /** @param array<string, mixed> $data

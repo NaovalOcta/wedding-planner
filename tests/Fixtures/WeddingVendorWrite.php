@@ -39,7 +39,7 @@ try {
         'reassign' => app(UpdateWeddingVendor::class)->handle($user, WeddingVendor::query()->findOrFail($id), ['budget_category_id' => (int) $argv[5]]),
         'delete' => app(DeleteWeddingVendor::class)->handle($user, WeddingVendor::query()->findOrFail($id), ['confirmed' => true]),
         'category-delete' => app(DeleteBudgetCategory::class)->handle($user, BudgetCategory::query()->findOrFail($id)),
-        'expense' => app(CreateExpense::class)->handle($user, Budget::query()->findOrFail((int) $argv[5]), ['wedding_vendor_id' => $id, 'description' => 'Concurrent invoice', 'amount' => 100, 'expense_date' => '2027-01-15']),
+        'expense' => app(CreateExpense::class)->handle($user, Budget::query()->findOrFail((int) $argv[5]), ['paid_amount' => '0', 'wedding_vendor_id' => $id, 'description' => 'Concurrent invoice', 'amount' => 100, 'expense_date' => '2027-01-15']),
         'appointment' => app(CreateAppointment::class)->handle($user, $wedding, ['wedding_vendor_id' => $id, 'title' => 'Concurrent consultation', 'location' => 'Venue', 'appointment_date' => '2027-01-15', 'start_time' => '10:00:00', 'duration' => 60]),
     };
     echo "RESULT:success\n";

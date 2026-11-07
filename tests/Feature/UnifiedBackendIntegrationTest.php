@@ -37,7 +37,7 @@ test('authentication entry preserves contextual Budget and Checklist permissions
         ->assertOk()->assertSessionMissing('authentication_entry.handoff');
 
     $this->get(route('weddings.budgets.show', [$joined, $budget]))
-        ->assertInertia(fn (Assert $page) => $page->component('budgets/show', false)->where('budget.permissions.update', false));
+        ->assertInertia(fn (Assert $page) => $page->component('project/budget/budget-manage')->where('budget.permissions.update', false));
     $this->get(route('weddings.tasks.show', [$joined, $task]))->assertRedirect(route('weddings.tasks.index', $joined));
     $this->get(route('weddings.tasks.index', $joined))->assertInertia(fn (Assert $page) => $page->component('project/checklist/task-manage')->where('tasks.0.permissions.update', false));
     $this->patch(route('weddings.budgets.update', [$joined, $budget]), ['name' => 'Forged'])->assertForbidden();

@@ -23,7 +23,7 @@ function expenseOwnerContext(): array
 test('Owner creates a plain text vendor Expense with optional null fields and immutable parent', function () {
     [$user, $wedding, $budget] = expenseOwnerContext();
     $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), [
-        'vendor_name' => "\u{00a0}Vendor without marketplace record\u{3000}", 'amount' => 0, 'expense_date' => '2030-01-01', 'description' => 'Service invoice',
+        'paid_amount' => '0', 'vendor_name' => "\u{00a0}Vendor without marketplace record\u{3000}", 'amount' => 0, 'expense_date' => '2030-01-01', 'description' => 'Service invoice',
     ])->assertRedirect(route('weddings.budgets.show', [$wedding, $budget]));
     $expense = $budget->expenses()->sole();
     expect($expense->vendor_name)->toBe('Vendor without marketplace record');
@@ -69,7 +69,7 @@ test('Expense create rejects missing required fields', function () {
 test('Expense normalizes blank manual names and rejects invalid name types and length', function (mixed $vendor, bool $accepted) {
     [$user, $wedding, $budget] = expenseOwnerContext();
     $response = $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), [
-        'vendor_name' => $vendor, 'amount' => 100, 'expense_date' => '2027-01-15', 'description' => 'Invoice',
+        'paid_amount' => '0', 'vendor_name' => $vendor, 'amount' => 100, 'expense_date' => '2027-01-15', 'description' => 'Invoice',
     ]);
     if ($accepted) {
         $response->assertSessionHasNoErrors();
@@ -82,7 +82,7 @@ test('Expense normalizes blank manual names and rejects invalid name types and l
 
 test('Expense rejects invalid amount dates and optional field types', function (string $field, mixed $value) {
     [$user, $wedding, $budget] = expenseOwnerContext();
-    $payload = ['vendor_name' => 'Vendor', 'amount' => 100, 'expense_date' => '2027-01-15', 'description' => 'Invoice'];
+    $payload = ['paid_amount' => '0', 'vendor_name' => 'Vendor', 'amount' => 100, 'expense_date' => '2027-01-15', 'description' => 'Invoice'];
     $payload[$field] = $value;
     $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), $payload)
         ->assertSessionHasErrors($field);
@@ -110,17 +110,17 @@ test('Expense exceeding estimate persists with negative remaining and an over bu
     [$user, $wedding, $budget] = expenseOwnerContext();
     Expense::factory()->for($budget)->create(['amount' => 45000000]);
     $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), [
-        'vendor_name' => 'Another vendor', 'amount' => 10000000, 'expense_date' => '2027-01-15', 'description' => 'Additional invoice',
+        'paid_amount' => '0', 'vendor_name' => 'Another vendor', 'amount' => 10000000, 'expense_date' => '2027-01-15', 'description' => 'Additional invoice',
     ])->assertSessionHasNoErrors();
     $this->get(route('weddings.budgets.show', [$wedding, $budget]))->assertInertia(fn (Assert $page) => $page
-        ->component('budgets/show', false)->where('budget.total_expense', '55000000')
+        ->component('project/budget/budget-manage')->where('budget.total_expense', '55000000')
         ->where('budget.remaining_budget', '-5000000')->where('budget.is_over_budget', true)
         ->where('budget.expenses_count', 2)->has('expenses', 2)->missing('expenses.0.payment_status'));
     expect($budget->fresh()->estimated_amount)->toBe('50000000');
     expect($budget->expenses()->whereNotNull('payment_status')->count())->toBe(0);
     $this->patch(route('weddings.budgets.update', [$wedding, $budget]), ['estimated_amount' => 0])->assertSessionHasNoErrors();
     $this->get(route('weddings.budgets.show', [$wedding, $budget]))->assertInertia(fn (Assert $page) => $page
-        ->component('budgets/show', false)->where('budget.remaining_budget', '-55000000'));
+        ->component('project/budget/budget-manage')->where('budget.remaining_budget', '-55000000'));
 });
 
 test('Expense policies enforce contextual read and mutation permissions', function (string $role, bool $read, bool $write) {

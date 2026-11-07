@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingMember;
 use App\Models\WeddingVendor;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\Process\Process;
@@ -26,28 +27,104 @@ function appointmentWorker(string $operation, User $user, Wedding $wedding, int 
 {
     $process = new Process([PHP_BINARY, base_path('tests/Fixtures/AppointmentWrite.php'), $operation, (string) $user->id, (string) $wedding->id, (string) $id, base64_encode(json_encode($data, JSON_THROW_ON_ERROR))], base_path(), ['APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql', 'DB_DATABASE' => 'wedding_planner_testing', 'DB_URL' => '']);
     $output = '';
-    $process->setTimeout(25)->start(function (string $type, string $chunk) use (&$output): void {
-        $output .= $chunk;
-    });
-    if (! $mustWait) {
-        return $process;
-    }
-    $deadline = hrtime(true) + 15_000_000_000;
-    while (true) {
-        $running = $process->isRunning();
-        if (str_contains($output, 'ATTEMPT') && preg_match('/CONNECTION:(\d+)/', $output, $matches)) {
-            $waiting = DB::selectOne('SELECT trx_state AS state FROM information_schema.innodb_trx WHERE trx_mysql_thread_id = ?', [(int) $matches[1]]);
-            if ($waiting?->state === 'LOCK WAIT') {
-                return $process;
+    try {
+        $process->setTimeout(25)->start(function (string $type, string $chunk) use (&$output): void {
+            $output .= $chunk;
+        });
+        if (! $mustWait) {
+            return $process;
+        }
+        $deadline = hrtime(true) + 15_000_000_000;
+        while (true) {
+            $running = $process->isRunning();
+            if (str_contains($output, 'ATTEMPT') && preg_match('/CONNECTION:(\d+)/', $output, $matches)) {
+                foreach (DB::select('SHOW FULL PROCESSLIST') as $session) {
+                    // The caller holds the Wedding root lock: this outstanding locking read cannot complete until it releases that lock.
+                    if ((int) $session->Id === (int) $matches[1]
+                        && $session->db === 'wedding_planner_testing'
+                        && $session->Command !== 'Sleep'
+                        && (int) $session->Time >= 1
+                        && str_contains(strtolower($session->Info ?? ''), '`weddings`')
+                        && str_contains(strtolower($session->Info ?? ''), 'for update')) {
+                        return $process;
+                    }
+                }
             }
+            if (! $running || hrtime(true) > $deadline) {
+                throw new RuntimeException('Worker did not prove an actual Wedding lock wait: '.$output);
+            }
+            usleep(1000);
         }
-        if (! $running || hrtime(true) > $deadline) {
+    } catch (Throwable $exception) {
+        try {
+            if (preg_match('/CONNECTION:(\d+)/', $output, $matches)) {
+                try {
+                    DB::unprepared('KILL CONNECTION '.(int) $matches[1]);
+                } catch (QueryException $cleanupException) {
+                    if (($cleanupException->errorInfo[1] ?? null) !== 1094) {
+                        throw $cleanupException;
+                    }
+                }
+            }
+        } finally {
             $process->stop();
-            throw new RuntimeException('Worker did not prove an actual Wedding lock wait: '.$output);
         }
-        usleep(1000);
+
+        throw $exception;
     }
 }
+
+test('worker synchronization failure closes its database session before fixture cleanup', function () {
+    DB::rollBack();
+    [$user, $wedding] = appointmentContext();
+    $workerIds = [];
+    $failInspection = true;
+    config(['database.connections.appointment_observer' => config('database.connections.mysql')]);
+    $observerId = (int) DB::connection('appointment_observer')->selectOne('SELECT CONNECTION_ID() AS id')->id;
+
+    try {
+        DB::beginTransaction();
+        Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
+        $existingSessionIds = array_map(fn (object $session): int => (int) $session->Id, DB::select('SHOW FULL PROCESSLIST'));
+        DB::connection()->beforeExecuting(function (string $sql) use (&$failInspection, &$workerIds, $existingSessionIds): void {
+            if ($sql === 'SHOW FULL PROCESSLIST' && $failInspection) {
+                $failInspection = false;
+                foreach (DB::connection()->getPdo()->query('SHOW FULL PROCESSLIST')->fetchAll(PDO::FETCH_OBJ) as $session) {
+                    if (! in_array((int) $session->Id, $existingSessionIds, true) && $session->db === 'wedding_planner_testing') {
+                        $workerIds[] = (int) $session->Id;
+                    }
+                }
+                throw new RuntimeException('Forced worker inspection failure.');
+            }
+        });
+
+        expect(fn () => appointmentWorker('create', $user, $wedding, 0, appointmentInput()))
+            ->toThrow(RuntimeException::class, 'Forced worker inspection failure.');
+        expect($workerIds)->toHaveCount(1);
+
+        $deadline = hrtime(true) + 2_000_000_000;
+        do {
+            $remaining = array_filter(DB::select('SHOW FULL PROCESSLIST'), fn (object $session): bool => in_array((int) $session->Id, $workerIds, true));
+            if ($remaining === []) {
+                break;
+            }
+            usleep(1000);
+        } while (hrtime(true) < $deadline);
+        expect($remaining)->toBeEmpty();
+        expect((int) DB::connection('appointment_observer')->selectOne('SELECT CONNECTION_ID() AS id')->id)->toBe($observerId);
+        $this->assertDatabaseMissing('appointments', ['wedding_id' => $wedding->id]);
+    } finally {
+        while (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+        Appointment::query()->where('wedding_id', $wedding->id)->delete();
+        WeddingMember::query()->where('wedding_id', $wedding->id)->delete();
+        $wedding->forceDelete();
+        $user->delete();
+        DB::purge('appointment_observer');
+        DB::beginTransaction();
+    }
+});
 
 test('independent processes serialize scheduling authority release and dependency deletion with exact business outcomes', function (string $scenario) {
     DB::rollBack();
