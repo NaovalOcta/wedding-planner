@@ -48,16 +48,6 @@ export default function EventForm({
   }, [event]);
 
   /**
-   * Handle Numeric Input Reformat
-   * Example: 10000 -> 10.000
-   */
-  const handleNumericFormatChange = (value: string) => {
-    const raw = value.replace(/\./g, '');
-    const numeric = raw ? Number(raw) : 0;
-    return numeric;
-  }
-
-  /**
    * Format Date to DatetimeLocal format
    * Example: 2027-10-29T10:00
    */
@@ -174,7 +164,7 @@ export default function EventForm({
             <SelectValue placeholder="Pilih status" />
           </SelectTrigger>
           <SelectContent className="capitalize">
-            {appointmentStatus.filter((status) => status !== "finished").map((status) => (
+            {appointmentStatus.map((status) => (
               <SelectItem key={status} value={status}>
                 {status}
               </SelectItem>

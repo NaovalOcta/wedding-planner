@@ -9,6 +9,7 @@ import { rsvpAttendanceStatus, RsvpItem } from "@/types/project/rsvp";
 import RsvpForm from "./rsvp-form";
 import { guestDummy } from "@/dummy_data/guest";
 import { guestRelationship } from "@/types/project/guest";
+import { Badge } from "@/components/ui/badge";
 
 export default function RsvpTableContent({ rsvps, selectedIds, toggleSelect }: RsvpTableContentProps) {
   // Check if User is Admin
@@ -46,17 +47,20 @@ export default function RsvpTableContent({ rsvps, selectedIds, toggleSelect }: R
   }
 
   /**
-   * Used to color the tag
+   * Get Status Badge
    */
-  const getStatusColor = (status: string) => {
+  const getStatusBadge = (status: string) => {
+    const baseBadgeStyle = "w-full px-5 text-white text-xs";
+
     switch (status) {
       case 'pending':
-        return 'bg-yellow-500';
+        return <Badge className={`${baseBadgeStyle} bg-orange-500 capitalize`}>{status}</Badge>;
       case 'confirmed':
-        return 'bg-emerald-500';
-      case 'unable to attend':
+        return <Badge className={`${baseBadgeStyle} bg-emerald-500 capitalize`}>{status}</Badge>;
+      case 'absent':
+        return <Badge className={`${baseBadgeStyle} bg-red-500 capitalize`}>{status}</Badge>;
       default:
-        return 'bg-red-500';
+        return <Badge className={`${baseBadgeStyle} bg-blue-500 capitalize`}>{status}</Badge>;
     }
   };
 
@@ -88,7 +92,7 @@ export default function RsvpTableContent({ rsvps, selectedIds, toggleSelect }: R
             />
           </td>
           {/* Name */}
-          <td className="group max-w-45 truncate whitespace-nowrap px-5 py-4 font-semibold cursor-pointer">
+          <td className="group truncate whitespace-nowrap px-5 py-4 font-semibold cursor-pointer">
             <div className="gap-5 flex flex-row justify-between items-center">
               <div className="flex flex-col item-start truncate">
                 {guestDatabase[rsvp.guest_id].name}
@@ -119,13 +123,11 @@ export default function RsvpTableContent({ rsvps, selectedIds, toggleSelect }: R
 
           {/* Attendances Status */}
           <td className="max-w-45 truncate whitespace-nowrap px-5 py-4">
-            <div className={`py-0.5 gap-2 flex items-center justify-center text-white ${getStatusColor(rsvp.attendance_status)} rounded-sm border border-border shadow-sm capitalize`}>
-              {rsvp.attendance_status || rsvpAttendanceStatus[0]}
-            </div>
+            {getStatusBadge(rsvp.attendance_status || rsvpAttendanceStatus[1])}
           </td>
 
           {/* Phone Number */}
-          <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground">
+          <td className="truncate whitespace-nowrap px-5 py-4 text-muted-foreground">
             {guestDatabase[rsvp.guest_id].guest_contact.phone_number || ""}
           </td>
 

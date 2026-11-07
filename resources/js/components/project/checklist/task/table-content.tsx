@@ -146,6 +146,14 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
             </span>
           </td>
 
+          {/* Created Date */}
+          <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <i className="fa-regular fa-calendar-days fa-fw text-xs" />
+              <span>{task.created_at ? handleDateFormat(task.created_at) : "━"}</span>
+            </div>
+          </td>
+
           {/* Due Date */}
           <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
             <div className="flex items-center gap-2">
@@ -159,14 +167,6 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
             <div className="flex items-center gap-2">
               <i className="fa-regular fa-calendar-days fa-fw text-xs" />
               <span>{task.completed_at ? handleDateFormat(task.completed_at) : "━"}</span>
-            </div>
-          </td>
-
-          {/* Created Date */}
-          <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
-            <div className="flex items-center gap-2">
-              <i className="fa-regular fa-calendar-days fa-fw text-xs" />
-              <span>{task.created_at ? handleDateFormat(task.created_at) : "━"}</span>
             </div>
           </td>
         </tr>

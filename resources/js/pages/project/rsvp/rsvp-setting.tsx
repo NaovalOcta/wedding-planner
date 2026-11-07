@@ -93,15 +93,14 @@ export default function RsvpSetting() {
     <>
       <Head title="Manage RSVP Settings" />
       <div className="w-full space-y-6 break-all sm:break-normal">
-        {/* Header Section */}
-        <div className="mt-10 mx-10 text-center">
-          <h1 className="text-3xl text-foreground font-semibold">RSVP Settings</h1>
-          <p className="text-muted-foreground">
-            Kelola pengaturan RSVP Anda disini.
-          </p>
-        </div>
-
-        <div className="max-w-3xl w-full mx-auto p-10 space-y-5 rounded-lg border border-border bg-white">
+        <div className="max-w-3xl w-full mx-auto my-10 p-10 space-y-5 rounded-lg border border-border bg-white">
+          {/* Header Section */}
+          <div className="text-center">
+            <h1 className="text-3xl text-foreground font-semibold">RSVP Settings</h1>
+            <p className="text-muted-foreground">
+              Kelola pengaturan RSVP Anda disini.
+            </p>
+          </div>
           {/* RSVP Link Section */}
           <div className="w-full p-5 gap-6 flex flex-wrap justify-between items-center bg-card border rounded-lg shadow-sm">
             {/* RSVP Link Header Section */}

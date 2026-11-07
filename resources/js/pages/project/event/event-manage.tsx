@@ -9,9 +9,10 @@ import { EventItem, eventStatus } from '@/types/project/event';
 import { eventDummy } from '@/dummy_data/event';
 import EventForm from '@/components/project/event/event-form';
 import EventTable from '@/components/project/event/table';
-import { useState } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { event as project_event } from '@/routes/project';
 
-export default function ManageAppointment() {
+export default function ManageEvent() {
   // Get current url
   const { url } = usePage();
   // Identify role from URL
@@ -53,18 +54,21 @@ export default function ManageAppointment() {
     })
   }
 
-  // Used to color the tag
-  const getStatusColor = (status: string) => {
+  /**
+   * Get Status Badge
+   */
+  const getStatusBadge = (status: string) => {
+    const baseBadgeStyle = "w-auto px-4 rounded-full text-white text-xs";
+
     switch (status) {
       case 'pending':
-        return 'bg-yellow-600';
-      case 'planned':
-        return 'bg-blue-500';
+        return <Badge className={`${baseBadgeStyle} bg-orange-500 capitalize`}>{status}</Badge>;
       case 'finished':
-        return 'bg-emerald-600';
+        return <Badge className={`${baseBadgeStyle} bg-emerald-500 capitalize`}>{status}</Badge>;
       case 'canceled':
+        return <Badge className={`${baseBadgeStyle} bg-red-500 capitalize`}>{status}</Badge>;
       default:
-        return 'bg-red-600';
+        return <Badge className={`${baseBadgeStyle} bg-blue-500 capitalize`}>{status}</Badge>;
     }
   };
 
@@ -231,15 +235,11 @@ export default function ManageAppointment() {
                   </div>
                   {/* Event information */}
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-col items-center gap-2 sm:flex-row">
+                    <div className="gap-5 flex flex-col items-center sm:flex-row">
                       <h3 className="font-semibold wrap-break-word">
                         {event.title}
                       </h3>
-                      <span
-                        className={`rounded-full px-3 text-xs font-medium capitalize text-white ${getStatusColor(event.status)}`}
-                      >
-                        {event.status}
-                      </span>
+                      {getStatusBadge(event.status || "planned")}
                     </div>
                     <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
                       {event.description || 'Tidak ada deskripsi.'}
@@ -330,8 +330,6 @@ export default function ManageAppointment() {
                   <SelectItem value="date_oldest" className="cursor-pointer">Date (Oldest)</SelectItem>
                   <SelectItem value="start_date_asc" className="cursor-pointer">Start Date (Asc)</SelectItem>
                   <SelectItem value="start_date_desc" className="cursor-pointer">Start Date (Desc)</SelectItem>
-                  <SelectItem value="duration_asc" className="cursor-pointer">Duration (Asc)</SelectItem>
-                  <SelectItem value="duration_desc" className="cursor-pointer">Duration (Desc)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -347,12 +345,11 @@ export default function ManageAppointment() {
   );
 }
 
-// ManageChecklist.layout = {
-//   breadcrumbs: [
-//     {
-//       title: 'Manage Invited Project',
-//       href: member_invited_projects(),
-//     },
-//   ],
-// };
+ManageEvent.layout = {
+  breadcrumbs: [
+    {
+      title: 'Manage Event',
+    },
+  ],
+};
 

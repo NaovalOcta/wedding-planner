@@ -7,7 +7,7 @@ import { edit as profile_edit } from '@/routes/settings/profile';
 import { edit as appearance_edit } from '@/routes/settings/appearance';
 import { usePage, Link } from '@inertiajs/react';
 import { cn, toUrl } from '@/lib/utils';
-import AppLayout from '@/layouts/app-layout';
+import AppLayout from '@/layouts/project-layout';
 import WeddingProjectLayout from '@/layouts/wedding-project-layout';
 import type { PropsWithChildren } from 'react';
 import type { NavItem } from '@/types';

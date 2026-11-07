@@ -128,21 +128,20 @@ export default function GuestAnalytics({ guests }: GuestArrayProps) {
     })
   }
 
-
   return (
     <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
       {/* Total Guest Card */}
-      <div className="lg:col-span-1 rounded-xl border border-border bg-card p-5 shadow-sm flex flex-col justify-between">
-        <div>
+      <div className="p-5 gap-5 flex flex-col justify-between lg:col-span-1 rounded-xl border border-border bg-card shadow-sm">
+        <div className="space-y-10">
           <div className="flex items-center justify-between truncate">
             <span className="text-sm font-medium text-muted-foreground">Total Invited Guests</span>
             <div className="p-2.5 rounded-lg bg-primary/10 text-primary">
               <Users className="size-5" />
             </div>
           </div>
-          <div className="mt-4">
-            <h2 className="text-3xl font-bold text-foreground">{analyticsData.total}</h2>
-            <p className="text-xs text-muted-foreground mt-1">Tamu tercatat</p>
+          <div className="flex flex-col items-center">
+            <h2 className="text-5xl font-bold text-foreground">{analyticsData.total}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Tamu tercatat</p>
           </div>
         </div>
         <div className="mt-4 pt-3 border-t border-border/60 text-xs text-muted-foreground flex flex-wrap justify-between items-center truncate">

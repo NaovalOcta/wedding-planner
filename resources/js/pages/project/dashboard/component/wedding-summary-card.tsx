@@ -28,7 +28,7 @@ export default function WeddingSummaryCard({ project }: WeddingSummaryCardProps)
    * Get Wedding Status Badge
    */
   const getStatusBadge = (status: string) => {
-    const baseBadgeStyle = "px-5 text-white text-sm";
+    const baseBadgeStyle = "px-4 text-white text-sm";
 
     switch (status) {
       case 'completed':
@@ -66,7 +66,6 @@ export default function WeddingSummaryCard({ project }: WeddingSummaryCardProps)
                 <Calendar className="size-4 text-primary" />
                 <span>{project.wedding_date || 'Tanggal belum ditentukan'}</span>
               </div>
-
               {(project.wedding_address?.venue || project.wedding_address?.city) && (
                 <div className="flex items-center gap-1.5">
                   <MapPin className="size-4 text-primary" />
@@ -77,7 +76,6 @@ export default function WeddingSummaryCard({ project }: WeddingSummaryCardProps)
                   </span>
                 </div>
               )}
-
               {project.wedding_guests !== undefined && (
                 <div className="flex items-center gap-1.5">
                   <Users className="size-4 text-primary" />
@@ -86,11 +84,10 @@ export default function WeddingSummaryCard({ project }: WeddingSummaryCardProps)
               )}
             </div>
           </div>
-
           {/* Countdown Widget */}
           {daysRemaining !== null && (
             <div className="flex flex-col items-center justify-center rounded-xl border border-primary/20 bg-background/80 p-4 text-center shadow-xs backdrop-blur-xs min-w-[160px]">
-              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground flex items-center gap-3">
                 <Clock className="size-3.5 text-primary" />
                 Hitung Mundur
               </span>

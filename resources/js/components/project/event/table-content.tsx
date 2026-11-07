@@ -8,6 +8,7 @@ import { EventTableContentProps, SingleEventTableContentProps } from "@/types/pr
 import { EventItem } from "@/types/project/event";
 import EventForm from "./event-form";
 import { rundown as event_rundown } from "@/routes/project/event";
+import { Badge } from "@/components/ui/badge";
 
 export default function EventTableContent({ events, selectedIds, toggleSelect }: EventTableContentProps) {
   // Check if User is Admin
@@ -16,18 +17,21 @@ export default function EventTableContent({ events, selectedIds, toggleSelect }:
   // Used as global state to open drawer for all components
   const { open } = useDrawerForm();
 
-  // Used to color the tag
-  const getStatusColor = (status: string) => {
+  /**
+   * Get Status Badge
+   */
+  const getStatusBadge = (status: string) => {
+    const baseBadgeStyle = "w-full px-5 text-white text-xs";
+
     switch (status) {
       case 'pending':
-        return 'bg-yellow-600';
-      case 'planned':
-        return 'bg-blue-500';
+        return <Badge className={`${baseBadgeStyle} bg-orange-500 capitalize`}>{status}</Badge>;
       case 'finished':
-        return 'bg-emerald-600';
+        return <Badge className={`${baseBadgeStyle} bg-emerald-500 capitalize`}>{status}</Badge>;
       case 'canceled':
+        return <Badge className={`${baseBadgeStyle} bg-red-500 capitalize`}>{status}</Badge>;
       default:
-        return 'bg-red-600';
+        return <Badge className={`${baseBadgeStyle} bg-blue-500 capitalize`}>{status}</Badge>;
     }
   };
 
@@ -170,9 +174,7 @@ export default function EventTableContent({ events, selectedIds, toggleSelect }:
 
           {/* Status */}
           <td className="max-w-45 truncate whitespace-nowrap px-5 py-4">
-            <div className={`py-0.5 gap-2 flex items-center justify-center text-white rounded-sm border border-border shadow-sm capitalize ${getStatusColor(event.status ?? "pending")}`}>
-              {event.status || "pending"}
-            </div>
+            {getStatusBadge(event.status || "pending")}
           </td>
 
           {/* Location */}

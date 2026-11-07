@@ -77,13 +77,13 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
       <div className="border-sidebar-border/80 border-b">
         <div className="mx-auto flex h-16 items-center px-4 md:max-w-7xl">
           {/* Mobile Menu */}
-          <div className="lg:hidden">
+          <div className="sm:hidden">
             <Sheet>
               <SheetTrigger asChild>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="mr-2 h-[34px] w-[34px]"
+                  className="mr-2 h-8.5 w-8.5"
                 >
                   <Menu className="h-5 w-5" />
                 </Button>
@@ -117,7 +117,7 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
 
                     <div className="flex flex-col space-y-4">
                       {rightNavItems.map((item) => (
-                        <a
+                        <Link
                           key={item.title}
                           href={toUrl(item.href)}
                           target="_blank"
@@ -128,7 +128,7 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
                             <item.icon className="h-5 w-5" />
                           )}
                           <span>{item.title}</span>
-                        </a>
+                        </Link>
                       ))}
                     </div>
                   </div>
@@ -136,7 +136,7 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
               </SheetContent>
             </Sheet>
           </div>
-
+          {/* App Logo */}
           <Link
             href={dashboard()}
             prefetch
@@ -144,9 +144,8 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
           >
             <AppLogo />
           </Link>
-
-          {/* Desktop Navigation */}
-          <div className="ml-6 hidden h-full items-center space-x-6 lg:flex">
+          {/* Main Navigation */}
+          <div className="ml-6 hidden h-full items-center space-x-6 sm:flex">
             <NavigationMenu className="flex h-full items-stretch">
               <NavigationMenuList className="flex h-full items-stretch space-x-2">
                 {mainNavItems.map((item, index) => (
@@ -178,21 +177,22 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
               </NavigationMenuList>
             </NavigationMenu>
           </div>
-
+          {/* Other Navigation */}
           <div className="ml-auto flex items-center space-x-2">
+            {/* Search */}
             <div className="relative flex items-center space-x-1">
               <Button
                 variant="ghost"
                 size="icon"
                 className="group h-9 w-9 cursor-pointer"
               >
-                <Search className="!size-5 opacity-80 group-hover:opacity-100" />
+                <Search className="size-5! opacity-80 group-hover:opacity-100" />
               </Button>
               <div className="ml-1 hidden gap-1 lg:flex">
                 {rightNavItems.map((item) => (
                   <Tooltip key={item.title}>
                     <TooltipTrigger>
-                      <a
+                      <Link
                         href={toUrl(item.href)}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -204,7 +204,7 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
                         {item.icon && (
                           <item.icon className="size-5 opacity-80 group-hover:opacity-100" />
                         )}
-                      </a>
+                      </Link>
                     </TooltipTrigger>
                     <TooltipContent>
                       <p>{item.title}</p>
@@ -213,6 +213,7 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
                 ))}
               </div>
             </div>
+            {/* User Avatar Dropdown */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -239,6 +240,7 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
           </div>
         </div>
       </div>
+      {/* Breadcrumbs */}
       {breadcrumbs.length > 1 && (
         <div className="border-sidebar-border/70 flex w-full border-b">
           <div className="mx-auto flex h-12 w-full items-center justify-start px-4 text-neutral-500 md:max-w-7xl">

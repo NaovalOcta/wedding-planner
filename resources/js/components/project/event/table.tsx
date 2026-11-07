@@ -125,7 +125,7 @@ export default function EventTable({ events }: EventArrayProps) {
                 </th>
 
                 {/* Event Status */}
-                <th className="p-0 font-semibold">
+                <th className="max-w-55 p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
                     Status
                   </div>

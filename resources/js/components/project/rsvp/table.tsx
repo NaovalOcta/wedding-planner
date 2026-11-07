@@ -97,22 +97,22 @@ export default function RsvpTable({ rsvps }: RsvpArrayProps) {
                 </th>
 
                 {/* Name */}
-                <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-80 w-80 px-5 py-3.5">
+                <th className="w-full p-0 font-semibold">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-70 w-70 px-5 py-3.5">
                     Guest Name
                   </div>
                 </th>
 
                 {/* Attendance Status */}
-                <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-45 w-45 px-5 py-3.5">
+                <th className="max-w-55 p-0 font-semibold">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-43 px-5 py-3.5">
                     Attendance Status
                   </div>
                 </th>
 
                 {/* Phone Number */}
                 <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-45 px-5 py-3.5">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-35 w-35 px-5 py-3.5">
                     Phone Number
                   </div>
                 </th>

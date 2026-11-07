@@ -10,7 +10,7 @@ use Inertia\Response;
 class EventRundownController extends Controller
 {
   /**
-   * Show the Project vendor page.
+   * Show the Project Rundown page.
    */
   public function show(Request $request, $role, $id, $event_id): Response
   {

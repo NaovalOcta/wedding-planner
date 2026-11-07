@@ -2,7 +2,7 @@ import { createInertiaApp, usePage } from '@inertiajs/react';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
-import ProjectLayout from '@/layouts/app-layout';
+import ProjectLayout from '@/layouts/project-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import WeddingProjectLayout from './layouts/wedding-project-layout';
 import MainSettingsLayout from '@/layouts/settings/layout';

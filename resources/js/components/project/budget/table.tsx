@@ -79,6 +79,7 @@ export default function BudgetTable({ budgets }: BudgetArrayItemProps) {
             {/* Header Tabel */}
             <thead className="border-b border-border bg-muted/50 text-xs uppercase text-muted-foreground">
               <tr className="divide-x divide-border">
+                {/*  */}
                 <th className="w-15 px-5 py-3.5 font-semibold">
                   <Input
                     type="checkbox"
@@ -87,38 +88,43 @@ export default function BudgetTable({ budgets }: BudgetArrayItemProps) {
                     onChange={e => handleSelectAll(e.target.checked)}
                   />
                 </th>
-
-                {/* Bungkus teks dengan <div> yang memiliki resize-x */}
+                {/* Budget Name */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-50 w-50 px-5 py-3.5">
                     Budget Name
                   </div>
                 </th>
+                {/* Category */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-45 w-45 max-w-55 px-5 py-3.5">
                     Category
                   </div>
                 </th>
+                {/* Estimation Amount */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-45 w-45 px-5 py-3.5">
                     Estimation Amount
                   </div>
                 </th>
+                {/* Total Paid */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-45 w-45 px-5 py-3.5">
                     Total Paid
                   </div>
                 </th>
+                {/* Remaining Amount */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-45 w-45 px-5 py-3.5">
                     Remaining Amount
                   </div>
                 </th>
+                {/* Notes */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-45 w-45 px-5 py-3.5">
                     Notes
                   </div>
                 </th>
+                {/* Action */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-70 w-70 px-5 py-3.5">
                     Action

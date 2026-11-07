@@ -48,6 +48,9 @@ export default function ManageGuest() {
             <p className="text-muted-foreground">Kelola Guest pernikahan dibawah ini</p>
           </div>
         </div>
+        {/* Guest Analytics Section */}
+        <GuestAnalytics guests={dummyDatabase} />
+        {/* Import, Export, and Print Section */}
         <div className="gap-5 flex flex-wrap items-center justify-between text-center sm:text-start">
           <div className="gap-2 flex flex-wrap items-center justify-center">
             {/* Import CSV */}
@@ -85,8 +88,6 @@ export default function ManageGuest() {
             </Button>
           </div>
         </div>
-        {/* Guest Analytics Section */}
-        <GuestAnalytics guests={dummyDatabase} />
         {/** Search Section */}
         <div className="w-full gap-5 flex flex-col 2xl:flex-row justify-between">
           {/* Search Bar */}

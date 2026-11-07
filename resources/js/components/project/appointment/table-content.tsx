@@ -8,6 +8,7 @@ import { Fragment } from "react/jsx-runtime";
 import { AppointmentTableContentProps } from "@/types/project/table-content";
 import { AppointmentItem } from "@/types/project/appointment";
 import AppointmentForm from "./appointment-form";
+import { Badge } from "@/components/ui/badge";
 
 export default function AppointmentTableContent({ appointments, selectedIds, toggleSelect }: AppointmentTableContentProps) {
   // Check if User is Admin
@@ -16,18 +17,21 @@ export default function AppointmentTableContent({ appointments, selectedIds, tog
   // Used as global state to open drawer for all components
   const { open } = useDrawerForm();
 
-  // Used to color the tag
-  const getStatusColor = (status: string) => {
+  /**
+   * Get Wedding Status Badge
+   */
+  const getStatusBadge = (status: string) => {
+    const baseBadgeStyle = "w-full px-5 text-white text-xs";
+
     switch (status) {
       case 'pending':
-        return 'bg-yellow-600';
-      case 'planned':
-        return 'bg-blue-500';
+        return <Badge className={`${baseBadgeStyle} bg-orange-500 capitalize`}>{status}</Badge>;
       case 'finished':
-        return 'bg-emerald-600';
+        return <Badge className={`${baseBadgeStyle} bg-emerald-500 capitalize`}>{status}</Badge>;
       case 'canceled':
+        return <Badge className={`${baseBadgeStyle} bg-red-500 capitalize`}>{status}</Badge>;
       default:
-        return 'bg-red-600';
+        return <Badge className={`${baseBadgeStyle} bg-blue-500 capitalize`}>{status}</Badge>;
     }
   };
 
@@ -147,9 +151,7 @@ export default function AppointmentTableContent({ appointments, selectedIds, tog
 
           {/* Status */}
           <td className="max-w-45 truncate whitespace-nowrap px-5 py-4">
-            <div className={`py-0.5 gap-2 flex items-center justify-center text-white rounded-sm border border-border shadow-sm capitalize ${getStatusColor(appointment.status ?? "pending")}`}>
-              {appointment.status || "pending"}
-            </div>
+            {getStatusBadge(appointment.status || "planned")}
           </td>
 
           {/* Location */}

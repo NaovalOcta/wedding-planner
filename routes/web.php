@@ -13,6 +13,7 @@ use App\Http\Controllers\ProjectDashboard\EventController;
 use App\Http\Controllers\ProjectDashboard\RsvpController;
 use App\Http\Controllers\ProjectDashboard\RsvpSettingController;
 use App\Http\Controllers\ProjectDashboard\EventRundownController;
+use App\Http\Controllers\ProjectDashboard\NotificationController;
 
 /**
  * AUTHENTICATION FEATURE
@@ -72,6 +73,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
   Route::get('/{role}/project/{id}/event', [EventController::class, 'show'])->name('project.event');
   Route::delete('/event/{ids}/delete', [EventController::class, 'delete'])->name('project.event.delete');
 
+  // EVENT RUNDOWN
+  Route::get('/{role}/project/{id}/event/{event_id}/rundown', [EventRundownController::class, 'show'])->name('project.event.rundown');
+  Route::delete('/event/rundown/{ids}/delete', [EventRundownController::class, 'delete'])->name('project.event.rundown.delete'); 
+
   // RSVP
   Route::get('/{role}/project/{id}/rsvp-manage', [RsvpController::class, 'show'])->name('project.rsvp');
   Route::inertia('/form/self-registration', 'project/rsvp/rsvp-self-registration')->name('form.self_registration');
@@ -79,10 +84,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
   // RSVP Settings
   Route::get('/{role}/project/{id}/rsvp-settings', [RsvpSettingController::class, 'show'])->name('project.rsvp_settings');
-  
-  // EVENT RUNDOWN
-  Route::get('/{role}/project/{id}/event/{event_id}/rundown', [EventRundownController::class, 'show'])->name('project.event.rundown');
-  Route::delete('/event/rundown/{ids}/delete', [EventRundownController::class, 'delete'])->name('project.event.rundown.delete'); 
+
+  // Notification
+  Route::get('/{role}/project/{id}/notification-manage', [NotificationController::class, 'show'])->name('project.notification');
+  Route::delete('/notification/{ids}/delete', [NotificationController::class, 'delete'])->name('project.notification.delete');
 });
 
 require __DIR__.'/settings.php';

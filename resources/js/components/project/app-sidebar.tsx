@@ -37,7 +37,7 @@ export function AppSidebar() {
   const { auth } = usePage<PageProps>().props;
   const { url } = usePage();
   const role = url.includes('member') ? 'member' : 'admin';
-  const projectDummyId = 0;
+  const projectDummyId = 1;
 
   const mainNavItems: NavItem[] = [
     {

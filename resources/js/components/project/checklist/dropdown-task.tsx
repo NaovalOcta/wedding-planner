@@ -7,6 +7,7 @@ import { PanelLeftOpen, Pencil, Trash2Icon } from "lucide-react";
 import { useDrawerForm } from "@/hooks/use-drawer-form";
 import { Input } from "@/components/ui/input";
 import { Fragment } from "react/jsx-runtime";
+import { Badge } from "@/components/ui/badge";
 
 export default function DropdownTask({
   checklist,
@@ -33,17 +34,21 @@ export default function DropdownTask({
     }
   };
 
-  const getStatusColor = (status: string) => {
+  /**
+   * Get Wedding Status Badge
+   */
+  const getStatusBadge = (status: string) => {
+    const baseBadgeStyle = "w-full px-5 text-white text-xs";
+
     switch (status) {
       case 'todo':
-        return 'bg-card-tag-todo'
+        return <Badge className={`${baseBadgeStyle} bg-stone-500 capitalize`}>{status}</Badge>;
       case 'completed':
-        return 'bg-card-tag-completed';
+        return <Badge className={`${baseBadgeStyle} bg-emerald-500 capitalize`}>{status}</Badge>;
       case 'canceled':
-        return 'bg-card-tag-canceled';
-      case 'in progress':
+        return <Badge className={`${baseBadgeStyle} bg-red-500 capitalize`}>{status}</Badge>;
       default:
-        return 'bg-card-tag-in-progress';
+        return <Badge className={`${baseBadgeStyle} bg-blue-500 capitalize`}>{status}</Badge>;
     }
   };
 
@@ -141,9 +146,7 @@ export default function DropdownTask({
 
                 {/* Status */}
                 <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground ">
-                  <div className={`py-0.5 gap-2 flex items-center justify-center text-white rounded-sm capitalize ${getStatusColor(task.status || "todo")}`}>
-                    {task.status}
-                  </div>
+                  {getStatusBadge(task.status || "todo")}
                 </td>
 
                 {/* Priority */}

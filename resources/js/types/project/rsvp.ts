@@ -1,6 +1,6 @@
 export const rsvpAttendanceStatus = [
   "confirmed",
-  "unable to attend",
+  "absent",
 ];
 
 export type RsvpAttendanceStatusEnum = typeof rsvpAttendanceStatus[number]

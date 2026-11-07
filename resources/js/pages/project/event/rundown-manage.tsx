@@ -11,6 +11,7 @@ import { EventRundownItem } from '@/types/project/event_rundown';
 import EventRundownForm from '@/components/project/event/rundown/rundown-form';
 import EventRundownTable from '@/components/project/event/rundown/table';
 import { event as project_event } from '@/routes/project';
+import { Badge } from '@/components/ui/badge';
 
 type manageRundownProps = {
   role: string;
@@ -28,7 +29,7 @@ export default function ManageRundown({ role, id, event_id }: manageRundownProps
   // Event Rundown Dummy Database
   const dummyDatabase = eventRundownDummy;
   // Event Dummy Database
-  const eventDatabase = eventDummy.filter((event) => event.event_id === event_id)[0];
+  const eventDatabase = eventDummy.filter((event) => Number(event.event_id) === Number(event_id))[0];
   // Handle Create Form with Drawer
   const handleCreateWithDrawer = (): void => {
     open<EventRundownItem>({
@@ -42,18 +43,21 @@ export default function ManageRundown({ role, id, event_id }: manageRundownProps
     })
   }
 
-  // Used to color the tag
-  const getStatusColor = (status: string) => {
+  /**
+   * Get Status Badge
+   */
+  const getStatusBadge = (status: string) => {
+    const baseBadgeStyle = "w-auto px-5 text-white text-xs";
+
     switch (status) {
       case 'pending':
-        return 'bg-yellow-600';
-      case 'planned':
-        return 'bg-blue-500';
+        return <Badge className={`${baseBadgeStyle} bg-orange-500 capitalize`}>{status}</Badge>;
       case 'finished':
-        return 'bg-emerald-600';
+        return <Badge className={`${baseBadgeStyle} bg-emerald-500 capitalize`}>{status}</Badge>;
       case 'canceled':
+        return <Badge className={`${baseBadgeStyle} bg-red-500 capitalize`}>{status}</Badge>;
       default:
-        return 'bg-red-600';
+        return <Badge className={`${baseBadgeStyle} bg-blue-500 capitalize`}>{status}</Badge>;
     }
   };
 
@@ -118,16 +122,12 @@ export default function ManageRundown({ role, id, event_id }: manageRundownProps
             </span>
           </Link>
         </div>
-        <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-center text-center lg:text-start">
+        <div className="gap-5 flex flex-col lg:flex-row justify-between items-center text-center lg:text-start break-all sm:break-normal">
           <div>
             <h1 className="text-3xl text-foreground font-semibold">{eventDatabase.title} Rundown</h1>
             <p className="text-muted-foreground">Kelola Event Rundown pernikahan dibawah ini</p>
           </div>
-          <span
-            className={`rounded-full px-6 py-1 text-sm font-medium capitalize text-white ${getStatusColor(eventDatabase.status)}`}
-          >
-            {eventDatabase.status}
-          </span>
+          {getStatusBadge(eventDatabase.status || "planned")}
         </div>
         {/* Dashboard overview */}
         <section className="space-y-4">
@@ -268,7 +268,7 @@ export default function ManageRundown({ role, id, event_id }: manageRundownProps
 
         {/* Main Content Section */}
         <EventRundownTable
-          event={eventDummy[0]}
+          event={eventDatabase}
         />
       </div>
     </>

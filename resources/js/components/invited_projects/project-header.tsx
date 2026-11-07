@@ -1,4 +1,4 @@
-import { Link, usePage } from "@inertiajs/react";
+import { Link } from "@inertiajs/react";
 import { invited_projects as member_manage_project } from "@/routes/member";
 
 interface ProjectHeaderProps {

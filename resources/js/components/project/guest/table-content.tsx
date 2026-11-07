@@ -141,7 +141,7 @@ export default function GuestTableContent({ guests, selectedIds, toggleSelect }:
 
           {/* Notes */}
           <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground">
-            {guest.notes || ""}
+            {guest.notes || "-"}
           </td>
 
           {/* Date Created */}

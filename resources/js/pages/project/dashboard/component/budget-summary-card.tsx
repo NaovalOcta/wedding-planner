@@ -109,7 +109,7 @@ export default function BudgetSummaryCard({
             </div>
           </div>
           {/* Budget Category Summary */}
-          <div className="space-y-">
+          <div className="space-y-5">
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Kategori Pengeluaran
             </span>

@@ -85,6 +85,7 @@ export default function ChecklistTable({ checklists }: ChecklistArrayProps) {
             {/* Header Tabel */}
             <thead className="border-b border-border bg-muted/50 text-xs uppercase text-muted-foreground">
               <tr className="divide-x divide-border">
+                {/* Checkbox */}
                 <th className="w-15 px-5 py-3.5 font-semibold">
                   <Input
                     type="checkbox"
@@ -93,43 +94,43 @@ export default function ChecklistTable({ checklists }: ChecklistArrayProps) {
                     onChange={e => handleSelectAll(e.target.checked)}
                   />
                 </th>
-
+                {/* Title */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-85 w-85 px-5 py-3.5">
                     Title
                   </div>
                 </th>
-
+                {/* Description */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-50 px-5 py-3.5">
                     Description
                   </div>
                 </th>
-
-                <th className="max-w-45 p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-35 w-35 px-5 py-3.5">
+                {/* Status */}
+                <th className="max-w-55 p-0 font-semibold">
+                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
                     Status
                   </div>
                 </th>
-
+                {/* Priority */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-30 px-5 py-3.5">
                     Priority
                   </div>
                 </th>
-
+                {/* Created Date */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
                     Created Date
                   </div>
                 </th>
-
+                {/* Due Date */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
                     Due Date
                   </div>
                 </th>
-
+                {/* Completed Date */}
                 <th className="p-0 font-semibold">
                   <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
                     Completed Date
@@ -137,6 +138,7 @@ export default function ChecklistTable({ checklists }: ChecklistArrayProps) {
                 </th>
               </tr>
             </thead>
+            {/* Tabel Body Content */}
             <tbody className="divide-x divide-y divide-border">
               <TableContent
                 checklists={checklists}

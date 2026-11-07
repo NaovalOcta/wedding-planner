@@ -24,7 +24,7 @@ export const rsvpDummy: RsvpItem[] = [
   {
     rsvp_id: 3,
     guest_id: 3,
-    attendance_status: "confirmed",
+    attendance_status: "absent",
     change_count: 2,
     responded_at: new Date(),
     pax_confirmed: 2,
@@ -34,7 +34,7 @@ export const rsvpDummy: RsvpItem[] = [
   {
     rsvp_id: 4,
     guest_id: 4,
-    attendance_status: "unable to attend",
+    attendance_status: "confirmed",
     change_count: 1,
     responded_at: new Date(),
     pax_confirmed: 1,
@@ -44,7 +44,7 @@ export const rsvpDummy: RsvpItem[] = [
   {
     rsvp_id: 5,
     guest_id: 5,
-    attendance_status: "unable to attend",
+    attendance_status: "absent",
     change_count: 1,
     responded_at: new Date(),
     pax_confirmed: 1,
