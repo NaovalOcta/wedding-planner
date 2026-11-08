@@ -28,6 +28,23 @@ function vendorDeletionContext(): array
     return [$user, $wedding, WeddingVendor::factory()->for($wedding)->create()];
 }
 
+test('single deletion preserves the Appointment error key for a foreign recurrence group', function () {
+    [$user, $wedding, $vendor] = vendorDeletionContext();
+    $group = RecurrenceGroup::factory()->create();
+    $appointment = Appointment::factory()->for($wedding)->for($vendor)->create(['recurrence_group_id' => $group->id, 'recurrence_sequence' => 1]);
+
+    try {
+        app(DeleteWeddingVendor::class)->handle($user, $vendor, ['confirmed' => true]);
+        $this->fail('A foreign recurrence group was accepted.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())->toHaveKey('appointment');
+    }
+
+    $this->assertModelExists($vendor);
+    $this->assertModelExists($appointment);
+    $this->assertModelExists($group);
+});
+
 test('confirmed deletion processes current dependencies while preserving complete Expense history', function () {
     [$user, $wedding, $vendor] = vendorDeletionContext();
     $budget = Budget::factory()->for($wedding)->create();

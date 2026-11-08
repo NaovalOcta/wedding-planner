@@ -1,189 +1,336 @@
-import { ChecklistProps } from "@/types/project/checklist";
-import VendorTableContent from "./table-content";
-import { Input } from "@/components/ui/input";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { VendorArrayProps } from "@/types/project/vendor";
+import VendorTableContent from './table-content';
+import { Input } from '@/components/ui/input';
+import { useEffect, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import type {
+    WeddingVendorDTO,
+    WeddingVendorIndexProps,
+} from '@/types/project/vendor';
+import { router, usePage } from '@inertiajs/react';
+import { vendorSelection, vendorQuery } from '@/lib/wedding-vendor';
+import {
+    destroy,
+    bulkDestroy,
+} from '@/actions/App/Http/Controllers/WeddingVendorController';
+import { toast } from 'sonner';
 
-export default function VendorTable({ vendors }: VendorArrayProps) {
-  // State to save Vendor ID
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  // Get all Vendor ID
-  const allVendorIds = (vendors ?? [])
-    .map((vendor) => Number(
-      vendor.wedding_vendor_id
-    ));
-  // Total Vendor count
-  const totalVendorCount = allVendorIds.length;
-  // Check if all Vendor is checked
-  const allChecked = totalVendorCount > 0 && selectedIds.length === totalVendorCount;
-  // Toggle Select Function (One by One)
-  const toggleSelect = (id: number) => {
-    setSelectedIds((prev) =>
-      prev.includes(id)
-        ? prev.filter((i) => i !== id)
-        : [...prev, id]
-    );
-  };
-  // Select All / Deselect All Function
-  const handleSelectAll = (checked: boolean) => {
-    setSelectedIds(checked ? allVendorIds : []);
-  };
+export default function VendorTable({
+    vendors,
+}: {
+    vendors: WeddingVendorDTO[];
+}) {
+    // State to save Vendor ID
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const { props } = usePage<WeddingVendorIndexProps>();
+    const key = JSON.stringify([
+        props.weddingId,
+        props.filters,
+        vendors.map((row) => [row.id, row.permissions.delete]),
+    ]);
+    const [dataset, setDataset] = useState(key);
+    if (dataset !== key) {
+        setDataset(key);
+        setSelectedIds([]);
+    }
+    const allVendorIds = vendors
+        .filter((vendor) => vendor.permissions.delete)
+        .map((vendor) => vendor.id);
+    // Total Vendor count
+    const totalVendorCount = allVendorIds.length;
+    // Check if all Vendor is checked
+    const allChecked =
+        totalVendorCount > 0 && selectedIds.length === totalVendorCount;
+    // Toggle Select Function (One by One)
+    const toggleSelect = (id: string) => {
+        setSelectedIds((prev) =>
+            prev.includes(id)
+                ? prev.filter((i) => i !== id)
+                : vendorSelection(prev, [...prev, id]),
+        );
+    };
+    // Select All / Deselect All Function
+    const handleSelectAll = (checked: boolean) => {
+        setSelectedIds(
+            checked ? vendorSelection(selectedIds, allVendorIds) : [],
+        );
+    };
 
-  // Handle Bulk Delete
-  const handleBulkDelete = async () => {
-    if (selectedIds.length === 0) return;
-    if (!window.confirm(`Hapus ${selectedIds.length} Vendor terpilih?`)) return;
-
-    /**
-     * TODO: Add Delete Routing / API Call
-     */
-  };
-
-  return (
-    <>
-      {/* Toolbar */}
-      <div className={`fixed inset-x-0 -bottom-2 flex justify-center z-50 transition-transform duration-300 ${selectedIds.length > 0 ? 'translate-y-0' : 'translate-y-full'}`}>
-        {/* Selected Item Delete Button (Bulk Delete Button) */}
-        <div className={`w-auto p-2 gap-3 flex items-center justify-center bg-primary rounded-md border-2 border-border ${selectedIds.length > 0 ? "" : "invisible"}`}>
-          {/* Delete Vendor - Button */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleBulkDelete}
-            asChild
-          >
-            <div>
-              <i className="fa-solid fa-trash mr-2"></i>
-              Delete {selectedIds.length} item
-            </div>
-          </Button>
-          {/* Select All Vendor - Button */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => handleSelectAll(!allChecked)}
-            asChild
-          >
-            {allChecked ?
-              <div>
-                <i className="fa-solid fa-square mr-2"></i>
-                Deselect All
-              </div>
-              :
-              <div>
-                <i className="fa-solid fa-square-check mr-2"></i>
-                Select All
-              </div>
+    const [pending, setPending] = useState(false);
+    const [ambiguous, setAmbiguous] = useState(false);
+    const [error, setError] = useState('');
+    const pendingRef = useRef(false);
+    const cancel = useRef<(() => void) | null>(null);
+    const alive = useRef(true);
+    const current = useRef(props);
+    current.current = props;
+    useEffect(() => {
+        alive.current = true;
+        return () => {
+            alive.current = false;
+            cancel.current?.();
+        };
+    }, []);
+    const mutate = (ids: string[], single = false) => {
+        const eligible = props.vendors.data
+            .filter((row) => row.permissions.delete)
+            .map((row) => row.id);
+        if (
+            !ids.length ||
+            pendingRef.current ||
+            ambiguous ||
+            ids.some((id) => !eligible.includes(id))
+        )
+            return;
+        const message = single
+            ? 'Menghapus Vendor ini'
+            : `Menghapus ${ids.length} Vendor terpilih`;
+        if (
+            !window.confirm(
+                `${message} juga akan menghapus Appointment yang terhubung. Expense tetap dipertahankan beserta nilai historisnya, tetapi hubungan Vendor dilepas. Seluruh pilihan dihapus atau tidak ada perubahan. Lanjutkan?`,
+            )
+        )
+            return;
+        const wedding = props.weddingId;
+        const valid = () =>
+            alive.current && current.current.weddingId === wedding;
+        pendingRef.current = true;
+        setPending(true);
+        setError('');
+        const uncertain = () => {
+            if (valid()) {
+                setAmbiguous(true);
+                setError(
+                    'Hasil penghapusan belum dapat dipastikan. Muat ulang daftar dan periksa hasil sebelum tindakan berikutnya.',
+                );
             }
-          </Button>
-        </div>
-      </div>
-      <div className="w-full overflow-hidden rounded-md border-2 border-border bg-card shadow-sm dark:border-sidebar-border">
-        <div className="overflow-x-auto">
-          {/* Main Table */}
-          <table className="w-full table-auto text-left text-sm text-foreground">
-            {/* Header Tabel */}
-            <thead className="border-b border-border bg-muted/50 text-xs uppercase text-muted-foreground">
-              <tr className="divide-x divide-border">
-                {/* Empty Checkbox */}
-                <th className="w-15 px-5 py-3.5 font-semibold">
-                  <Input
-                    type="checkbox"
-                    className="max-w-4 h-4 accent-primary cursor-pointer"
-                    checked={allChecked}
-                    onChange={e => handleSelectAll(e.target.checked)}
-                  />
-                </th>
+            return false;
+        };
+        router.visit(
+            single
+                ? destroy.url({ wedding, weddingVendor: ids[0] })
+                : bulkDestroy.url({ wedding }),
+            {
+                method: 'delete',
+                data: single ? { confirmed: true } : { ids, confirmed: true },
+                headers: { 'X-WV-Index-Query': vendorQuery(props.filters) },
+                replace: true,
+                preserveState: true,
+                preserveScroll: true,
+                onCancelToken: (token) => {
+                    cancel.current = () => token.cancel();
+                },
+                onSuccess: () => {
+                    if (valid()) {
+                        setSelectedIds([]);
+                        toast.success('Vendor berhasil dihapus.');
+                    }
+                },
+                onError: (errors) => {
+                    if (valid()) {
+                        setError(Object.values(errors).join(' '));
+                        setSelectedIds((previous) =>
+                            previous.filter((id) =>
+                                current.current.vendors.data.some(
+                                    (row) =>
+                                        row.id === id && row.permissions.delete,
+                                ),
+                            ),
+                        );
+                    }
+                },
+                onNetworkError: uncertain,
+                onHttpException: uncertain,
+                onCancel: uncertain,
+                onFinish: () => {
+                    pendingRef.current = false;
+                    if (valid()) setPending(false);
+                },
+            },
+        );
+    };
+    const handleBulkDelete = () => mutate(selectedIds);
 
-                {/* Vendor Name */}
-                <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-80 w-80 px-5 py-3.5">
-                    Vendor Name
-                  </div>
-                </th>
+    return (
+        <>
+            {error && (
+                <p role="alert" className="text-sm text-red-500">
+                    {error}
+                </p>
+            )}
+            {ambiguous && (
+                <Button
+                    variant="outline"
+                    onClick={() => window.location.reload()}
+                >
+                    Muat ulang daftar
+                </Button>
+            )}
+            {/* Toolbar */}
+            <div
+                className={`fixed inset-x-0 -bottom-2 z-50 flex justify-center transition-transform duration-300 ${selectedIds.length > 0 ? 'translate-y-0' : 'translate-y-full'}`}
+            >
+                {/* Selected Item Delete Button (Bulk Delete Button) */}
+                <div
+                    className={`bg-primary border-border flex w-auto items-center justify-center gap-3 rounded-md border-2 p-2 ${selectedIds.length > 0 ? '' : 'invisible'}`}
+                >
+                    {/* Delete Vendor - Button */}
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={pending || ambiguous}
+                        onClick={handleBulkDelete}
+                    >
+                        <span>
+                            <i className="fa-solid fa-trash mr-2"></i>
+                            Delete {selectedIds.length} item
+                        </span>
+                    </Button>
+                    {/* Select All Vendor - Button */}
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={
+                            pending ||
+                            ambiguous ||
+                            (!allChecked && allVendorIds.length > 50)
+                        }
+                        onClick={() => handleSelectAll(!allChecked)}
+                    >
+                        {allChecked ? (
+                            <span>
+                                <i className="fa-solid fa-square mr-2"></i>
+                                Deselect All
+                            </span>
+                        ) : (
+                            <span>
+                                <i className="fa-solid fa-square-check mr-2"></i>
+                                Select All
+                            </span>
+                        )}
+                    </Button>
+                </div>
+            </div>
+            <div className="border-border bg-card dark:border-sidebar-border w-full overflow-hidden rounded-md border-2 shadow-sm">
+                <div className="overflow-x-auto">
+                    {/* Main Table */}
+                    <table className="text-foreground w-full table-auto text-left text-sm">
+                        {/* Header Tabel */}
+                        <thead className="border-border bg-muted/50 text-muted-foreground border-b text-xs uppercase">
+                            <tr className="divide-border divide-x">
+                                {/* Empty Checkbox */}
+                                <th className="w-15 px-5 py-3.5 font-semibold">
+                                    <Input
+                                        type="checkbox"
+                                        className="accent-primary h-4 max-w-4 cursor-pointer"
+                                        aria-label="Select all Vendors"
+                                        title={
+                                            allVendorIds.length > 50
+                                                ? 'Maksimal 50 Vendor. Pilih satu per satu.'
+                                                : 'Select All'
+                                        }
+                                        disabled={
+                                            pending ||
+                                            ambiguous ||
+                                            allVendorIds.length === 0 ||
+                                            allVendorIds.length > 50
+                                        }
+                                        checked={allChecked}
+                                        onChange={(e) =>
+                                            handleSelectAll(e.target.checked)
+                                        }
+                                    />
+                                </th>
 
-                {/* Vendor Category */}
-                <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
-                    Vendor Category
-                  </div>
-                </th>
+                                {/* Vendor Name */}
+                                <th className="p-0 font-semibold">
+                                    <div className="w-80 min-w-80 resize-x overflow-auto px-5 py-3.5 [&::-webkit-resizer]:hidden">
+                                        Vendor Name
+                                    </div>
+                                </th>
 
-                {/* Booking Status */}
-                <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-40 px-5 py-3.5">
-                    Booking Status
-                  </div>
-                </th>
+                                {/* Vendor Category */}
+                                <th className="p-0 font-semibold">
+                                    <div className="w-40 min-w-40 resize-x overflow-auto px-5 py-3.5 [&::-webkit-resizer]:hidden">
+                                        Vendor Category
+                                    </div>
+                                </th>
 
-                {/* Payment Status */}
-                <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-45 px-5 py-3.5">
-                    Payment Status
-                  </div>
-                </th>
+                                {/* Booking Status */}
+                                <th className="p-0 font-semibold">
+                                    <div className="w-40 min-w-30 resize-x overflow-auto px-5 py-3.5 [&::-webkit-resizer]:hidden">
+                                        Booking Status
+                                    </div>
+                                </th>
 
-                {/* Email */}
-                <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-45 px-5 py-3.5">
-                    Email
-                  </div>
-                </th>
+                                {/* Priority */}
+                                <th className="p-0 font-semibold">
+                                    <div className="w-45 min-w-30 resize-x overflow-auto px-5 py-3.5 [&::-webkit-resizer]:hidden">
+                                        Priority
+                                    </div>
+                                </th>
 
-                {/* Contact Person */}
-                <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-45 px-5 py-3.5">
-                    Contact Person
-                  </div>
-                </th>
+                                {/* Email */}
+                                <th className="p-0 font-semibold">
+                                    <div className="w-45 min-w-30 resize-x overflow-auto px-5 py-3.5 [&::-webkit-resizer]:hidden">
+                                        Email
+                                    </div>
+                                </th>
 
-                {/* Phone Number */}
-                <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-45 px-5 py-3.5">
-                    Phone Number
-                  </div>
-                </th>
+                                {/* Contact Person */}
+                                <th className="p-0 font-semibold">
+                                    <div className="w-45 min-w-30 resize-x overflow-auto px-5 py-3.5 [&::-webkit-resizer]:hidden">
+                                        Contact Person
+                                    </div>
+                                </th>
 
-                {/* Agreed Price */}
-                <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-45 px-5 py-3.5">
-                    Agreed Price
-                  </div>
-                </th>
+                                {/* Phone Number */}
+                                <th className="p-0 font-semibold">
+                                    <div className="w-45 min-w-30 resize-x overflow-auto px-5 py-3.5 [&::-webkit-resizer]:hidden">
+                                        Phone Number
+                                    </div>
+                                </th>
 
-                {/* Notes */}
-                <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-30 w-45 px-5 py-3.5">
-                    Notes
-                  </div>
-                </th>
+                                {/* Agreed Price */}
+                                <th className="p-0 font-semibold">
+                                    <div className="w-45 min-w-30 resize-x overflow-auto px-5 py-3.5 [&::-webkit-resizer]:hidden">
+                                        Agreed Price
+                                    </div>
+                                </th>
 
-                {/* Date Created */}
-                <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
-                    Created Date
-                  </div>
-                </th>
+                                {/* Notes */}
+                                <th className="p-0 font-semibold">
+                                    <div className="w-45 min-w-30 resize-x overflow-auto px-5 py-3.5 [&::-webkit-resizer]:hidden">
+                                        Notes
+                                    </div>
+                                </th>
 
-                {/* Updated Date */}
-                <th className="p-0 font-semibold">
-                  <div className="[&::-webkit-resizer]:hidden resize-x overflow-auto min-w-40 w-40 px-5 py-3.5">
-                    Updated Date
-                  </div>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-x divide-y divide-border">
-              <VendorTableContent
-                vendors={vendors || []}
-                selectedIds={selectedIds}
-                toggleSelect={toggleSelect}
-              />
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </>
-  );
+                                {/* Date Created */}
+                                <th className="p-0 font-semibold">
+                                    <div className="w-40 min-w-40 resize-x overflow-auto px-5 py-3.5 [&::-webkit-resizer]:hidden">
+                                        Created Date
+                                    </div>
+                                </th>
+
+                                {/* Updated Date */}
+                                <th className="p-0 font-semibold">
+                                    <div className="w-40 min-w-40 resize-x overflow-auto px-5 py-3.5 [&::-webkit-resizer]:hidden">
+                                        Updated Date
+                                    </div>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-border divide-x divide-y">
+                            <VendorTableContent
+                                vendors={vendors || []}
+                                selectedIds={selectedIds}
+                                toggleSelect={toggleSelect}
+                                pending={pending || ambiguous}
+                                onDelete={(vendor) => mutate([vendor.id], true)}
+                            />
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </>
+    );
 }

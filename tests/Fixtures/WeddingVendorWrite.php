@@ -1,13 +1,18 @@
 <?php
 
 use App\Actions\Appointments\CreateAppointment;
+use App\Actions\Appointments\UpdateAppointment;
 use App\Actions\BudgetCategories\DeleteBudgetCategory;
 use App\Actions\Expenses\CreateExpense;
+use App\Actions\Expenses\UpdateExpense;
 use App\Actions\WeddingVendors\CreateWeddingVendor;
 use App\Actions\WeddingVendors\DeleteWeddingVendor;
+use App\Actions\WeddingVendors\DeleteWeddingVendors;
 use App\Actions\WeddingVendors\UpdateWeddingVendor;
+use App\Models\Appointment;
 use App\Models\Budget;
 use App\Models\BudgetCategory;
+use App\Models\Expense;
 use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingVendor;
@@ -37,8 +42,11 @@ try {
         'create' => app(CreateWeddingVendor::class)->handle($user, $wedding, ['vendor_name' => 'Concurrent vendor', 'budget_category_id' => $id]),
         'update' => app(UpdateWeddingVendor::class)->handle($user, WeddingVendor::query()->findOrFail($id), ['notes' => 'Concurrent note']),
         'reassign' => app(UpdateWeddingVendor::class)->handle($user, WeddingVendor::query()->findOrFail($id), ['budget_category_id' => (int) $argv[5]]),
+        'bulk-delete' => app(DeleteWeddingVendors::class)->handle($user, $wedding, ['ids' => [$argv[4], $argv[5]], 'confirmed' => true]),
         'delete' => app(DeleteWeddingVendor::class)->handle($user, WeddingVendor::query()->findOrFail($id), ['confirmed' => true]),
         'category-delete' => app(DeleteBudgetCategory::class)->handle($user, BudgetCategory::query()->findOrFail($id)),
+        'expense-update' => app(UpdateExpense::class)->handle($user, Expense::query()->findOrFail((int) $argv[6]), ['wedding_vendor_id' => $id]),
+        'appointment-update' => app(UpdateAppointment::class)->handle($user, Appointment::query()->findOrFail((int) $argv[6]), ['wedding_vendor_id' => $id]),
         'expense' => app(CreateExpense::class)->handle($user, Budget::query()->findOrFail((int) $argv[5]), ['paid_amount' => '0', 'wedding_vendor_id' => $id, 'description' => 'Concurrent invoice', 'amount' => 100, 'expense_date' => '2027-01-15']),
         'appointment' => app(CreateAppointment::class)->handle($user, $wedding, ['wedding_vendor_id' => $id, 'title' => 'Concurrent consultation', 'location' => 'Venue', 'appointment_date' => '2027-01-15', 'start_time' => '10:00:00', 'duration' => 60]),
     };

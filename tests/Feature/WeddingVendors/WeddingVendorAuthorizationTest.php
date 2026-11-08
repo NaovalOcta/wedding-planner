@@ -39,7 +39,8 @@ test('Owner of another Wedding may read as Member but cannot mutate Vendor endpo
     $vendor = WeddingVendor::factory()->for($wedding)->create();
 
     $this->actingAs($user)->get(route('weddings.vendors.index', $wedding))->assertOk();
-    $this->get(route('weddings.vendors.show', [$wedding, $vendor]))->assertOk();
+    $this->get(route('weddings.vendors.show', [$wedding, $vendor]))->assertRedirect(route('weddings.vendors.index', $wedding));
+    $this->head(route('weddings.vendors.show', [$wedding, $vendor]))->assertRedirect(route('weddings.vendors.index', $wedding));
     $this->post(route('weddings.vendors.store', $wedding), ['vendor_name' => 'Forbidden'])->assertForbidden();
     $this->patch(route('weddings.vendors.update', [$wedding, $vendor]), ['vendor_name' => 'Forbidden'])->assertForbidden();
     expect(fn () => app(CreateWeddingVendor::class)->handle($user, $wedding, ['vendor_name' => 'Forbidden']))->toThrow(AuthorizationException::class);

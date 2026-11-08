@@ -23,6 +23,85 @@ function categoryOwnerContext(): array
     return [$user, $wedding];
 }
 
+test('Vendor category mutations return to the same Wedding canonical index', function (string $method) {
+    [$user, $wedding] = categoryOwnerContext();
+    $category = BudgetCategory::factory()->custom($wedding)->create();
+    $this->actingAs($user)->withHeaders(['X-Category-Origin' => 'vendor', 'X-WV-Index-Query' => 'q=Music&sort=vendor_name&direction=asc&page=999&per_page=30']);
+    $url = route('weddings.budget-categories.update', [$wedding, $category]);
+    $response = $method === 'PATCH' ? $this->patch($url, ['name' => 'Updated music']) : $this->delete($url);
+    $response->assertRedirect(route('weddings.vendors.index', ['wedding' => $wedding, 'q' => 'Music', 'sort' => 'vendor_name', 'direction' => 'asc', 'per_page' => 30]));
+    if ($method === 'PATCH') {
+        expect($category->fresh()->name)->toBe('Updated music');
+    } else {
+        $this->assertModelMissing($category);
+    }
+})->with(['PATCH', 'DELETE']);
+
+test('Vendor category failures return safely with the category error bag and preserve data', function (string $failure) {
+    [$user, $wedding] = categoryOwnerContext();
+    $category = BudgetCategory::factory()->custom($wedding)->create(['name' => 'Original music']);
+    $this->actingAs($user)->from('https://untrusted.example/')->withHeaders(['X-Category-Origin' => 'vendor', 'X-WV-Index-Query' => 'per_page=50', 'X-Inertia-Error-Bag' => 'budgetCategory']);
+    if ($failure === 'usage') {
+        Budget::factory()->for($wedding)->for($category)->create();
+        $response = $this->delete(route('weddings.budget-categories.destroy', [$wedding, $category]));
+    } else {
+        if ($failure === 'duplicate') {
+            BudgetCategory::factory()->custom($wedding)->create(['name' => 'Duplicate music']);
+        }
+        $response = $this->patch(route('weddings.budget-categories.update', [$wedding, $category]), ['name' => $failure === 'duplicate' ? 'Duplicate music' : '']);
+    }
+    $response->assertRedirect(route('weddings.vendors.index', ['wedding' => $wedding, 'per_page' => 50]))
+        ->assertSessionHasErrorsIn('budgetCategory', $failure === 'usage' ? 'budget_category' : 'name');
+    expect($category->fresh()->name)->toBe('Original music');
+})->with(['invalid', 'duplicate', 'usage']);
+
+test('Vendor category origin cannot bypass scope or current authority', function (string $state, string $method) {
+    [$user, $wedding] = categoryOwnerContext();
+    $category = BudgetCategory::factory()->custom($wedding)->create(['name' => 'Protected music']);
+    if ($state === 'foreign') {
+        $category = BudgetCategory::factory()->custom(Wedding::factory()->create())->create(['name' => 'Protected music']);
+    } elseif ($state === 'revoked') {
+        WeddingMember::query()->where('wedding_id', $wedding->id)->delete();
+    } elseif ($state === 'member') {
+        WeddingMember::query()->where('wedding_id', $wedding->id)->update(['role' => 'member']);
+    } elseif ($state === 'cancelled') {
+        $wedding->update(['status' => 'Cancelled']);
+    } else {
+        $category = BudgetCategory::factory()->create(['name' => 'Protected global']);
+    }
+    $original = $category->name;
+    $this->actingAs($user)->withHeaders(['X-Category-Origin' => 'vendor']);
+    $url = route('weddings.budget-categories.update', [$wedding, $category]);
+    $response = $method === 'PATCH' ? $this->patch($url, ['name' => 'Forbidden change']) : $this->delete($url);
+    $response->assertStatus(in_array($state, ['foreign', 'global'], true) ? 404 : 403);
+    expect($category->fresh()->name)->toBe($original);
+})->with(['foreign', 'revoked', 'member', 'cancelled', 'global'])->with(['PATCH', 'DELETE']);
+
+test('category return accepts only a bounded Vendor marker and canonical query', function (string $origin, string $query) {
+    [$user, $wedding] = categoryOwnerContext();
+    $category = BudgetCategory::factory()->custom($wedding)->create();
+    $this->actingAs($user)->withHeaders(['X-Category-Origin' => $origin, 'X-WV-Index-Query' => $query])
+        ->patch(route('weddings.budget-categories.update', [$wedding, $category]), ['name' => 'Canonical music'])
+        ->assertRedirect(route($origin === 'vendor' ? 'weddings.vendors.index' : 'weddings.budgets.index', $wedding));
+})->with([
+    'missing marker' => ['', 'per_page=30'],
+    'unknown marker' => ['https://external.example/', 'per_page=30'],
+    'malformed escape' => ['vendor', 'q=%ZZ'],
+    'duplicate key' => ['vendor', 'page=1&page=2'],
+    'oversized query' => ['vendor', 'q='.str_repeat('x', 8193)],
+    'foreign query key' => ['vendor', 'wedding=999'],
+    'invalid page' => ['vendor', 'page=-1'],
+]);
+
+test('deleting the active Vendor category filter removes it from the return query', function () {
+    [$user, $wedding] = categoryOwnerContext();
+    $category = BudgetCategory::factory()->custom($wedding)->create();
+    $this->actingAs($user)->withHeaders(['X-Category-Origin' => 'vendor', 'X-WV-Index-Query' => 'budget_category_id='.$category->id.'&page=999&per_page=50'])
+        ->delete(route('weddings.budget-categories.destroy', [$wedding, $category]))
+        ->assertRedirect(route('weddings.vendors.index', ['wedding' => $wedding, 'per_page' => 50]));
+    $this->assertModelMissing($category);
+});
+
 test('category changes return to the originating Budget detail in the same Wedding', function (string $method) {
     [$user, $wedding] = categoryOwnerContext();
     $category = BudgetCategory::factory()->custom($wedding)->create();

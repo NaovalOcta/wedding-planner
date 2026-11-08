@@ -1,4 +1,5 @@
 import { index as budgetIndex } from '@/actions/App/Http/Controllers/BudgetController';
+import { index as vendorIndex } from '@/actions/App/Http/Controllers/WeddingVendorController';
 import { Link, usePage } from '@inertiajs/react';
 import {
     LayoutGrid,
@@ -42,7 +43,9 @@ export function AppSidebar() {
 
     const navigationContext = props.navigationContext;
     const budgetWeddingId =
-        navigationContext?.state === 'ready' ? navigationContext.weddingId : null;
+        navigationContext?.state === 'ready'
+            ? navigationContext.weddingId
+            : null;
 
     const mainNavItems: NavItem[] = [
         {
@@ -82,7 +85,10 @@ export function AppSidebar() {
                 },
                 {
                     title: 'Vendor',
-                    disabled: true,
+                    href: budgetWeddingId
+                        ? vendorIndex.url({ wedding: budgetWeddingId })
+                        : undefined,
+                    disabled: !budgetWeddingId,
                     icon: Users,
                     isActive: url.includes('vendor'),
                 },

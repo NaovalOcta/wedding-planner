@@ -2,15 +2,28 @@
 
 namespace App\Http\Requests\BudgetCategories;
 
+use App\Actions\WeddingVendors\ResolveWeddingVendorIndexContext;
 use App\Concerns\BudgetCategoryValidationRules;
 use App\Concerns\FinancialValidationRules;
 use App\Models\BudgetCategory;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\ValidationException;
 
 class UpdateBudgetCategoryRequest extends FormRequest
 {
     use BudgetCategoryValidationRules;
     use FinancialValidationRules;
+
+    protected function failedValidation(Validator $validator): void
+    {
+        $vendor = app(ResolveWeddingVendorIndexContext::class)->categoryReturn($this, $this->route('wedding'));
+        if ($vendor !== null) {
+            throw (new ValidationException($validator))->errorBag('budgetCategory')->redirectTo($vendor->getTargetUrl());
+        }
+
+        parent::failedValidation($validator);
+    }
 
     public function authorize(): bool
     {

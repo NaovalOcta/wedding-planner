@@ -29,7 +29,7 @@ test('Owner creates name only vendor using global Venue and server defaults', fu
     $response = $this->actingAs($user)->post(route('weddings.vendors.store', $wedding), ['vendor_name' => "\u{00a0}Gedung Melati\u{3000}"]);
 
     $vendor = $wedding->weddingVendors()->sole();
-    $response->assertRedirect(route('weddings.vendors.show', [$wedding, $vendor]));
+    $response->assertRedirect(route('weddings.vendors.index', $wedding));
     $this->assertDatabaseHas('wedding_vendors', ['id' => $vendor->id, 'vendor_name' => 'Gedung Melati',
         'budget_category_id' => $venue->id, 'booking_status' => 'not_booked', 'priority' => 'low', 'payment_status' => 'unpaid',
         'agreed_price' => null, 'contact_person' => null, 'phone_number' => null, 'email' => null, 'notes' => null]);
@@ -53,11 +53,11 @@ test('full Unicode vendor creation and partial updates preserve exact price and 
         'payment_status' => 'legacy-paid', 'agreed_price' => '999999999999999']);
     $this->actingAs($user)->patch(route('weddings.vendors.update', [$wedding, $vendor]), [
         'contact_person' => null, 'phone_number' => null, 'email' => null, 'agreed_price' => null, 'notes' => null,
-    ])->assertSessionHasNoErrors()->assertRedirect(route('weddings.vendors.show', [$wedding, $vendor]));
+    ])->assertSessionHasNoErrors()->assertRedirect(route('weddings.vendors.index', $wedding));
     $this->assertDatabaseHas('wedding_vendors', ['id' => $vendor->id, 'agreed_price' => null, 'notes' => null, 'priority' => 'urgent']);
-    $this->get(route('weddings.vendors.show', [$wedding, $vendor]))->assertInertia(fn (Assert $page) => $page
-        ->component('wedding-vendors/show', false)->where('vendor.agreed_price', null)
-        ->missing('vendor.payment_status')->missing('vendor.marketplace_vendor_reference'));
+    $this->get(route('weddings.vendors.index', ['wedding' => $wedding, 'q' => 'Renamed']))->assertInertia(fn (Assert $page) => $page
+        ->component('wedding-vendors/index')->where('vendors.data.0.id', (string) $vendor->id)->where('vendors.data.0.agreed_price', null)
+        ->missing('vendors.data.0.payment_status')->missing('vendors.data.0.marketplace_vendor_reference'));
     $this->assertDatabaseCount('budgets', 0);
     $this->assertDatabaseCount('expenses', 0);
 });

@@ -2,9 +2,11 @@
 
 namespace App\Concerns;
 
+use App\Actions\Tasks\ParseChecklistTaskIdentifier;
 use App\Enums\WeddingVendorBookingStatus;
 use App\Enums\WeddingVendorPriority;
 use App\Models\Wedding;
+use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Validation\Rule;
 
@@ -39,6 +41,30 @@ trait WeddingVendorValidationRules
     protected function vendorDeletionRules(): array
     {
         return ['confirmed' => ['required', 'boolean', 'accepted'], ...$this->financialAuthorityRules()];
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    protected function vendorBulkDeletionRules(array $input): array
+    {
+        return [
+            'ids' => ['required', 'array', 'list', 'min:1', 'max:50'],
+            'ids.*' => ['bail', 'required', 'string', 'distinct:strict', function (string $attribute, mixed $value, Closure $fail): void {
+                try {
+                    (new ParseChecklistTaskIdentifier)->handle($value);
+                } catch (\InvalidArgumentException) {
+                    $fail(__('The selected Vendor identifier is invalid.'));
+                }
+            }],
+            'confirmed' => ['required', function (string $attribute, mixed $value, Closure $fail): void {
+                if ($value !== true) {
+                    $fail(__('Explicit confirmation is required.'));
+                }
+            }],
+            ...array_fill_keys(array_diff(array_keys($input), ['ids', 'confirmed']), ['missing']),
+        ];
     }
 
     /** @param array<string, mixed> $data

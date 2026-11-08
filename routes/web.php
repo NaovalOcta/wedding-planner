@@ -40,11 +40,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('weddings/{wedding}/appointments/{appointment}', [AppointmentController::class, 'destroy'])->name('weddings.appointments.destroy');
         Route::get('weddings/{wedding}/recurrence-groups/{recurrenceGroup}', [RecurrenceGroupController::class, 'show'])->name('weddings.recurrence-groups.show');
         Route::delete('weddings/{wedding}/recurrence-groups/{recurrenceGroup}', [RecurrenceGroupController::class, 'destroy'])->name('weddings.recurrence-groups.destroy');
-        Route::get('weddings/{wedding}/vendors', [WeddingVendorController::class, 'index'])->name('weddings.vendors.index');
-        Route::get('weddings/{wedding}/vendors/{weddingVendor}', [WeddingVendorController::class, 'show'])->name('weddings.vendors.show');
-        Route::post('weddings/{wedding}/vendors', [WeddingVendorController::class, 'store'])->name('weddings.vendors.store');
-        Route::delete('weddings/{wedding}/vendors/{weddingVendor}', [WeddingVendorController::class, 'destroy'])->name('weddings.vendors.destroy');
-        Route::match(['put', 'patch'], 'weddings/{wedding}/vendors/{weddingVendor}', [WeddingVendorController::class, 'update'])->name('weddings.vendors.update');
+        Route::where(['wedding' => WeddingVendorController::identifierPattern(), 'weddingVendor' => WeddingVendorController::identifierPattern()])->group(function () {
+            Route::get('weddings/{wedding}/vendors', [WeddingVendorController::class, 'index'])->name('weddings.vendors.index');
+            Route::delete('weddings/{wedding}/vendors/bulk', [WeddingVendorController::class, 'bulkDestroy'])->name('weddings.vendors.bulk-destroy');
+            Route::get('weddings/{wedding}/vendors/{weddingVendor}', [WeddingVendorController::class, 'show'])->name('weddings.vendors.show');
+            Route::post('weddings/{wedding}/vendors', [WeddingVendorController::class, 'store'])->name('weddings.vendors.store');
+            Route::delete('weddings/{wedding}/vendors/{weddingVendor}', [WeddingVendorController::class, 'destroy'])->name('weddings.vendors.destroy');
+            Route::match(['put', 'patch'], 'weddings/{wedding}/vendors/{weddingVendor}', [WeddingVendorController::class, 'update'])->name('weddings.vendors.update');
+        });
         Route::get('weddings/{wedding}/budgets', [BudgetController::class, 'index'])->name('weddings.budgets.index');
         Route::get('weddings/{wedding}/budgets/{budget}', [BudgetController::class, 'show'])->name('weddings.budgets.show');
         Route::post('weddings/{wedding}/budgets', [BudgetController::class, 'store'])->name('weddings.budgets.store');

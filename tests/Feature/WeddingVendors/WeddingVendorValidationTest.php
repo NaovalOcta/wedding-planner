@@ -55,8 +55,8 @@ test('agreed price accepts exact nullable integer boundaries in Request and Acti
     expect($vendor->agreed_price)->toBe($stored);
     $this->actingAs($user)->json('POST', route('weddings.vendors.store', $wedding), $data, [], JSON_PRESERVE_ZERO_FRACTION)->assertRedirect();
     $this->assertDatabaseCount('wedding_vendors', 2);
-    $this->get(route('weddings.vendors.show', [$wedding, $vendor]))->assertInertia(fn ($page) => $page
-        ->component('wedding-vendors/show', false)->where('vendor.agreed_price', $stored));
+    $this->get(route('weddings.vendors.index', ['wedding' => $wedding, 'sort' => 'created_at', 'direction' => 'asc']))->assertInertia(fn ($page) => $page
+        ->component('wedding-vendors/index')->where('vendors.data.0.id', (string) $vendor->id)->where('vendors.data.0.agreed_price', $stored));
 })->with(['null' => [null, null], 'integer zero' => [0, '0'], 'string zero' => ['0', '0'], 'one' => [1, '1'],
     'maximum' => ['999999999999999', '999999999999999']]);
 
