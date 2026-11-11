@@ -1,5 +1,7 @@
 import { EventRundownItem } from "./event_rundown";
 
+export const eventFormStatuses = ['planned', 'finished', 'pending', 'canceled'];
+
 export const eventStatus = [
   "pending",
   "planned",

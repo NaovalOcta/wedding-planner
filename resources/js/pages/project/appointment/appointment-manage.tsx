@@ -1,398 +1,633 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
+import ReminderAssessments, {
+    type SavedAppointmentReminder,
+} from '@/components/project/appointment/reminder-assessments';
+
+import { useEffect, useRef, useState } from 'react';
+
 import { Button } from '@/components/ui/button';
+
 import { SearchBar } from '@/components/search-bar';
+
 import { Select, SelectContent, SelectItem } from '@/components/ui/select';
+
 import { SelectTrigger, SelectValue } from '@radix-ui/react-select';
-import { ArrowUpDown, CalendarClock, CalendarDays, CheckCircle2, CircleX, Clock3, Filter, MapPin, Plus } from 'lucide-react';
-import { useDrawerForm } from '@/hooks/use-drawer-form';
-import { AppointmentItem, appointmentStatus } from '@/types/project/appointment';
+
+import {
+    ArrowUpDown,
+    CalendarClock,
+    CalendarDays,
+    CheckCircle2,
+    CircleX,
+    Clock3,
+    Filter,
+    MapPin,
+    Plus,
+} from 'lucide-react';
+
+import type { AppointmentManagementProps } from '@/types/project/appointment';
+
+import {
+    canonicalAppointmentStatuses,
+    appointmentSort,
+} from '@/lib/appointment';
+
+import { displayDate } from '@/lib/budget';
+
+import { useAppointmentManagement } from '@/hooks/use-appointment-management';
+
+import { appointmentStatusColor } from '@/components/project/appointment/table-content';
+
 import AppointmentTable from '@/components/project/appointment/table';
-import { appointmentDummy } from '@/dummy_data/appointment';
-import AppointmentForm from '@/components/project/appointment/appointment-form';
 
-export default function ManageAppointment() {
-  // Get current url
-  const { url } = usePage();
-  // Identify role from URL
-  const role = url.includes('member') ? 'member' : 'admin';
-  // Used as global state to open drawer for all components
-  const { open } = useDrawerForm();
-  // Dummy Database
-  const dummyDatabase = appointmentDummy;
+export default function ManageAppointment(props: AppointmentManagementProps) {
+    const page = usePage();
+    const savedReminders =
+        (page.flash.appointment_reminders as
+            | SavedAppointmentReminder[]
+            | undefined) ??
+        (
+            props.group?.occurrences ??
+            (props.appointment ? [props.appointment] : [])
+        ).map((occurrence) => ({
+            occurrence_id: occurrence.id,
+            ...occurrence.reminder,
+        }));
+    const { appointments, statistics, nearestAppointments, filters } = props;
 
-  // Handle Create Form with Drawer
-  const handleCreateWithDrawer = (): void => {
-    open<AppointmentItem>({
-      title: "Create New Appointment",
-      description: "Silahkan lengkapi data dibawah untuk membuat appointment baru",
-      render: ({ close }) => (
-        <AppointmentForm
-          close={close}
-        />
-      )
-    })
-  }
+    const actions = useAppointmentManagement(props);
 
-  /**
-   * Get count of appointment by status
-   */
-  const getAppointmentStatusCount = (status: string): number => {
-    return dummyDatabase.filter((a) => a.status === status).length
-  }
+    const [search, setSearch] = useState(filters.q);
 
-  /**
-   * Format Date to Indonesia Date format
-   * Example: 09 Jan 2026
-   */
-  const handleDateFormat = (date: Date) => {
-    return date.toLocaleDateString("id-ID", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    })
-  }
+    const latest = useRef(actions);
 
-  // Used to color the tag
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'pending':
-        return 'bg-yellow-600';
-      case 'planned':
-        return 'bg-blue-500';
-      case 'finished':
-        return 'bg-emerald-600';
-      case 'canceled':
-      default:
-        return 'bg-red-600';
-    }
-  };
+    latest.current = actions;
 
-  /**
-   * Upcoming events
-   * - Only event that will be held in the future (not yet completed or canceled)
-   */
-  const upcomingAppointment = dummyDatabase
-    .filter((appointment) => {
-      const startAt = new Date(appointment.start_at);
-      const status = String(appointment.status).toLowerCase();
+    const recovery = useRef('');
 
-      return (
-        !Number.isNaN(startAt.getTime()) &&
-        // startAt >= new Date() &&
-        status === 'planned'
-      );
-    })
-    .sort(
-      (a, b) =>
-        new Date(a.start_at).getTime()
-        -
-        new Date(b.start_at).getTime()
-    );
+    useEffect(() => {
+        setSearch(filters.q);
+    }, [filters.q]);
 
-  return (
-    <>
-      <Head title="Manage Appointment" />
-      <div className="m-5 sm:m-10 space-y-5">
-        <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-center text-center lg:text-start">
-          <div>
-            <h1 className="text-3xl text-foreground font-semibold">Appointment Management</h1>
-            <p className="text-muted-foreground">Kelola Appointment pernikahan dibawah ini</p>
-          </div>
-        </div>
-        {/* Dashboard overview */}
-        <section className="space-y-4">
-          {/* Total appointments */}
-          <div className="w-full rounded-xl border border-border bg-card p-5 text-center sm:text-start">
-            <div className="gap-2 flex flex-col sm:flex-row items-center justify-between">
-              <span className="text-sm text-muted-foreground">
-                Total Appointment
-              </span>
-              <div className="rounded-lg bg-blue-100 p-2 text-blue-700">
-                <CalendarDays className="size-5" />
-              </div>
-            </div>
-            <p className="mt-4 text-3xl font-semibold">
-              {appointmentDummy.length}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Seluruh appointment tercatat
-            </p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            {/* Upcoming appointments */}
-            <div className="rounded-xl border border-border bg-card p-5 text-center sm:text-start">
-              <div className="gap-2 flex flex-col sm:flex-row items-center justify-between">
-                <span className="text-sm text-muted-foreground">
-                  Planned
-                </span>
-                <div className="rounded-lg bg-purple-100 p-2 text-purple-700">
-                  <CalendarClock className="size-5" />
-                </div>
-              </div>
-              <p className="mt-4 text-3xl font-semibold">
-                {getAppointmentStatusCount("planned")}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Belum selesai dan waktunya belum lewat
-              </p>
-            </div>
-            {/* Completed */}
-            <div className="rounded-xl border border-border bg-card p-5 text-center sm:text-start">
-              <div className="gap-2 flex flex-col sm:flex-row items-center justify-between">
-                <span className="text-sm text-muted-foreground">
-                  Finished
-                </span>
-                <div className="rounded-lg bg-green-100 p-2 text-green-700">
-                  <CheckCircle2 className="size-5" />
-                </div>
-              </div>
-              <p className="mt-4 text-3xl font-semibold">
-                {getAppointmentStatusCount("finished")}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Appointment yang telah selesai
-              </p>
-            </div>
-            {/* Pending */}
-            <div className="rounded-xl border border-border bg-card p-5 text-center sm:text-start">
-              <div className="gap-2 flex flex-col sm:flex-row items-center justify-between">
-                <span className="text-sm text-muted-foreground">
-                  Pending
-                </span>
-                <div className="rounded-lg bg-amber-100 p-2 text-amber-700">
-                  <Clock3 className="size-5" />
-                </div>
-              </div>
+    useEffect(() => {
+        if (search === filters.q) return;
 
-              <p className="mt-4 text-3xl font-semibold">
-                {getAppointmentStatusCount("pending")}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Menunggu tindak lanjut
-              </p>
-            </div>
-            {/* Canceled */}
-            <div className="rounded-xl border border-border bg-card p-5 text-center sm:text-start">
-              <div className="gap-2 flex flex-col sm:flex-row items-center justify-between">
-                <span className="text-sm text-muted-foreground">
-                  Canceled
-                </span>
-                <div className="rounded-lg bg-red-100 p-2 text-red-600">
-                  <CircleX className="size-5" />
-                </div>
-              </div>
+        const timer = window.setTimeout(
+            () => latest.current.change({ q: search }, true),
+            300,
+        );
 
-              <p className="mt-4 text-3xl font-semibold">
-                {getAppointmentStatusCount("canceled")}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Appointment yang dibatalkan
-              </p>
-            </div>
-          </div>
-        </section>
-        {/* Nearest upcoming appointments */}
-        <section className="rounded-xl border border-border bg-card text-center sm:text-start">
-          {/* Heading */}
-          <div className="p-5 gap-3 flex flex-col sm:flex-row items-center justify-between border-b border-border">
-            <div>
-              <h2 className="text-lg font-semibold">
-                Appointment Terdekat
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Jadwal berikutnya yang perlu Anda persiapkan.
-              </p>
-            </div>
-            <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-              <Clock3 className="size-4" />
-              Diurutkan berdasarkan waktu terdekat
-            </div>
-          </div>
-          {/* Appointment List */}
-          <div className="divide-y divide-border">
-            {upcomingAppointment.length > 0 ? (
-              upcomingAppointment.slice(0, 5).map((appointment) => {
-                return (
-                  <div
-                    key={appointment.appointment_id}
-                    className="flex flex-col gap-4 p-5 transition-colors hover:bg-muted/30 sm:flex-row items-center"
-                  >
-                    {/* Date block */}
-                    <div className="flex size-14 shrink-0 flex-col items-center justify-center rounded-xl bg-primary/10 text-primary">
-                      <span className="text-xl font-bold leading-none">
-                        {appointment.start_at?.getDate()}
-                      </span>
-                      <span className="mt-1 text-xs uppercase">
-                        {appointment.start_at?.toLocaleDateString(
-                          'id-ID',
-                          { month: 'short' }
-                        )}
-                      </span>
-                    </div>
-                    {/* Appointment information */}
-                    <div className="min-w-0 flex-1">
-                      {/* Title and Status */}
-                      <div className="gap-2 flex flex-col sm:flex-row items-center">
-                        <h3 className="font-semibold wrap-break-word">
-                          {appointment.title}
-                        </h3>
-                        <span
-                          className={`px-3 rounded-full  text-xs font-medium capitalize text-white ${getStatusColor(appointment.status)}`}
+        return () => window.clearTimeout(timer);
+    }, [search, filters.q]);
+
+    useEffect(() => {
+        const key = JSON.stringify(filters);
+
+        if (
+            appointments.meta.current_page > appointments.meta.last_page &&
+            recovery.current !== key
+        ) {
+            recovery.current = key;
+
+            latest.current.change({ page: appointments.meta.last_page }, true);
+        }
+    }, [appointments.meta.current_page, appointments.meta.last_page, filters]);
+
+    const sortToken =
+        [
+            'all',
+            'title_asc',
+            'title_desc',
+            'date_newewst',
+            'date_oldest',
+            'start_date_asc',
+            'start_date_desc',
+            'duration_asc',
+            'duration_desc',
+        ].find((token) => {
+            const [sort, direction] = appointmentSort(token);
+
+            return sort === filters.sort && direction === filters.direction;
+        }) ?? 'all';
+
+    return (
+        <>
+            <Head title="Manage Appointment" />
+            <div className="m-5 space-y-5 sm:m-10">
+                <ReminderAssessments assessments={savedReminders} />
+                <div className="flex flex-col items-center justify-between gap-5 text-center break-all sm:break-normal lg:flex-row lg:text-start">
+                    <div>
+                        <h1
+                            tabIndex={-1}
+                            data-appointment-return-focus={props.weddingId}
+                            className="text-foreground text-3xl font-semibold"
                         >
-                          {appointment.status}
-                        </span>
-                      </div>
-                      <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-                        {appointment.description || 'Tidak ada deskripsi.'}
-                      </p>
-                      {/* Appointment Metadata (Start Date, Duration, and Location) */}
-                      <div className="mt-3 gap-x-4 gap-y-2 flex flex-wrap items-center justify-center sm:justify-start text-xs text-muted-foreground">
-                        {/* Start Date */}
-                        <span className="flex items-center gap-1.5">
-                          <CalendarDays className="size-3.5" />
-                          {appointment.start_at
-                            ? handleDateFormat(appointment.start_at)
-                            : handleDateFormat(new Date())}
-                        </span>
-                        {appointment.duration !== 0 &&
-                          <span className="flex items-center gap-1.5">
-                            <Clock3 className="size-3.5" />
-                            {new Date(appointment.start_at).toLocaleTimeString(
-                              'id-ID',
-                              {
-                                hour: '2-digit',
-                                minute: '2-digit',
-                                hour12: false,
-                              }
-                            )}
-                          </span>
-                        }
-                        {/* Location */}
-                        {appointment.location && (
-                          <span className="flex items-center gap-1.5">
-                            <MapPin className="size-3.5" />
-                            {appointment.location}
-                          </span>
-                        )}
-                      </div>
+                            Appointment Management
+                        </h1>
+                        <p className="text-muted-foreground">
+                            Kelola Appointment pernikahan dibawah ini
+                        </p>
                     </div>
-                    {/* Duration */}
-                    <div className="shrink-0 sm:text-right">
-                      <p className="text-xs text-muted-foreground">
-                        Durasi
-                      </p>
-                      <p className="text-sm font-medium">
-                        {appointment.duration === 0 ? "Tidak ditentukan" : appointment.duration + " menit"}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })
-            ) : (
-              <div className="flex flex-col items-center justify-center px-5 py-12 text-center">
-                <div className="rounded-full bg-muted p-4">
-                  <CalendarDays className="size-7 text-muted-foreground" />
                 </div>
-                <h3 className="mt-4 font-semibold">
-                  Tidak ada appointment terdekat
-                </h3>
-                <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                  Belum ada jadwal mendatang. Buat appointment baru untuk
-                  menambahkan jadwal Anda.
-                </p>
+                {/* Dashboard overview */}
+                <section className="space-y-4">
+                    {/* Total appointments */}
+                    <div className="border-border bg-card w-full rounded-xl border p-5 text-center sm:text-start">
+                        <div className="flex flex-col items-center justify-between gap-2 sm:flex-row">
+                            <span className="text-muted-foreground text-sm">
+                                Total Appointment
+                            </span>
+                            <div className="rounded-lg bg-blue-100 p-2 text-blue-700">
+                                <CalendarDays className="size-5" />
+                            </div>
+                        </div>
+                        <p className="mt-4 text-3xl font-semibold">
+                            {statistics.total}
+                        </p>
+                        <p className="text-muted-foreground mt-1 text-xs">
+                            Seluruh occurrence tercatat
+                        </p>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                        {/* Upcoming appointments */}
+                        <div className="border-border bg-card rounded-xl border p-5 text-center sm:text-start">
+                            <div className="flex flex-col items-center justify-between gap-2 sm:flex-row">
+                                <span className="text-muted-foreground text-sm">
+                                    Upcoming
+                                </span>
+                                <div className="rounded-lg bg-purple-100 p-2 text-purple-700">
+                                    <CalendarClock className="size-5" />
+                                </div>
+                            </div>
+                            <p className="mt-4 text-3xl font-semibold">
+                                {statistics.upcoming}
+                            </p>
+                            <p className="text-muted-foreground mt-1 text-xs">
+                                Belum selesai dan waktunya belum lewat
+                            </p>
+                        </div>
+                        {/* Ongoing */}
+                        <div className="border-border bg-card rounded-xl border p-5 text-center sm:text-start">
+                            <div className="flex flex-col items-center justify-between gap-2 sm:flex-row">
+                                <span className="text-muted-foreground text-sm">
+                                    Ongoing
+                                </span>
+                                <div className="rounded-lg bg-amber-100 p-2 text-amber-700">
+                                    <Clock3 className="size-5" />
+                                </div>
+                            </div>
+
+                            <p className="mt-4 text-3xl font-semibold">
+                                {statistics.ongoing}
+                            </p>
+                            <p className="text-muted-foreground mt-1 text-xs">
+                                Appointment sedang berlangsung
+                            </p>
+                        </div>
+                        {/* Completed */}
+                        <div className="border-border bg-card rounded-xl border p-5 text-center sm:text-start">
+                            <div className="flex flex-col items-center justify-between gap-2 sm:flex-row">
+                                <span className="text-muted-foreground text-sm">
+                                    Completed
+                                </span>
+                                <div className="rounded-lg bg-green-100 p-2 text-green-700">
+                                    <CheckCircle2 className="size-5" />
+                                </div>
+                            </div>
+                            <p className="mt-4 text-3xl font-semibold">
+                                {statistics.completed}
+                            </p>
+                            <p className="text-muted-foreground mt-1 text-xs">
+                                Appointment yang telah selesai
+                            </p>
+                        </div>
+                        {/* Cancelled */}
+                        <div className="border-border bg-card rounded-xl border p-5 text-center sm:text-start">
+                            <div className="flex flex-col items-center justify-between gap-2 sm:flex-row">
+                                <span className="text-muted-foreground text-sm">
+                                    Cancelled
+                                </span>
+                                <div className="rounded-lg bg-red-100 p-2 text-red-600">
+                                    <CircleX className="size-5" />
+                                </div>
+                            </div>
+
+                            <p className="mt-4 text-3xl font-semibold">
+                                {statistics.cancelled}
+                            </p>
+                            <p className="text-muted-foreground mt-1 text-xs">
+                                Appointment yang dibatalkan
+                            </p>
+                        </div>
+                    </div>
+                </section>
+                {/* Nearest upcoming appointments */}
+                <section className="border-border bg-card rounded-xl border text-center sm:text-start">
+                    {/* Heading */}
+                    <div className="border-border flex flex-col items-center justify-between gap-3 border-b p-5 sm:flex-row">
+                        <div>
+                            <h2 className="text-lg font-semibold">
+                                Appointment Terdekat
+                            </h2>
+                            <p className="text-muted-foreground mt-1 text-sm">
+                                Jadwal berikutnya yang perlu Anda persiapkan.
+                            </p>
+                        </div>
+                        <div className="text-muted-foreground flex items-center justify-center gap-2 text-sm">
+                            <Clock3 className="size-4" />
+                            Diurutkan berdasarkan waktu terdekat
+                        </div>
+                    </div>
+                    {/* Appointment List */}
+                    <div className="divide-border divide-y">
+                        {nearestAppointments.length > 0 ? (
+                            nearestAppointments
+                                .slice(0, 5)
+                                .map((appointment) => {
+                                    return (
+                                        <div
+                                            key={appointment.id}
+
+                                            className="hover:bg-muted/30 flex flex-col items-center gap-4 p-5 transition-colors sm:flex-row"
+                                        >
+                                            {/* Date block */}
+                                            <div className="bg-primary/10 text-primary flex size-14 shrink-0 flex-col items-center justify-center rounded-xl">
+                                                <span className="text-xl leading-none font-bold">
+                                                    {appointment.appointment_date.slice(
+                                                        8,
+                                                        10,
+                                                    )}
+                                                </span>
+                                                <span className="mt-1 text-xs uppercase">
+                                                    {
+                                                        displayDate(
+                                                            appointment.appointment_date,
+                                                        ).split(' ')[1]
+                                                    }
+                                                </span>
+                                            </div>
+                                            {/* Appointment information */}
+                                            <div className="min-w-0 flex-1">
+                                                {/* Title and Status */}
+                                                <div className="flex flex-col items-center gap-2 sm:flex-row">
+                                                    <h3 className="font-semibold wrap-break-word">
+                                                        {appointment.title}
+                                                    </h3>
+                                                    <span
+                                                        className={`rounded-full px-3 text-xs font-medium text-white capitalize ${appointmentStatusColor(appointment.effective_status)}`}
+                                                    >
+                                                        {
+                                                            appointment.effective_status
+                                                        }
+                                                    </span>
+                                                </div>
+                                                <p className="text-muted-foreground mt-1 line-clamp-2 text-sm">
+                                                    {appointment.description ||
+                                                        'Tidak ada deskripsi.'}
+                                                </p>
+                                                {/* Appointment Metadata (Start Date, Duration, and Location) */}
+                                                <div className="text-muted-foreground mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs sm:justify-start">
+                                                    {/* Start Date */}
+                                                    <span className="flex items-center gap-1.5">
+                                                        <CalendarDays className="size-3.5" />
+                                                        {displayDate(
+                                                            appointment.appointment_date,
+                                                        )}
+                                                    </span>
+                                                    {appointment.start_time !==
+                                                        null && (
+                                                        <span className="flex items-center gap-1.5">
+                                                            <Clock3 className="size-3.5" />
+                                                            {
+                                                                appointment.start_time
+                                                            }
+                                                        </span>
+                                                    )}
+                                                    {/* Location */}
+                                                    {appointment.location && (
+                                                        <span className="flex items-center gap-1.5">
+                                                            <MapPin className="size-3.5" />
+                                                            {
+                                                                appointment.location
+                                                            }
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                            {/* Duration */}
+                                            <div className="shrink-0 sm:text-right">
+                                                <p className="text-muted-foreground text-xs">
+                                                    Durasi
+                                                </p>
+                                                <p className="text-sm font-medium">
+                                                    {appointment.duration ===
+                                                    null
+                                                        ? 'Tidak ditentukan'
+                                                        : appointment.duration +
+                                                          ' menit'}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    );
+                                })
+                        ) : (
+                            <div className="flex flex-col items-center justify-center px-5 py-12 text-center">
+                                <div className="bg-muted rounded-full p-4">
+                                    <CalendarDays className="text-muted-foreground size-7" />
+                                </div>
+                                <h3 className="mt-4 font-semibold">
+                                    Tidak ada appointment terdekat
+                                </h3>
+                                <p className="text-muted-foreground mt-1 max-w-sm text-sm">
+                                    Belum ada jadwal mendatang. Buat appointment
+                                    baru untuk menambahkan jadwal Anda.
+                                </p>
+                                <Button
+                                    onClick={actions.create}
+                                    disabled={!props.permissions.create}
+
+                                    variant="outline"
+
+                                    className="mt-4 gap-2"
+                                >
+                                    <Plus className="size-4" />
+                                    Buat Appointment
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+                </section>
+                {/* Add Appointment */}
                 <Button
-                  onClick={handleCreateWithDrawer}
-                  variant="outline"
-                  className="mt-4 gap-2"
+                    onClick={actions.create}
+                    disabled={!props.permissions.create}
+
+                    className="hover:text-white"
+
+                    aria-label="Tambah Appointment"
                 >
-                  <Plus className="size-4" />
-                  Buat Appointment
+                    <div className="flex flex-row items-center">
+                        <i className="fa-solid fa-plus mr-2 hover:text-white"></i>
+                        <p>Tambah Appointment</p>
+                    </div>
                 </Button>
-              </div>
-            )}
-          </div>
-        </section>
-        {/* Add Appointment */}
-        <Button
-          onClick={handleCreateWithDrawer}
-          className="hover:text-white"
-          asChild
-        >
-          <div className="flex flex-row items-center">
-            <i className="fa-solid fa-plus mr-2 hover:text-white"></i>
-            <p>Tambah Appointment</p>
-          </div>
-        </Button>
-        {/** Search Section */}
-        <div className="w-full gap-5 flex flex-col lg:flex-row justify-between">
-          {/* Search Bar */}
-          <SearchBar
-            id="search_bar"
-            name="search_bar"
-            placeholder="Cari Appointment yang anda inginkan..."
-          />
-          {/** Filter and Sort Section */}
-          <div className="w-auto gap-5 flex flex-col md:flex-row items-end ">
-            {/* Appointment Status Filter */}
-            <div className="w-full min-w-0 md:min-w-50 md:max-w-50 gap-2 flex items-start">
-              <Select name="status_filter">
-                <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
-                  <div className="w-full gap-5 flex justify-between items-center capitalize">
-                    <SelectValue placeholder="Status Filter" />
-                    <Filter className="size-4.5" />
-                  </div>
-                </SelectTrigger>
-                <SelectContent className="capitalize">
-                  <SelectItem value="all" className="cursor-pointer">All</SelectItem>
-                  {appointmentStatus
-                    .map((category) => (
-                      <SelectItem key={category} value={category} className="cursor-pointer">
-                        {category}
-                      </SelectItem>
+                {/** Search Section */}
+                <div className="flex w-full flex-col justify-between gap-5 lg:flex-row">
+                    {/* Search Bar */}
+                    <SearchBar
+                        id="search_bar"
+
+                        name="search_bar"
+
+                        aria-label="Cari Appointment"
+
+                        value={search}
+
+                        onChange={(event) => setSearch(event.target.value)}
+
+                        onKeyDown={(event) => {
+                            if (event.key === 'Enter')
+                                actions.change({ q: search }, true);
+                        }}
+
+                        placeholder="Cari Appointment yang anda inginkan..."
+                    />
+                    {/** Filter and Sort Section */}
+                    <div className="flex w-auto flex-col items-end gap-5 md:flex-row">
+                        {/* Appointment Status Filter */}
+                        <div className="flex w-full min-w-0 items-start gap-2 md:max-w-50 md:min-w-50">
+                            <Select
+                                name="status_filter"
+                                value={filters.status}
+                                onValueChange={(status) =>
+                                    actions.change({ status })
+                                }
+                            >
+                                <SelectTrigger className="border-border bg-card text-muted-foreground hover:text-accent hover:border-accent w-full cursor-pointer rounded-lg border px-4 py-2 text-sm outline-0">
+                                    <div className="flex w-full items-center justify-between gap-5 capitalize">
+                                        <SelectValue placeholder="Status Filter" />
+                                        <Filter className="size-4.5" />
+                                    </div>
+                                </SelectTrigger>
+                                <SelectContent className="capitalize">
+                                    <SelectItem
+                                        value="all"
+                                        className="cursor-pointer"
+                                    >
+                                        All
+                                    </SelectItem>
+                                    {canonicalAppointmentStatuses
+
+                                        .map((category) => (
+                                            <SelectItem
+                                                key={category}
+                                                value={category}
+                                                className="cursor-pointer"
+                                            >
+                                                {category}
+                                            </SelectItem>
+                                        ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        {/* Sorting */}
+                        <div className="flex w-full min-w-0 items-center gap-2 md:max-w-50 md:min-w-50">
+                            <Select
+                                name="sorting_status"
+                                value={sortToken}
+                                onValueChange={(value) => {
+                                    const [sort, direction] =
+                                        appointmentSort(value);
+                                    actions.change({ sort, direction });
+                                }}
+                            >
+                                <SelectTrigger className="border-border bg-card text-muted-foreground hover:text-accent hover:border-accent w-full cursor-pointer rounded-lg border px-4 py-2 text-sm outline-0">
+                                    <div className="flex items-center justify-between gap-5">
+                                        <SelectValue placeholder="Sort By" />
+                                        <ArrowUpDown className="size-4.5" />
+                                    </div>
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem
+                                        value="all"
+                                        className="cursor-pointer"
+                                    >
+                                        All
+                                    </SelectItem>
+                                    <SelectItem
+                                        value="title_asc"
+                                        className="cursor-pointer"
+                                    >
+                                        Title (A - Z)
+                                    </SelectItem>
+                                    <SelectItem
+                                        value="title_desc"
+                                        className="cursor-pointer"
+                                    >
+                                        Title (Z - A)
+                                    </SelectItem>
+                                    <SelectItem
+                                        value="date_newewst"
+                                        className="cursor-pointer"
+                                    >
+                                        Date (Newest)
+                                    </SelectItem>
+                                    <SelectItem
+                                        value="date_oldest"
+                                        className="cursor-pointer"
+                                    >
+                                        Date (Oldest)
+                                    </SelectItem>
+                                    <SelectItem
+                                        value="start_date_asc"
+                                        className="cursor-pointer"
+                                    >
+                                        Start Date (Asc)
+                                    </SelectItem>
+                                    <SelectItem
+                                        value="start_date_desc"
+                                        className="cursor-pointer"
+                                    >
+                                        Start Date (Desc)
+                                    </SelectItem>
+                                    <SelectItem
+                                        value="duration_asc"
+                                        className="cursor-pointer"
+                                    >
+                                        Duration (Asc)
+                                    </SelectItem>
+                                    <SelectItem
+                                        value="duration_desc"
+                                        className="cursor-pointer"
+                                    >
+                                        Duration (Desc)
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                    {(['active', 'history'] as const).map((classification) => (
+                        <Button
+                            key={classification}
+                            variant={
+                                filters.classification === classification
+                                    ? 'default'
+                                    : 'outline'
+                            }
+                            aria-pressed={
+                                filters.classification === classification
+                            }
+                            onClick={() => actions.change({ classification })}
+                        >
+                            {classification === 'active' ? 'Active' : 'History'}
+                        </Button>
                     ))}
-                </SelectContent>
-              </Select>
-            </div>
-            {/* Sorting */}
-            <div className="w-full min-w-0 md:min-w-50 md:max-w-50 gap-2 flex items-center ">
-              <Select name="sorting_status">
-                <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
-                  <div className="gap-5 flex justify-between items-center">
-                    <SelectValue placeholder="Sort By" />
-                    <ArrowUpDown className="size-4.5" />
-                  </div>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all" className="cursor-pointer">All</SelectItem>
-                  <SelectItem value="title_asc" className="cursor-pointer">Title (A - Z)</SelectItem>
-                  <SelectItem value="title_desc" className="cursor-pointer">Title (Z - A)</SelectItem>
-                  <SelectItem value="date_newewst" className="cursor-pointer">Date (Newest)</SelectItem>
-                  <SelectItem value="date_oldest" className="cursor-pointer">Date (Oldest)</SelectItem>
-                  <SelectItem value="start_date_asc" className="cursor-pointer">Start Date (Asc)</SelectItem>
-                  <SelectItem value="start_date_desc" className="cursor-pointer">Start Date (Desc)</SelectItem>
-                  <SelectItem value="duration_asc" className="cursor-pointer">Duration (Asc)</SelectItem>
-                  <SelectItem value="duration_desc" className="cursor-pointer">Duration (Desc)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        </div>
+                    {filters.classification === null && (
+                        <p className="text-muted-foreground text-xs">
+                            Filter status mencari occurrence di seluruh grup
+                        </p>
+                    )}
+                </div>
+                {actions.error && (
+                    <p role="alert" className="text-destructive text-sm">
+                        {actions.error}
+                    </p>
+                )}
+                {actions.uncertain && (
+                    <div
+                        role="alert"
+                        className="border-border bg-muted rounded-md border p-3 text-sm"
+                    >
+                        <p>
+                            Hasil permintaan sebelumnya belum dikonfirmasi.
+                            Periksa data terbaru sebelum membuat permintaan
+                            baru.
+                        </p>
+                        <Button variant="outline" onClick={actions.reconcile}>
+                            Muat ulang daftar untuk pemeriksaan
+                        </Button>
+                        {actions.reviewed && (
+                            <Button
+                                variant="outline"
+                                onClick={actions.acknowledge}
+                            >
+                                Saya sudah memeriksa hasil
+                            </Button>
+                        )}
+                    </div>
+                )}
+                {/* Main Content Section */}
+                <AppointmentTable
+                    cards={appointments.data}
 
-        {/* Main Content Section */}
-        <AppointmentTable
-          appointments={appointmentDummy}
-        />
-      </div>
-    </>
-  );
+                    group={props.group}
+
+                    focus={props.appointment}
+
+                    loading={actions.loading}
+
+                    onEdit={actions.edit}
+
+                    onDelete={actions.remove}
+
+                    onExpand={actions.expand}
+                />
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-muted-foreground text-sm">
+                        {appointments.meta.total} grup/appointment dalam daftar
+                        · Halaman {appointments.meta.current_page} /{' '}
+                        {appointments.meta.last_page}
+                    </p>
+                    <select
+                        aria-label="Jumlah per halaman"
+                        value={filters.per_page}
+                        onChange={(event) =>
+                            actions.change({
+                                per_page: Number(event.target.value),
+                            })
+                        }
+                        className="border-border bg-card rounded-md border p-2"
+                    >
+                        {[15, 30, 50, 100].map((size) => (
+                            <option key={size} value={size}>
+                                {size}
+                            </option>
+                        ))}
+                    </select>
+                    <Button
+                        variant="outline"
+                        disabled={
+                            actions.loading ||
+                            appointments.meta.current_page <= 1
+                        }
+                        onClick={() =>
+                            actions.change({
+                                page: appointments.meta.current_page - 1,
+                            })
+                        }
+                    >
+                        Sebelumnya
+                    </Button>
+                    <Button
+                        variant="outline"
+                        disabled={
+                            actions.loading ||
+                            appointments.meta.current_page >=
+                                appointments.meta.last_page
+                        }
+                        onClick={() =>
+                            actions.change({
+                                page: appointments.meta.current_page + 1,
+                            })
+                        }
+                    >
+                        Berikutnya
+                    </Button>
+                </div>
+            </div>
+        </>
+    );
 }
-
-// ManageChecklist.layout = {
-//   breadcrumbs: [
-//     {
-//       title: 'Manage Invited Project',
-//       href: member_invited_projects(),
-//     },
-//   ],
-// };
-

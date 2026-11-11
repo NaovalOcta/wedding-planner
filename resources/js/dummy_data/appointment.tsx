@@ -1,6 +1,5 @@
-import { AppointmentItem } from "@/types/project/appointment";
 
-export const appointmentDummy: AppointmentItem[] = [
+export const appointmentDummy = [
   {
     appointment_id: 1,
     title: "Booking venue",

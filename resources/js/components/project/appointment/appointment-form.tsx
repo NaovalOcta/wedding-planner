@@ -1,390 +1,904 @@
-import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Form } from "@inertiajs/react";
-import { AppointmentItem, appointmentRecurrenceUnit, appointmentRecurrenceUnitEnum, appointmentStatus, ReccurenceGroup } from "@/types/project/appointment";
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
-type AppointmentFormProps = {
-  close: () => void;
-  appointment?: AppointmentItem;
+import { router } from '@inertiajs/react';
+
+import { Button } from '@/components/ui/button';
+
+import { Input } from '@/components/ui/input';
+
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+
+import type { DrawerControls } from '@/hooks/use-drawer-form';
+
+import type {
+    AppointmentDraft,
+    AppointmentReminder,
+    AppointmentRecurrenceUnit,
+    AppointmentManagementProps,
+    AppointmentOccurrenceDetail,
+} from '@/types/project/appointment';
+
+import {
+    appointmentDraft,
+    appointmentErrorFocusSelector,
+    appointmentPayload,
+    appointmentPreview,
+    appointmentQuery,
+    appointmentReturnFocusSelector,
+    canonicalAppointmentReminders,
+} from '@/lib/appointment';
+
+import { resourceId } from '@/lib/budget';
+
+import {
+    store,
+    update,
+    cancel,
+} from '@/actions/App/Http/Controllers/AppointmentController';
+
+type Props = {
+    controls: DrawerControls;
+    appointment: AppointmentOccurrenceDetail | null;
+    management: AppointmentManagementProps;
+    startMutation: (kind: string, id: string | null) => string | null;
+    settleMutation: (
+        token: string | null,
+        outcome: 'confirmed' | 'rejected' | 'unknown',
+    ) => void;
 };
 
 export default function AppointmentForm({
-  close,
-  appointment
-}: AppointmentFormProps) {
-  // Format Date to HH:MM
-  const formatTimeToHHMM = (date: Date): string => {
-    const hours = date.getHours().toString().padStart(2, '0');
-    const minutes = date.getMinutes().toString().padStart(2, '0');
-    return `${hours}:${minutes}`;
-  };
-  // Include Time Toggle State
-  const [includeTime, setIncludeTime] = useState<boolean>(false);
-  // Include Recurrence Toggle State
-  const [includeRecurrence, setIncludeRecurrence] = useState<boolean>(false);
-  // Form State
-  const [form, setForm] = useState<
-    Omit<
-      AppointmentItem,
-      "appointment_id" | "created_at" | "updated_at"
-    >
-  >({
-    title: "",
-    description: "",
-    start_at: new Date(),
-    start_time: formatTimeToHHMM(new Date()),
-    duration: 0,
-    location: "",
-    status: "planned",
-    reminder_preset: "none",
-    reccurence_group: {
-      reccurence_interval: 1,
-      reccurence_unit: "day",
-      reccurence_count: 1
-    }
-  });
+    controls,
+    appointment,
+    management,
+    startMutation,
+    settleMutation,
+}: Props) {
+    const [original] = useState(() => appointmentDraft(appointment));
 
-  // Set Form State based on Appointment Data
-  useEffect(() => {
-    if (appointment) {
-      setForm({
-        title: appointment.title ?? "",
-        description: appointment.description ?? "",
-        start_at: appointment.start_at ?? new Date(),
-        start_time: appointment.start_time ?? formatTimeToHHMM(appointment.start_at ?? new Date()),
-        duration: appointment.duration ?? 0,
-        location: appointment.location ?? "",
-        status: appointment.status ?? "planned",
-        reminder_preset: appointment.reminder_preset ?? "none",
-        reccurence_group: appointment.reccurence_group
-      });
+    const [draft, setDraft] = useState(original);
 
-      // Set Include Recurrence based on Appointment Data
-      if (appointment.reccurence_group && appointment.reccurence_group.reccurence_interval > 0) {
-        setIncludeRecurrence(true);
-      }
-    }
-  }, [appointment]);
+    const [pending, setPending] = useState(false);
 
-  /**
-   * Handle numeric format change
-   */
-  const handleNumericFormatChange = (value: string) => {
-    const raw = value.replace(/\./g, '');
-    return raw ? Number(raw) : 0;
-  };
+    const [unknown, setUnknown] = useState(false);
 
-  /**
-   * Get reminder options
-   */
-  const getReminderOptions = (isTimeIncluded: boolean) => {
-    return [
-      "none",
-      "on day of event",
-      ...(isTimeIncluded
-        ? [
-          "10 minutes before",
-          "15 minutes before",
-          "30 minutes before",
-          "1 hour before",
-          "2 hours before"
-        ]
-        : []),
-      "1 day before",
-      "2 days before",
-      "1 week before",
-      "2 weeks before"
-    ] as const;
-  };
+    const [errors, setErrors] = useState<Record<string, string>>({});
 
-  /**
-   * Recurrence units with Indonesian labels
-   */
-  const recurrenceUnits = [
-    { value: "day", label: "Hari" },
-    { value: "week", label: "Minggu" },
-    { value: "month", label: "Bulan" },
-    { value: "year", label: "Tahun" }
-  ];
+    const [now, setNow] = useState(() => new Date());
 
-  /**
-   * Get recurrence summary
-   */
-  const getRecurrenceSummary = () => {
-    const interval = form.reccurence_group.reccurence_interval || 1;
-    const count = form.reccurence_group.reccurence_count || 1;
-    const unitLabel = recurrenceUnits.find(u => u.value === form.reccurence_group.reccurence_unit)?.label.toLowerCase() || "minggu";
+    const [vendorSearch, setVendorSearch] = useState('');
 
-    return `Acara diulangi setiap ${interval} ${unitLabel} sekali, sebanyak ${count} kali pengulangan.`;
-  };
+    const [vendors, setVendors] = useState(management.vendorSelector);
 
-  return (
-    <Form className="p-4 h-[calc(100vh-200px)] space-y-4 overflow-y-auto" onSubmit={(e) => e.preventDefault()}>
-      {/* Title */}
-      <div>
-        <label htmlFor="title" className="block text-sm font-medium mb-1">
-          Title <span className="text-red-500">*</span>
-        </label>
-        <Input
-          id="title"
-          name="title"
-          type="text"
-          value={form.title}
-          onChange={(e) => setForm({ ...form, title: e.target.value })}
-          placeholder="Masukkan judul"
-        />
-      </div>
+    const [vendorLoading, setVendorLoading] = useState(false);
 
-      {/* Description */}
-      <div>
-        <label htmlFor="description" className="block text-sm font-medium mb-1">
-          Description
-        </label>
-        <Input
-          id="description"
-          name="description"
-          type="text"
-          value={form.description}
-          onChange={(e) => setForm({ ...form, description: e.target.value })}
-          placeholder="Masukkan deskripsi"
-        />
-      </div>
+    const [vendorError, setVendorError] = useState('');
 
-      {/* Start Date & Include Time Toggle */}
-      <div>
-        {/* Start Date */}
-        <label htmlFor="start_at" className="block text-sm font-medium mb-1">
-          Start Date <span className="text-red-500">*</span>
-        </label>
-        <Input
-          id="start_at"
-          name="start_at"
-          type="date"
-          value={form.start_at.toISOString().split('T')[0]}
-          onChange={(e) => setForm({ ...form, start_at: new Date(e.target.value) })}
-          className="cursor-pointer"
-        />
-        <div className="my-2 gap-5 flex flex-wrap items-center">
-          {/* Include Time Toggle */}
-          <div className="gap-2 flex items-center">
-            <Input
-              type="checkbox"
-              id="include_time"
-              checked={includeTime}
-              onChange={(e) => setIncludeTime(e.target.checked)}
-              className="size-3.5 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
-            />
-            <label htmlFor="include_time" className="gap-1.5 flex items-center text-sm font-medium cursor-pointer">
-              {/* <Clock className="size-4" /> */}
-              Include Time
-            </label>
-          </div>
-          {/* Recurrence Toggle */}
-          <div className="gap-2 flex items-center">
-            <div className="gap-2 flex items-center">
-              <Input
-                type="checkbox"
-                id="include_recurrence"
-                checked={includeRecurrence}
-                onChange={(e) => setIncludeRecurrence(e.target.checked)}
-                className="size-3.5 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
-              />
-              <label htmlFor="include_recurrence" className="gap-1.5 flex items-center text-sm font-medium cursor-pointer">
-                {/* <Repeat className="size-4" /> */}
-                Repeat Appointment
-              </label>
-            </div>
-          </div>
-        </div>
-      </div>
-      {/* Start Time */}
-      {includeTime && (
-        <div className="mt-2">
-          <label htmlFor="start_time" className="block text-sm font-medium mb-1">
-            Start Time
-          </label>
-          <Input
-            id="start_time"
-            name="start_time"
-            type="time"
-            value={form.start_time}
-            onChange={(e) => setForm({ ...form, start_time: e.target.value })}
-            className="cursor-pointer"
-          />
-        </div>
-      )}
-      {/* Recurrence Section */}
-      <div>
-        {/* Recurrence Inputs Section */}
-        {includeRecurrence && (
-          <div className="mt-3 p-3.5 gap-3 rounded-lg border bg-muted transition-all">
-            <div className="gap-3 flex flex-wrap items-center">
-              <div className="gap-3 grid grid-cols-1 sm:grid-cols-2">
-                {/* Recurrence Interval */}
+    const state = useRef({ pending: false, dirty: false });
+
+    const vendorGeneration = useRef(0);
+
+    const mounted = useRef(true);
+
+    const focusErrors = useRef(false);
+
+    const dirty = JSON.stringify(draft) !== JSON.stringify(original);
+
+    state.current = { pending, dirty };
+
+    const current = () => mounted.current && controls.isCurrent();
+
+    const set = <K extends keyof AppointmentDraft>(
+        key: K,
+        value: AppointmentDraft[K],
+    ) => setDraft((old) => ({ ...old, [key]: value }));
+
+    const wedding = resourceId(management.weddingId);
+
+    const query = appointmentQuery(management.filters);
+
+    useEffect(() => {
+        mounted.current = true;
+
+        const unprotect = controls.protect(() =>
+            state.current.pending
+                ? 'pending'
+                : state.current.dirty
+                  ? 'dirty'
+                  : 'clean',
+        );
+
+        const before = router.on('before', (event) => {
+            if (
+                !controls.isCurrent() ||
+                event.detail.visit.method !== 'get' ||
+                event.detail.visit.only?.includes('vendorSelector')
+            )
+                return;
+
+            controls.close();
+
+            if (controls.isCurrent()) event.preventDefault();
+        });
+
+        const network = router.on('networkError', (event) => {
+            if (!controls.isCurrent() || !state.current.pending) return;
+
+            event.preventDefault();
+
+            setUnknown(true);
+
+            focusErrors.current = true;
+
+            setErrors({
+                appointment:
+                    'Hasil penyimpanan belum diketahui. Periksa data terbaru sebelum membuat permintaan baru.',
+            });
+        });
+
+        const http = router.on('httpException', (event) => {
+            if (!controls.isCurrent() || !state.current.pending) return;
+
+            event.preventDefault();
+
+            setUnknown(true);
+
+            focusErrors.current = true;
+
+            setErrors({
+                appointment:
+                    'Permintaan belum terkonfirmasi. Periksa sesi, izin, dan data terbaru.',
+            });
+        });
+
+        return () => {
+            mounted.current = false;
+            vendorGeneration.current++;
+            unprotect();
+            before();
+            network();
+            http();
+        };
+    }, [controls]);
+
+    useEffect(() => {
+        controls.setGuard({ pending, dirty });
+    }, [controls, pending, dirty]);
+
+    useEffect(() => {
+        if (!focusErrors.current) return;
+
+        focusErrors.current = false;
+
+        const selector = appointmentErrorFocusSelector(errors);
+
+        if (!selector) return;
+
+        window.requestAnimationFrame(() =>
+            document.querySelector<HTMLElement>(selector)?.focus(),
+        );
+    }, [errors]);
+
+    useEffect(() => {
+        return () => {
+            window.requestAnimationFrame(() => {
+                const active = document.activeElement;
+
+                if (
+                    active !== null &&
+                    active !== document.body &&
+                    document.contains(active) &&
+                    !active.closest('[aria-hidden="true"]')
+                )
+                    return;
+
+                if (
+                    document.querySelector(
+                        '[role="dialog"]:not([aria-hidden="true"])',
+                    )
+                )
+                    return;
+
+                document
+                    .querySelector<HTMLElement>(
+                        appointmentReturnFocusSelector(wedding),
+                    )
+                    ?.focus();
+            });
+        };
+    }, [wedding]);
+
+    useEffect(() => {
+        const tick = () => setNow(new Date());
+
+        const timer = window.setInterval(tick, 1000);
+
+        window.addEventListener('focus', tick);
+
+        return () => {
+            window.clearInterval(timer);
+            window.removeEventListener('focus', tick);
+        };
+    }, []);
+
+    const lookup = (vendor_page = 1) => {
+        if (!current() || state.current.pending) return;
+
+        const generation = ++vendorGeneration.current;
+
+        setVendorLoading(true);
+
+        setVendorError('');
+
+        router.get(
+            window.location.pathname,
+            {
+                ...query,
+                vendor_q: vendorSearch,
+                vendor_page,
+                vendor_per_page: 15,
+            },
+            {
+                only: ['vendorSelector'],
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+
+                onSuccess: (page) => {
+                    if (
+                        current() &&
+                        generation === vendorGeneration.current &&
+                        page.props.weddingId === wedding
+                    )
+                        setVendors(
+                            page.props
+                                .vendorSelector as AppointmentManagementProps['vendorSelector'],
+                        );
+                },
+
+                onError: () => {
+                    if (current() && generation === vendorGeneration.current)
+                        setVendorError(
+                            'Wedding Vendor gagal dimuat. Coba lagi.',
+                        );
+                },
+
+                onFinish: () => {
+                    if (current() && generation === vendorGeneration.current)
+                        setVendorLoading(false);
+                },
+            },
+        );
+    };
+
+    const lookupRef = useRef(lookup);
+
+    lookupRef.current = lookup;
+
+    useEffect(() => {
+        const timer = window.setTimeout(() => lookupRef.current(), 300);
+
+        return () => window.clearTimeout(timer);
+    }, [vendorSearch]);
+
+    const mutate = (cancellation: boolean) => {
+        if (!current() || state.current.pending || unknown) return;
+
+        if (
+            appointment &&
+            !appointment.permissions[cancellation ? 'cancel' : 'update']
+        )
+            return;
+
+        if (!appointment && !management.permissions.create) return;
+
+        if (
+            cancellation &&
+            (!window.confirm(
+                'Cancel Appointment ini? Hanya occurrence ini yang dibatalkan.',
+            ) ||
+                (dirty &&
+                    !window.confirm(
+                        'Buang perubahan yang belum disimpan dan batalkan occurrence ini?',
+                    )))
+        )
+            return;
+
+        let body: Record<string, string | number | boolean | null> = {};
+
+        if (!cancellation) {
+            try {
+                body = appointmentPayload(draft, appointment ? original : null);
+            } catch (error) {
+                const message =
+                    error instanceof Error
+                        ? error.message
+                        : 'Data tidak valid.';
+
+                const [field, ...detail] = message.split(':');
+
+                focusErrors.current = true;
+
+                setErrors({
+                    [detail.length ? field : 'appointment']: detail.length
+                        ? detail.join(':').trim()
+                        : message,
+                });
+
+                return;
+            }
+
+            if (appointment && Object.keys(body).length === 0) return;
+        }
+
+        const route = appointment
+            ? cancellation
+                ? cancel(
+                      { wedding, appointment: resourceId(appointment.id) },
+                      { query },
+                  )
+                : update.patch(
+                      { wedding, appointment: resourceId(appointment.id) },
+                      { query },
+                  )
+            : store({ wedding }, { query });
+
+        const mutation = startMutation(
+            cancellation ? 'cancel' : appointment ? 'update' : 'create',
+            appointment?.id ?? null,
+        );
+        if (mutation === null) {
+            setUnknown(true);
+            focusErrors.current = true;
+            setErrors({
+                appointment:
+                    'Periksa hasil permintaan sebelumnya pada daftar terbaru.',
+            });
+            return;
+        }
+        state.current.pending = true;
+
+        controls.setGuard({ dirty, pending: true });
+
+        setPending(true);
+
+        setErrors({});
+
+        let settled = false;
+
+        router.visit(route.url, {
+            method: route.method,
+            data: body,
+            preserveScroll: true,
+
+            onError: (next) => {
+                settled = true;
+                settleMutation(mutation, 'rejected');
+                if (current()) {
+                    focusErrors.current = true;
+                    setErrors(next);
+                }
+            },
+
+            onSuccess: (page) => {
+                const data =
+                    page.props as unknown as AppointmentManagementProps;
+
+                settled =
+                    data.weddingId === wedding &&
+                    Boolean(data.appointment || data.group);
+                if (settled) settleMutation(mutation, 'confirmed');
+
+                if (current() && settled) controls.complete();
+            },
+
+            onFinish: () => {
+                if (!settled) settleMutation(mutation, 'unknown');
+                if (!current()) return;
+
+                state.current.pending = false;
+
+                setPending(false);
+
+                if (!settled) {
+                    setUnknown(true);
+
+                    focusErrors.current = true;
+
+                    setErrors({
+                        appointment:
+                            'Hasil permintaan belum diketahui. Tutup form dan periksa daftar terbaru sebelum mencoba lagi.',
+                    });
+                }
+            },
+        });
+    };
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        mutate(false);
+    };
+
+    const error = (name: string) =>
+        errors[name] ? (
+            <p
+                role="alert"
+                tabIndex={-1}
+                data-appointment-error={name}
+                className="text-destructive mt-1 text-xs"
+            >
+                {errors[name]}
+            </p>
+        ) : null;
+
+    const preview = appointmentPreview(draft, now);
+
+    const reminders = canonicalAppointmentReminders.filter(
+        (preset) =>
+            preset === 'none' ||
+            (draft.includeTime
+                ? preset !== 'on_day_0900'
+                : [
+                      'on_day_0900',
+                      'day_before_0900',
+                      'two_days_before_0900',
+                      'week_before_0900',
+                  ].includes(preset)),
+    );
+
+    const group = management.recurrenceGroupSummary;
+
+    return (
+        <form
+            className="h-[calc(100vh-200px)] space-y-4 overflow-y-auto p-4"
+            onSubmit={submit}
+        >
+            <fieldset disabled={pending || unknown} className="space-y-4">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                    Ulangi Setiap
-                  </label>
-                  <Input
-                    type="number"
-                    min="1"
-                    value={form.reccurence_group.reccurence_interval}
-                    onChange={(e) => setForm({
-                      ...form,
-                      reccurence_group: {
-                        ...form.reccurence_group,
-                        reccurence_interval: Math.max(1, parseInt(e.target.value) || 1)
-                      }
-                    })}
-                    placeholder="1"
-                  />
+                    <label
+                        htmlFor="title"
+                        className="mb-1 block text-sm font-medium"
+                    >
+                        Title <span className="text-red-500">*</span>
+                    </label>
+                    <Input
+                        id="title"
+                        name="title"
+                        value={draft.title}
+                        onChange={(event) => set('title', event.target.value)}
+                        required
+                        maxLength={255}
+                        placeholder="Masukkan judul"
+                    />
+                    {error('title')}
                 </div>
-                {/* Recurrence Unit */}
-                <div className="">
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                    Satuan Waktu
-                  </label>
-                  <Select
-                    value={form.reccurence_group.reccurence_unit}
-                    onValueChange={(value) => setForm({
-                      ...form,
-                      reccurence_group: {
-                        ...form.reccurence_group,
-                        reccurence_unit: value as ReccurenceGroup["reccurence_unit"]
-                      }
-                    })}
-                  >
-                    <SelectTrigger className="w-full max-h-12 h-12 bg-white capitalize cursor-pointer">
-                      <SelectValue placeholder="Pilih Waktu" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {appointmentRecurrenceUnit.map((unit) => (
-                        <SelectItem key={unit} value={unit} className="capitalize">
-                          {unit}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                <div>
+                    <label
+                        htmlFor="description"
+                        className="mb-1 block text-sm font-medium"
+                    >
+                        Description
+                    </label>
+                    <Input
+                        id="description"
+                        name="description"
+                        value={draft.description}
+                        onChange={(event) =>
+                            set('description', event.target.value)
+                        }
+                        placeholder="Masukkan deskripsi"
+                    />
+                    {error('description')}
                 </div>
-              </div>
-              {/* Recurrence Count */}
-              <div className="w-full">
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                  Jumlah Pengulangan
-                </label>
-                <Input
-                  type="number"
-                  min="1"
-                  value={form.reccurence_group.reccurence_count}
-                  onChange={(e) => setForm({
-                    ...form,
-                    reccurence_group: {
-                      ...form.reccurence_group,
-                      reccurence_count: Math.max(1, parseInt(e.target.value) || 1)
+                <div>
+                    <label
+                        htmlFor="appointment_date"
+                        className="mb-1 block text-sm font-medium"
+                    >
+                        Start Date <span className="text-red-500">*</span>
+                    </label>
+                    <Input
+                        id="appointment_date"
+                        name="appointment_date"
+                        type="date"
+                        min="1000-01-01"
+                        max="9999-12-31"
+                        value={draft.appointment_date}
+                        onChange={(event) =>
+                            set('appointment_date', event.target.value)
+                        }
+                        required
+                        className="cursor-pointer"
+                    />
+                    {error('appointment_date')}
+                    <div className="my-2 flex flex-wrap items-center gap-5">
+                        <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+                            <Input
+                                type="checkbox"
+                                checked={draft.includeTime}
+                                onChange={(event) =>
+                                    set('includeTime', event.target.checked)
+                                }
+                                className="text-primary focus:ring-primary size-3.5 cursor-pointer rounded border-gray-300"
+                            />
+                            Include Time
+                        </label>
+                        {!appointment && (
+                            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+                                <Input
+                                    type="checkbox"
+                                    checked={draft.recurrence_enabled}
+                                    onChange={(event) =>
+                                        set(
+                                            'recurrence_enabled',
+                                            event.target.checked,
+                                        )
+                                    }
+                                    className="text-primary focus:ring-primary size-3.5 cursor-pointer rounded border-gray-300"
+                                />
+                                Repeat Appointment
+                            </label>
+                        )}
+                    </div>
+                </div>
+                {draft.includeTime && (
+                    <div>
+                        <label
+                            htmlFor="start_time"
+                            className="mb-1 block text-sm font-medium"
+                        >
+                            Start Time
+                        </label>
+                        <Input
+                            id="start_time"
+                            name="start_time"
+                            type="time"
+                            step="1"
+                            value={draft.start_time}
+                            onChange={(event) =>
+                                set('start_time', event.target.value)
+                            }
+                            required
+                            className="cursor-pointer"
+                        />
+                        {error('start_time')}
+                    </div>
+                )}
+                {!appointment && draft.recurrence_enabled && (
+                    <div className="bg-muted mt-3 space-y-3 rounded-lg border p-3.5">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                                <label
+                                    htmlFor="recurrence_interval"
+                                    className="text-muted-foreground mb-1 block text-xs font-medium"
+                                >
+                                    Ulangi Setiap
+                                </label>
+                                <Input
+                                    id="recurrence_interval"
+                                    type="number"
+                                    min={1}
+                                    max={30}
+                                    value={draft.recurrence_interval}
+                                    onChange={(event) =>
+                                        set(
+                                            'recurrence_interval',
+                                            Number(event.target.value),
+                                        )
+                                    }
+                                />
+                                {error('recurrence_interval')}
+                            </div>
+                            <div>
+                                <label className="text-muted-foreground mb-1 block text-xs font-medium">
+                                    Satuan Waktu
+                                </label>
+                                <Select
+                                    value={draft.recurrence_unit}
+                                    onValueChange={(value) =>
+                                        set(
+                                            'recurrence_unit',
+                                            value as AppointmentRecurrenceUnit,
+                                        )
+                                    }
+                                >
+                                    <SelectTrigger className="h-12 w-full cursor-pointer bg-white capitalize">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {(
+                                            ['day', 'week', 'month'] as const
+                                        ).map((unit) => (
+                                            <SelectItem key={unit} value={unit}>
+                                                {unit}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                {error('recurrence_unit')}
+                            </div>
+                        </div>
+                        <div>
+                            <label
+                                htmlFor="recurrence_count"
+                                className="text-muted-foreground mb-1 block text-xs font-medium"
+                            >
+                                Jumlah Pengulangan (termasuk tanggal awal)
+                            </label>
+                            <Input
+                                id="recurrence_count"
+                                type="number"
+                                min={2}
+                                max={30}
+                                value={draft.recurrence_count}
+                                onChange={(event) =>
+                                    set(
+                                        'recurrence_count',
+                                        Number(event.target.value),
+                                    )
+                                }
+                            />
+                            {error('recurrence_count')}
+                        </div>
+                    </div>
+                )}
+                {appointment && (
+                    <p className="bg-muted text-muted-foreground rounded-lg border p-3.5 text-xs">
+                        {group
+                            ? `Recurrence tetap: anchor ${group.anchor_date}, setiap ${group.recurrence_interval} ${group.recurrence_unit}; ${group.surviving_count} tersisa dari ${group.requested_count}. Edit hanya occurrence ini.`
+                            : 'Appointment tunggal; recurrence tidak dapat diubah.'}
+                    </p>
+                )}
+                <div>
+                    <label className="mb-1 block text-sm font-medium">
+                        Reminder
+                    </label>
+                    <Select
+                        value={draft.reminder_preset}
+                        onValueChange={(value) =>
+                            set('reminder_preset', value as AppointmentReminder)
+                        }
+                    >
+                        <SelectTrigger className="hover:border-accent w-full cursor-pointer capitalize">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {!reminders.includes(draft.reminder_preset) && (
+                                <SelectItem value={draft.reminder_preset}>
+                                    {draft.reminder_preset} (pilih pengingat
+                                    yang sesuai)
+                                </SelectItem>
+                            )}
+                            {reminders.map((value) => (
+                                <SelectItem key={value} value={value}>
+                                    {value.replaceAll('_', ' ')}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    {error('reminder_preset')}
+                    {!reminders.includes(draft.reminder_preset) && (
+                        <p role="alert" className="text-destructive text-xs">
+                            Pilih pengingat yang sesuai dengan mode waktu.
+                        </p>
+                    )}
+                    <div
+                        className="text-muted-foreground mt-2 space-y-1 text-xs"
+                        aria-live="polite"
+                    >
+                        <p>
+                            Perkiraan pengingat (Asia/Jakarta); hasil server
+                            setelah simpan menjadi acuan.
+                        </p>
+                        {preview
+                            .filter((item) => item.due_at !== null)
+                            .map((item) => (
+                                <p key={item.sequence}>
+                                    {item.sequence}. {item.appointment_date}:{' '}
+                                    {item.due_at?.replace('T', ' ')}
+                                    {item.expired
+                                        ? ' — waktu pengingat sudah lewat'
+                                        : !item.eligible
+                                          ? ' — tidak aktif'
+                                          : ''}
+                                </p>
+                            ))}
+                    </div>
+                </div>
+                <div>
+                    <label
+                        htmlFor="duration"
+                        className="mb-1 block text-sm font-medium"
+                    >
+                        Duration (minutes)
+                    </label>
+                    <Input
+                        id="duration"
+                        name="duration"
+                        type="number"
+                        min={1}
+                        max={1440}
+                        disabled={!draft.includeTime}
+                        value={draft.duration}
+                        onChange={(event) =>
+                            set('duration', event.target.value)
+                        }
+                        placeholder="Masukkan durasi appointment"
+                    />
+                    {error('duration')}
+                </div>
+                <div>
+                    <label className="mb-1 block text-sm font-medium">
+                        Status
+                    </label>
+                    <Input
+                        readOnly
+                        value={
+                            appointment?.effective_status ??
+                            'Ditentukan server dari jadwal'
+                        }
+                    />
+                </div>
+                <div>
+                    <label
+                        htmlFor="location"
+                        className="mb-1 block text-sm font-medium"
+                    >
+                        Location <span className="text-red-500">*</span>
+                    </label>
+                    <Input
+                        id="location"
+                        name="location"
+                        required
+                        maxLength={255}
+                        value={draft.location}
+                        onChange={(event) =>
+                            set('location', event.target.value)
+                        }
+                        placeholder="Masukkan lokasi"
+                    />
+                    {error('location')}
+                </div>
+                <div>
+                    <label
+                        htmlFor="wedding_vendor_id"
+                        className="mb-1 block text-sm font-medium"
+                    >
+                        Wedding Vendor (opsional)
+                    </label>
+                    <Input
+                        aria-label="Cari Wedding Vendor"
+                        value={vendorSearch}
+                        onChange={(event) =>
+                            setVendorSearch(event.target.value)
+                        }
+                        placeholder="Cari Wedding Vendor"
+                    />
+                    <select
+                        id="wedding_vendor_id"
+                        className="border-input bg-card mt-2 w-full rounded-md border p-2 text-sm"
+                        value={draft.wedding_vendor_id ?? ''}
+                        onChange={(event) =>
+                            set(
+                                'wedding_vendor_id',
+                                event.target.value === ''
+                                    ? null
+                                    : resourceId(event.target.value),
+                            )
+                        }
+                    >
+                        <option value="">Tanpa Wedding Vendor</option>
+                        {draft.wedding_vendor_id &&
+                            !vendors?.data.some(
+                                (vendor) =>
+                                    vendor.id === draft.wedding_vendor_id,
+                            ) && (
+                                <option value={draft.wedding_vendor_id}>
+                                    {appointment?.vendor?.id ===
+                                    draft.wedding_vendor_id
+                                        ? appointment.vendor.vendor_name
+                                        : 'Wedding Vendor terpilih'}
+                                </option>
+                            )}
+                        {vendors?.data.map((vendor) => (
+                            <option key={vendor.id} value={vendor.id}>
+                                {vendor.vendor_name}
+                            </option>
+                        ))}
+                    </select>
+                    {error('wedding_vendor_id')}
+                    {vendorLoading && (
+                        <p
+                            role="status"
+                            className="text-muted-foreground text-xs"
+                        >
+                            Memuat Wedding Vendor…
+                        </p>
+                    )}
+                    {vendorError && <p role="alert">{vendorError}</p>}
+                    <div className="mt-2 flex gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={
+                                vendorLoading ||
+                                !vendors ||
+                                vendors.meta.current_page <= 1
+                            }
+                            onClick={() =>
+                                lookup((vendors?.meta.current_page ?? 1) - 1)
+                            }
+                        >
+                            Sebelumnya
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={
+                                vendorLoading ||
+                                !vendors ||
+                                vendors.meta.current_page >=
+                                    vendors.meta.last_page
+                            }
+                            onClick={() =>
+                                lookup((vendors?.meta.current_page ?? 1) + 1)
+                            }
+                        >
+                            Berikutnya
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => lookup()}
+                        >
+                            Muat ulang Vendor
+                        </Button>
+                    </div>
+                </div>
+            </fieldset>
+            {error('appointment')}
+            <div className="border-border flex flex-wrap justify-end gap-2 border-t pt-4">
+                {appointment?.permissions.cancel &&
+                    appointment.effective_status !== 'cancelled' && (
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={pending || unknown}
+                            onClick={() => mutate(true)}
+                        >
+                            Cancel Appointment
+                        </Button>
+                    )}
+                <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={controls.close}
+                >
+                    Tutup
+                </Button>
+                <Button
+                    type="submit"
+                    disabled={
+                        pending ||
+                        unknown ||
+                        (appointment
+                            ? !appointment.permissions.update || !dirty
+                            : !management.permissions.create)
                     }
-                  })}
-                  placeholder="1"
-                />
-              </div>
+                >
+                    {pending ? 'Menyimpan…' : 'Submit'}
+                </Button>
             </div>
-            {/* Reccurence Preview */}
-            <div className="p-2.5 gap-2 flex items-center text-xs text-muted-foreground bg-background/80 rounded border border-dashed">
-              <span className="w-2 h-2 rounded-full bg-primary inline-block shrink-0" />
-              <span>{getRecurrenceSummary()}</span>
-            </div>
-          </div>
-        )}
-      </div>
-      {/* Reminder preset */}
-      <div>
-        <label htmlFor="reminder_preset" className="block text-sm font-medium mb-1">
-          Reminder
-        </label>
-        <Select
-          name="reminder_preset"
-          value={form.reminder_preset || 'none'}
-          onValueChange={(value) => setForm({
-            ...form,
-            reminder_preset: value as AppointmentItem["reminder_preset"]
-          })}
-        >
-          <SelectTrigger className="w-full hover:border-accent capitalize cursor-pointer">
-            <SelectValue placeholder="Pilih Reminder" />
-          </SelectTrigger>
-          <SelectContent className="capitalize">
-            {getReminderOptions(includeTime).map((option) => (
-              <SelectItem key={option} value={option}>
-                {option}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      {/* Duration */}
-      <div>
-        <label htmlFor="duration" className="block text-sm font-medium mb-1">
-          Duration (minutes)
-        </label>
-        <Input
-          id="duration"
-          name="duration"
-          type="text"
-          value={form.duration ? form.duration.toLocaleString('id-ID') : ''}
-          onChange={(e) => setForm({
-            ...form,
-            duration: handleNumericFormatChange(e.target.value)
-          })}
-          placeholder="Masukkan durasi appointment"
-        />
-      </div>
-      {/* Status */}
-      <div>
-        <label htmlFor="status" className="block text-sm font-medium mb-1">
-          Status <span className="text-red-500">*</span>
-        </label>
-        <Select
-          name="status"
-          value={form.status}
-          onValueChange={(value) => setForm({
-            ...form,
-            status: value as AppointmentItem["status"]
-          })}
-        >
-          <SelectTrigger className="w-full hover:border-accent capitalize cursor-pointer">
-            <SelectValue placeholder="Pilih status" />
-          </SelectTrigger>
-          <SelectContent className="capitalize">
-            {appointmentStatus.filter((s) => s !== "finished").map((status) => (
-              <SelectItem key={status} value={status}>
-                {status}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      {/* Location */}
-      <div>
-        <label htmlFor="location" className="block text-sm font-medium mb-1">
-          Location
-        </label>
-        <Input
-          id="location"
-          name="location"
-          type="text"
-          value={form.location}
-          onChange={(e) => setForm({ ...form, location: e.target.value })}
-          placeholder="Masukkan lokasi appointment Anda"
-        />
-      </div>
-      {/* Action buttons */}
-      <div className="gap-3 flex flex-col sm:flex-row justify-start pt-2">
-        <Button variant="outline" type="button" onClick={close} className="hover:text-accent">
-          Cancel
-        </Button>
-        <Button type="submit">Submit</Button>
-      </div>
-    </Form>
-  );
+        </form>
+    );
 }

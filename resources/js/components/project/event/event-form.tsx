@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Form } from "@inertiajs/react";
 import { EventItem } from "@/types/project/event";
-import { appointmentStatus } from "@/types/project/appointment";
+import { eventFormStatuses } from "@/types/project/event";
 
 type EventFormProps = {
   close: () => void;
@@ -174,7 +174,7 @@ export default function EventForm({
             <SelectValue placeholder="Pilih status" />
           </SelectTrigger>
           <SelectContent className="capitalize">
-            {appointmentStatus.filter((status) => status !== "finished").map((status) => (
+            {eventFormStatuses.filter((status) => status !== "finished").map((status) => (
               <SelectItem key={status} value={status}>
                 {status}
               </SelectItem>

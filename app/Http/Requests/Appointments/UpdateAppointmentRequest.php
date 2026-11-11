@@ -16,7 +16,13 @@ class UpdateAppointmentRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $this->replace($this->normalizeAppointmentInput($this->all()));
+        $this->replace($this->normalizeAppointmentInput($this->validationData()));
+    }
+
+    /** @return array<string, mixed> */
+    public function validationData(): array
+    {
+        return $this->isJson() ? $this->json()->all() : $this->request->all();
     }
 
     /** @return array<string, mixed> */

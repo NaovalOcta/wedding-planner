@@ -15,10 +15,10 @@ class SerializeAppointmentData
         $date = $appointment->appointment_date->format('Y-m-d');
         $vendor = $appointment->weddingVendor;
 
-        return ['id' => $appointment->id, 'title' => $appointment->title, 'description' => $appointment->description, 'location' => $appointment->location,
+        return ['created_at' => $appointment->created_at?->toISOString(), 'updated_at' => $appointment->updated_at?->toISOString(), 'id' => (string) $appointment->getRawOriginal('id'), 'title' => $appointment->title, 'description' => $appointment->description, 'location' => $appointment->location,
             'appointment_date' => $date, 'start_time' => $appointment->start_time, 'duration' => $appointment->duration,
-            'kind' => $appointment->recurrence_group_id === null ? 'standalone' : 'recurring', 'recurrence_group_id' => $appointment->recurrence_group_id, 'recurrence_sequence' => $appointment->recurrence_sequence,
-            'vendor' => $vendor !== null && $vendor->wedding_id === $appointment->wedding_id ? ['id' => $vendor->id, 'vendor_name' => $vendor->vendor_name] : null,
+            'kind' => $appointment->recurrence_group_id === null ? 'standalone' : 'recurring', 'recurrence_group_id' => $appointment->recurrence_group_id === null ? null : (string) $appointment->getRawOriginal('recurrence_group_id'), 'recurrence_sequence' => $appointment->recurrence_sequence,
+            'vendor' => $vendor !== null && $vendor->wedding_id === $appointment->wedding_id ? ['id' => (string) $vendor->getRawOriginal('id'), 'vendor_name' => $vendor->vendor_name] : null,
             'effective_status' => $this->status->handle($this->period->handle($date, $appointment->start_time, $appointment->duration), $appointment->is_cancelled, $now)->value,
             'reminder_preset' => $appointment->reminder_preset->value, 'reminder' => $this->reminder->handle($date, $appointment->start_time, $appointment->reminder_preset, $appointment->is_cancelled, $now)];
     }

@@ -8,7 +8,24 @@ use App\Models\WeddingVendor;
 use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
 
+test('mutation table query context stays separate from allowlisted appointment body', function () {
+    [$user, $wedding] = appointmentContext();
+    $query = ['wedding' => $wedding, 'q' => 'Consultation', 'status' => 'upcoming', 'sort' => 'title', 'direction' => 'desc'];
+    $response = $this->actingAs($user)->post(route('weddings.appointments.store', $query), appointmentInput());
+    $response->assertSessionHasNoErrors();
+    $response->assertRedirect(route('weddings.appointments.show', [...$query, 'appointment' => Appointment::query()->sole()]));
+    $appointment = Appointment::query()->sole();
+    $this->patch(route('weddings.appointments.update', [...$query, 'appointment' => $appointment]), ['title' => 'Updated'])
+        ->assertRedirect(route('weddings.appointments.show', [...$query, 'appointment' => $appointment]));
+    $this->assertDatabaseHas('appointments', ['id' => $appointment->id, 'title' => 'Updated']);
+    $this->postJson(route('weddings.appointments.store', $query), appointmentInput(['status' => 'upcoming']))->assertUnprocessable()->assertJsonValidationErrors('status');
+});
+
 require_once __DIR__.'/../../Fixtures/AppointmentContext.php';
+
+beforeEach(function () {
+    $this->withoutVite();
+});
 
 test('HTTP standalone CRUD exposes authorized deletion reference and server reminder metadata', function () {
     [$user,$wedding] = appointmentContext();
@@ -32,7 +49,7 @@ test('recurrence store returns all occurrence assessments and explicit group del
     $group = RecurrenceGroup::query()->sole();
     $child = $group->appointments()->orderBy('id')->firstOrFail();
     $response->assertRedirect(route('weddings.recurrence-groups.show', [$wedding, $group]))->assertInertiaFlash('appointment_reminders.0.expired', true)->assertInertiaFlash('appointment_reminders.1.expired', false);
-    $this->get(route('weddings.appointments.show', [$wedding, $child]))->assertInertia(fn (Assert $p) => $p->component('appointments/show', false)->where('appointment.kind', 'recurring')->where('appointment.recurrence_group_id', $group->id)->where('appointment.permissions.delete_individual', false)->where('appointment.permissions.delete_group', true));
+    $this->get(route('weddings.appointments.show', [$wedding, $child]))->assertInertia(fn (Assert $p) => $p->component('appointments/show', false)->where('appointment.kind', 'recurring')->where('appointment.recurrence_group_id', (string) $group->id)->where('appointment.permissions.delete_individual', false)->where('appointment.permissions.delete_group', true));
     $this->deleteJson(route('weddings.appointments.destroy', [$wedding, $child]))->assertUnprocessable()->assertJsonValidationErrors('appointment');
     $this->get(route('weddings.recurrence-groups.show', [$wedding, $group]))->assertInertia(fn (Assert $p) => $p->component('appointments/group-show', false)->has('group.occurrences', 3)->where('group.requested_count', 3));
     $this->get(route('weddings.appointments.index', $wedding))->assertInertia(fn (Assert $p) => $p->component('appointments/index', false)->where('appointments.meta.total', 1)->has('appointments.data', 1));
@@ -99,5 +116,5 @@ test('following History pagination preserves classification and page size', func
     Appointment::factory()->count(31)->for($wedding)->create(['appointment_date' => '2020-01-01']);
     $response = $this->actingAs($user)->get(route('weddings.appointments.index', ['wedding' => $wedding, 'classification' => 'history', 'per_page' => 30]));
     $next = collect($response->viewData('page')['props']['appointments']['links'])->last()['url'];
-    $this->get($next)->assertInertia(fn (Assert $p) => $p->component('appointments/index',false)->where('appointments.meta.total',31)->where('appointments.meta.per_page',30)->has('appointments.data',1)->where('filters.classification','history'));
+    $this->get($next)->assertInertia(fn (Assert $p) => $p->component('appointments/index', false)->where('appointments.meta.total', 31)->where('appointments.meta.per_page', 30)->has('appointments.data', 1)->where('filters.classification', 'history'));
 });

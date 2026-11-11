@@ -2,6 +2,7 @@
 
 namespace App\Actions\Appointments;
 
+use App\Concerns\AppointmentQueryRules;
 use App\Models\Appointment;
 use App\Models\RecurrenceGroup;
 use App\Models\User;
@@ -12,54 +13,55 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 
 class ListAppointmentCards
 {
-    public function __construct(private SerializeAppointmentData $serialize) {}
+    use AppointmentQueryRules;
+
+    public function __construct(private SerializeAppointmentData $serialize, private BuildAppointmentReadQuery $read) {}
 
     /** @param array<string, mixed> $filters
      * @return LengthAwarePaginator<int, array<string, mixed>>
      */
-    public function handle(User $user, Wedding $wedding, array $filters): LengthAwarePaginator
+    public function handle(User $user, Wedding $wedding, array $filters, ?CarbonImmutable $now = null): LengthAwarePaginator
     {
         $wedding = Wedding::query()->findOrFail($wedding->id);
         Gate::forUser($user)->authorize('viewAny', [Appointment::class, $wedding]);
-        $filters = Validator::make($filters, ['classification' => ['sometimes', Rule::in(['active', 'history'])], 'page' => ['sometimes', 'integer', 'between:1,1000000'], 'per_page' => ['sometimes', 'integer', Rule::in([15, 30, 50, 100])]])->validate();
-        $now = CarbonImmutable::now('Asia/Jakarta');
-        $instantDate = $now->format('Y-m-d');
-        $instantTime = $now->format('H:i:s.u');
-        $periods = DB::table('appointments as a')->where('a.wedding_id', $wedding->id)
-            ->where(function (Builder $query): void {
-                $query->where(fn (Builder $q) => $q->whereNull('a.recurrence_group_id')->whereNull('a.recurrence_sequence'))
-                    ->orWhereExists(function (Builder $groups): void {
-                        $groups->selectRaw('1')->from('recurrence_groups as g')->whereColumn('g.id', 'a.recurrence_group_id')->whereColumn('g.wedding_id', 'a.wedding_id')
-                            ->whereBetween('a.recurrence_sequence', [1, 30])->whereColumn('a.recurrence_sequence', '<=', 'g.recurrence_count')
-                            ->whereNotExists(fn (Builder $foreign) => $foreign->selectRaw('1')->from('appointments as f')->whereColumn('f.recurrence_group_id', 'g.id')->whereColumn('f.wedding_id', '!=', 'g.wedding_id'));
-                    });
-            })
-            ->select('a.*')->selectRaw('TO_DAYS(appointment_date) * 86400 + COALESCE(TIME_TO_SEC(start_time), 0) AS effective_start')
-            ->selectRaw('CASE WHEN start_time IS NULL OR duration IS NULL THEN (TO_DAYS(appointment_date) + 1) * 86400 ELSE TO_DAYS(appointment_date) * 86400 + TIME_TO_SEC(start_time) + duration * 60 END AS effective_end')
-            ->selectRaw("CASE WHEN recurrence_group_id IS NULL THEN 'standalone' ELSE 'recurring' END AS kind, COALESCE(recurrence_group_id,id) AS unit_id");
-        $priorities = DB::query()->fromSub($periods, 'p')->select('p.*')->selectRaw('CASE WHEN is_cancelled = 0 AND effective_end > (TO_DAYS(?) * 86400 + TIME_TO_SEC(?)) THEN CASE WHEN effective_start <= (TO_DAYS(?) * 86400 + TIME_TO_SEC(?)) THEN 0 ELSE 1 END ELSE 2 END AS priority', [$instantDate, $instantTime, $instantDate, $instantTime]);
+        $filters = $this->appointmentFilters($filters);
+        $now ??= CarbonImmutable::now('Asia/Jakarta');
+        $priorities = $this->read->handle($wedding, $now);
         $ranked = DB::query()->fromSub($priorities, 'r')->select('r.*')->selectRaw('ROW_NUMBER() OVER (PARTITION BY kind,unit_id ORDER BY priority ASC, CASE WHEN priority < 2 THEN effective_start END ASC, CASE WHEN priority = 2 THEN effective_start END DESC, recurrence_sequence ASC, id ASC) AS row_rank, COUNT(*) OVER (PARTITION BY kind,unit_id) AS surviving_count');
-        $history = ($filters['classification'] ?? 'active') === 'history';
-        $query = DB::query()->fromSub($ranked, 'cards')->where('row_rank', 1)->where('priority', $history ? '=' : '<', 2);
-        if ($history) {
-            $query->orderByDesc('effective_start');
-        } else {
-            $query->orderBy('priority')->orderBy('effective_start');
+        $history = $filters['classification'] === 'history';
+        $query = DB::query()->fromSub($ranked, 'cards')->select('cards.*')->where('row_rank', 1);
+        if ($filters['status'] === 'all') {
+            $query->where('priority', $history ? '=' : '<', 2);
         }
+        $hasMatch = $filters['q'] !== '' || $filters['status'] !== 'all';
+        if ($hasMatch) {
+            $match = DB::query()->fromSub(clone $priorities, 'candidate')->selectRaw('1')
+                ->whereColumn('candidate.kind', 'cards.kind')->whereColumn('candidate.unit_id', 'cards.unit_id');
+            $this->matching($match, $filters, 'candidate');
+            $query->whereExists($match);
+            $representativeMatch = DB::query()->fromSub(clone $priorities, 'representative')->selectRaw('1')->whereColumn('representative.id', 'cards.id');
+            $this->matching($representativeMatch, $filters, 'representative');
+            $query->selectRaw('EXISTS ('.$representativeMatch->toSql().') AS representative_matches', $representativeMatch->getBindings());
+        }
+        if ($filters['sort'] !== 'default') {
+            $column = ['title' => 'title', 'created_at' => 'created_at', 'appointment_date' => 'effective_start', 'duration' => 'duration'][$filters['sort']];
+            $query->orderByRaw($column.' IS NULL')->orderBy($column, $filters['direction']);
+        } elseif (! $history) {
+            $query->orderBy('priority');
+        }
+        $query->orderBy('effective_start', $history ? 'desc' : 'asc');
         $result = $query->orderBy('kind')->orderBy('unit_id')->paginate((int) ($filters['per_page'] ?? 15), ['*'], 'page', (int) ($filters['page'] ?? 1))->appends(Arr::except($filters, ['page']));
         $appointments = Appointment::query()->where('wedding_id', $wedding->id)->whereIn('id', $result->getCollection()->pluck('id'))->with('weddingVendor')->get()->keyBy('id');
         $canManage = $user->can('update', $wedding);
-        $result->setCollection($result->getCollection()->map(function (\stdClass $card) use ($appointments, $now, $canManage, $history): array {
+        $result->setCollection($result->getCollection()->map(function (\stdClass $card) use ($appointments, $now, $canManage, $hasMatch): array {
             $appointment = $appointments->get($card->id);
             abort_if($appointment === null, 404);
 
-            return ['key' => ($card->kind === 'standalone' ? 'appointment:' : 'group:').$card->unit_id, 'kind' => $card->kind, 'group_id' => $appointment->recurrence_group_id,
-                'classification' => $history ? 'history' : 'active', 'surviving_count' => (int) $card->surviving_count, 'representative' => $this->serialize->handle($appointment, $now),
+            return ['key' => ($card->kind === 'standalone' ? 'appointment:' : 'group:').$card->unit_id, 'kind' => $card->kind, 'group_id' => $appointment->recurrence_group_id === null ? null : (string) $appointment->getRawOriginal('recurrence_group_id'),
+                'classification' => $card->priority < 2 ? 'active' : 'history', 'match' => $hasMatch ? ['representative_matches' => (bool) $card->representative_matches] : null, 'surviving_count' => (int) $card->surviving_count, 'representative' => $this->serialize->handle($appointment, $now),
                 'permissions' => ['update' => $canManage, 'cancel' => $canManage, 'delete' => $canManage]];
         }));
 
@@ -67,11 +69,11 @@ class ListAppointmentCards
     }
 
     /** @return array<string, mixed> */
-    public function detail(User $user, Wedding $wedding, Appointment|RecurrenceGroup $entity): array
+    public function detail(User $user, Wedding $wedding, Appointment|RecurrenceGroup $entity, ?CarbonImmutable $now = null): array
     {
         $wedding = Wedding::query()->findOrFail($wedding->id);
         Gate::forUser($user)->authorize('view', $wedding);
-        $now = CarbonImmutable::now('Asia/Jakarta');
+        $now ??= CarbonImmutable::now('Asia/Jakarta');
         $canManage = $user->can('update', $wedding);
         if ($entity instanceof Appointment) {
             $appointment = $wedding->appointments()->with('weddingVendor')->findOrFail($entity->id);
@@ -86,7 +88,23 @@ class ListAppointmentCards
         abort_if($group->appointments()->where('wedding_id', '!=', $wedding->id)->exists(), 404);
         $children = $group->appointments()->where('wedding_id', $wedding->id)->orderBy('appointment_date')->orderBy('start_time')->orderBy('recurrence_sequence')->orderBy('id')->with('weddingVendor')->get();
 
-        return ['id' => $group->id, 'kind' => 'recurring', 'anchor_date' => $group->anchor_date->format('Y-m-d'), 'recurrence_interval' => $group->recurrence_interval, 'recurrence_unit' => $group->recurrence_unit->value, 'requested_count' => $group->recurrence_count, 'surviving_count' => $children->count(),
-            'occurrences' => $children->map(fn (Appointment $child): array => $this->serialize->handle($child,$now))->all(), 'permissions' => ['delete' => $canManage]];
+        return ['id' => (string) $group->getRawOriginal('id'), 'kind' => 'recurring', 'anchor_date' => $group->anchor_date->format('Y-m-d'), 'recurrence_interval' => $group->recurrence_interval, 'recurrence_unit' => $group->recurrence_unit->value, 'requested_count' => $group->recurrence_count, 'surviving_count' => $children->count(),
+            'occurrences' => $children->map(fn (Appointment $child): array => [...$this->serialize->handle($child, $now), 'permissions' => ['update' => $canManage, 'cancel' => $canManage, 'delete' => $canManage, 'delete_individual' => false, 'delete_group' => $canManage]])->all(), 'permissions' => ['delete' => $canManage]];
+    }
+
+    /** @param array<string, mixed> $filters */
+    private function matching(Builder $query, array $filters, string $alias): void
+    {
+        if ($filters['q'] !== '') {
+            $literal = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $filters['q']).'%';
+            $query->where(function (Builder $search) use ($literal, $alias): void {
+                foreach (['title', 'description', 'location'] as $column) {
+                    $search->orWhereRaw('LOWER('.$alias.'.'.$column.") LIKE LOWER(?) ESCAPE '!'", [$literal]);
+                }
+            });
+        }
+        if ($filters['status'] !== 'all') {
+            $query->where($alias.'.effective_status', $filters['status']);
+        }
     }
 }

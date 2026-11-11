@@ -2,17 +2,19 @@
 
 namespace App\Http\Requests\Appointments;
 
+use App\Concerns\AppointmentQueryRules;
 use App\Concerns\WeddingVendorQueryRules;
 use App\Models\Appointment;
 use App\Models\Wedding;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Arr;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class IndexAppointmentRequest extends FormRequest
 {
+    use AppointmentQueryRules;
     use WeddingVendorQueryRules;
 
     protected function prepareForValidation(): void
@@ -28,18 +30,26 @@ class IndexAppointmentRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return [...$this->vendorSelectorRules(), 'classification' => ['sometimes', Rule::in(['active', 'history'])], 'page' => ['sometimes', 'integer', 'between:1,1000000'], 'per_page' => ['sometimes', 'integer', Rule::in([15, 30, 50, 100])]];
+        return [...$this->vendorSelectorRules(), ...$this->appointmentQueryRules()];
     }
 
     /** @return array<string, mixed> */
     public function filters(): array
     {
-        return [...['classification' => 'active', 'page' => 1, 'per_page' => 15], ...$this->validated()];
+        return $this->appointmentFilters($this->validated());
+    }
+
+    protected function passedValidation(): void
+    {
+        if (($this->validated()['status'] ?? 'all') !== 'all' && $this->query->has('classification')) {
+            $query = Arr::except($this->query(), ['classification', 'page']);
+            throw new HttpResponseException(redirect()->to($this->url().($query === [] ? '' : '?'.http_build_query($query))));
+        }
     }
 
     protected function failedValidation(Validator $validator): void
     {
-        $valid = Arr::except($this->only(['classification', 'page', 'per_page', 'vendor_q', 'vendor_page', 'vendor_per_page']), array_keys($validator->errors()->messages()));
-        throw (new ValidationException($validator))->redirectTo(route('weddings.appointments.index', ['wedding' => $this->route('wedding'), ...$valid]));
+        $valid = Arr::except($this->only([...array_keys($this->rules())]), array_keys($validator->errors()->messages()));
+        throw (new ValidationException($validator))->redirectTo($this->url().($valid === [] ? '' : '?'.http_build_query($valid)));
     }
 }

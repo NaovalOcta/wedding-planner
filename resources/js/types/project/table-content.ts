@@ -1,6 +1,5 @@
 import { BudgetDTO } from './budget';
 import { WeddingVendorDTO } from './vendor';
-import { AppointmentItem } from './appointment';
 import { GuestItem } from './guest';
 import { EventItem } from './event';
 import { RsvpItem } from './rsvp';
@@ -48,17 +47,8 @@ export type SingleVendorTableContentProps = {
     toggleSelect: (vendorId: string) => void;
 };
 
-export type AppointmentTableContentProps = {
-    appointments: AppointmentItem[];
-    selectedIds: number[];
-    toggleSelect: (appointmentId: number) => void;
-};
-
-export type SingleAppointmentTableContentProps = {
-    appointment: AppointmentItem;
-    selectedIds: number[];
-    toggleSelect: (appointmentId: number) => void;
-};
+export type AppointmentTableContentProps =
+    import('@/components/project/appointment/table').AppointmentTableProps;
 
 export type GuestTableContentProps = {
     guests: GuestItem[];

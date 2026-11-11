@@ -1,3 +1,4 @@
+import { index as appointmentIndex } from '@/actions/App/Http/Controllers/AppointmentController';
 import { index as budgetIndex } from '@/actions/App/Http/Controllers/BudgetController';
 import { index as vendorIndex } from '@/actions/App/Http/Controllers/WeddingVendorController';
 import { Link, usePage } from '@inertiajs/react';
@@ -94,7 +95,8 @@ export function AppSidebar() {
                 },
                 {
                     title: 'Appointment',
-                    disabled: true,
+                    href: budgetWeddingId ? appointmentIndex.url({ wedding: budgetWeddingId }) : undefined,
+                    disabled: !budgetWeddingId,
                     icon: CalendarClock,
                     isActive: url.includes('appointment'),
                 },

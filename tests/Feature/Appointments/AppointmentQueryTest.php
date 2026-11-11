@@ -18,10 +18,10 @@ test('cards select ongoing then nearest upcoming from actual schedules and pagin
     $future = Appointment::factory()->inGroup($group, 3)->create(['appointment_date' => '2027-01-16']);
     Appointment::factory()->count(16)->for($wedding)->create(['appointment_date' => '2027-02-01']);
     $list = app(ListAppointmentCards::class)->handle($user, $wedding, []);
-    expect($list->total())->toBe(17)->and($list->count())->toBe(15)->and($list->items()[0]['representative']['id'])->toBe($ongoing->id)->and($list->items()[0]['surviving_count'])->toBe(3);
+    expect($list->total())->toBe(17)->and($list->count())->toBe(15)->and($list->items()[0]['representative']['id'])->toBe((string) $ongoing->id)->and($list->items()[0]['surviving_count'])->toBe(3);
     app(UpdateAppointment::class)->handle($user, $ongoing, ['appointment_date' => '2027-03-01']);
     $list = app(ListAppointmentCards::class)->handle($user, $wedding, []);
-    expect($list->items()[0]['representative']['id'])->toBe($future->id);
+    expect($list->items()[0]['representative']['id'])->toBe((string) $future->id);
     $second = app(ListAppointmentCards::class)->handle($user, $wedding, ['page' => 2]);
     expect($second->total())->toBe(17)->and($second->count())->toBe(2);
 });
@@ -34,7 +34,7 @@ test('all terminal group is history and a single survivor retains group identity
     Appointment::factory()->for($wedding)->create(['appointment_date' => '2020-01-01']);
     expect(app(ListAppointmentCards::class)->handle($user, $wedding, [])->total())->toBe(0);
     $history = app(ListAppointmentCards::class)->handle($user, $wedding, ['classification' => 'history']);
-    expect($history->total())->toBe(2)->and($history->items()[0]['kind'])->toBe('recurring')->and($history->items()[0]['representative']['id'])->toBe($child->id)->and($history->items()[0]['group_id'])->toBe($group->id);
+    expect($history->total())->toBe(2)->and($history->items()[0]['kind'])->toBe('recurring')->and($history->items()[0]['representative']['id'])->toBe((string) $child->id)->and($history->items()[0]['group_id'])->toBe((string) $group->id);
 });
 
 test('pagination ordering is deterministic and out of range pages preserve card total', function () {
@@ -44,8 +44,8 @@ test('pagination ordering is deterministic and out of range pages preserve card 
     $list = app(ListAppointmentCards::class);
     $first = $list->handle($user, $wedding, []);
     $second = $list->handle($user, $wedding, ['page' => 2]);
-    expect(array_column(array_column($first->items(), 'representative'), 'id'))->toBe($rows->take(15)->modelKeys());
-    expect($second->items()[0]['representative']['id'])->toBe($rows->last()->id);
+    expect(array_column(array_column($first->items(), 'representative'), 'id'))->toBe($rows->take(15)->map(fn ($row) => (string) $row->id)->all());
+    expect($second->items()[0]['representative']['id'])->toBe((string) $rows->last()->id);
     $empty = $list->handle($user, $wedding, ['page' => 999]);
     expect($empty->total())->toBe(16)->and($empty->count())->toBe(0);
 });
