@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Auth\AuthenticationEntryContext;
 use App\Actions\Auth\DetermineAuthenticatedDestination;
+use App\Actions\Guests\ManageGuestInvitation;
 use App\Actions\Weddings\CompleteWeddingOnboarding;
 use App\Actions\Weddings\CreateWedding;
 use App\Actions\Weddings\ListAccessibleWeddings;
@@ -79,7 +80,7 @@ class WeddingController extends Controller
      */
     public function update(UpdateWeddingRequest $request, Wedding $wedding, UpdateWedding $updateWedding): RedirectResponse
     {
-        $updateWedding->handle($wedding, $request->weddingData());
+        $updateWedding->handle($request->user(), $wedding, $request->weddingData());
 
         return to_route('weddings.show', $wedding);
     }
@@ -87,7 +88,7 @@ class WeddingController extends Controller
     /**
      * Render the existing Wedding Project entry component for an authorized member.
      */
-    public function show(Request $request, Wedding $wedding, AuthenticationEntryContext $context): Response|RedirectResponse
+    public function show(Request $request, Wedding $wedding, AuthenticationEntryContext $context, ManageGuestInvitation $guestInvitation): Response|RedirectResponse
     {
         Gate::authorize('view', $wedding);
 
@@ -107,7 +108,7 @@ class WeddingController extends Controller
 
         $request->attributes->set(ResolveNavigationContext::class, $wedding);
 
-        return Inertia::render('project/dashboard');
+        return Inertia::render('project/dashboard', $role === 'owner' ? ['guestInvitation' => $guestInvitation->metadata($request->user(), $wedding)] : []);
     }
 
     public function editOnboarding(Request $request, Wedding $wedding, AuthenticationEntryContext $context): Response
@@ -175,10 +176,10 @@ class WeddingController extends Controller
         ]);
     }
 
-    public function invitedShow(Request $request, Wedding $wedding, ResolveWeddingMembership $resolveWeddingMembership, AuthenticationEntryContext $context): Response|RedirectResponse
+    public function invitedShow(Request $request, Wedding $wedding, ResolveWeddingMembership $resolveWeddingMembership, AuthenticationEntryContext $context, ManageGuestInvitation $guestInvitation): Response|RedirectResponse
     {
         abort_unless($resolveWeddingMembership->handle($request->user(), $wedding)?->role === 'member', 403);
 
-        return $this->show($request, $wedding, $context);
+        return $this->show($request, $wedding, $context, $guestInvitation);
     }
 }

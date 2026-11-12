@@ -9,6 +9,11 @@ use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\ChecklistBulkDeletionController;
 use App\Http\Controllers\ChecklistController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\GuestInvitationController;
+use App\Http\Controllers\GuestManagementController;
+use App\Http\Controllers\GuestPhoneChallengeController;
+use App\Http\Controllers\GuestRsvpDeadlineController;
+use App\Http\Controllers\PublicGuestRsvpController;
 use App\Http\Controllers\RecurrenceGroupController;
 use App\Http\Controllers\RedeemWeddingInvitationController;
 use App\Http\Controllers\TaskBulkDeletionController;
@@ -17,10 +22,22 @@ use App\Http\Controllers\WeddingController;
 use App\Http\Controllers\WeddingInvitationController;
 use App\Http\Controllers\WeddingMembershipController;
 use App\Http\Controllers\WeddingVendorController;
+use App\Http\Middleware\GuestRsvpWeb;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login.owner'))->name('auth.login');
 Route::get('/member-login', fn () => redirect()->route('login.member'))->name('auth.member_login');
+
+Route::middleware(GuestRsvpWeb::class)->group(function (): void {
+    Route::get('guest-invitations/{token}', [PublicGuestRsvpController::class, 'enter'])->block(180, 10)->name('guest-invitations.show');
+    Route::get('guest-rsvp', [PublicGuestRsvpController::class, 'show'])->block(180, 10)->name('guest-rsvp.show');
+    Route::get('guest-rsvp/response', [PublicGuestRsvpController::class, 'own'])->block(180, 10)->name('guest-rsvp.own');
+    Route::post('guest-rsvp/challenges', [GuestPhoneChallengeController::class, 'store'])->block(180, 10)->name('guest-phone-challenges.store');
+    Route::post('guest-rsvp/challenges/verify', [GuestPhoneChallengeController::class, 'verify'])->block(180, 10)->name('guest-phone-challenges.verify');
+    Route::post('guest-rsvp/response', [PublicGuestRsvpController::class, 'store'])->block(180, 10)->name('guest-rsvp.store');
+    Route::post('guest-rsvp/reconfirm', [PublicGuestRsvpController::class, 'reconfirm'])->block(180, 10)->name('guest-rsvp.reconfirm');
+    Route::patch('guest-rsvp/response', [PublicGuestRsvpController::class, 'update'])->block(180, 10)->name('guest-rsvp.update');
+});
 
 Route::middleware('guest:web')->group(function () {
     Route::get('login/owner', [LoginEntryController::class, 'owner'])->name('login.owner');
@@ -28,6 +45,23 @@ Route::middleware('guest:web')->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::middleware(GuestRsvpWeb::class)->group(function (): void {
+        Route::post('weddings/{wedding}/guest-invitation', [GuestInvitationController::class, 'store'])->name('weddings.guest-invitation.store');
+        Route::post('weddings/{wedding}/guest-invitation/copy', [GuestInvitationController::class, 'copy'])->name('weddings.guest-invitation.copy');
+        Route::post('weddings/{wedding}/guest-invitation/regenerate', [GuestInvitationController::class, 'regenerate'])->name('weddings.guest-invitation.regenerate');
+        Route::patch('weddings/{wedding}/rsvp-deadline', [GuestRsvpDeadlineController::class, 'update'])->name('weddings.rsvp-deadline.update');
+    });
+    Route::middleware(GuestRsvpWeb::class)->scopeBindings()->group(function (): void {
+        Route::get('weddings/{wedding}/guests', [GuestManagementController::class, 'index'])->name('weddings.guests.index');
+        Route::patch('weddings/{wedding}/guest-capacity', [GuestManagementController::class, 'capacity'])->name('weddings.guests.capacity');
+        Route::get('weddings/{wedding}/guests/{guest}', [GuestManagementController::class, 'show'])->name('weddings.guests.show');
+        Route::patch('weddings/{wedding}/guests/{guest}/name', [GuestManagementController::class, 'name'])->name('weddings.guests.name');
+        Route::patch('weddings/{wedding}/guests/{guest}/rsvp', [GuestManagementController::class, 'override'])->name('weddings.guests.override');
+        Route::post('weddings/{wedding}/guests/{guest}/removal-preview', [GuestManagementController::class, 'preview'])->name('weddings.guests.preview');
+        Route::post('weddings/{wedding}/guests/{guest}/remove', [GuestManagementController::class, 'remove'])->name('weddings.guests.remove');
+        Route::post('weddings/{wedding}/guests/{guest}/restore', [GuestManagementController::class, 'restore'])->name('weddings.guests.restore');
+        Route::post('weddings/{wedding}/guests/{guest}/reconfirmation-grant', [GuestManagementController::class, 'reissue'])->name('weddings.guests.reissue');
+    });
     Route::inertia('/admin/manage-project', 'wedding_projects/manage-project')->name('admin.manage_project');
     Route::get('/admin/dashboard', [WeddingController::class, 'dashboard'])->name('dashboard');
     Route::redirect('/dashboard', '/admin/dashboard')->name('dashboard.compatibility');

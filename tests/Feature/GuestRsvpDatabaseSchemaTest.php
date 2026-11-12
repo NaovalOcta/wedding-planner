@@ -161,6 +161,8 @@ test('creates approved primary keys, foreign keys, referential actions, and rsvp
         ['rsvps', 'guest_id', 'guests', 'id', 'RESTRICT'],
     ]);
     expect($uniqueIndexes)->toBe([
+        ['guests', 'wedding_id'],
+        ['guests', 'phone_normalized'],
         ['rsvps', 'guest_id'],
     ]);
 });
@@ -230,7 +232,7 @@ test('rejects a second rsvp for the same guest', function () {
 
 test('does not add unapproved guest or rsvp columns', function () {
     $expectedColumns = [
-        'guests' => ['id', 'wedding_id', 'name', 'guest_group', 'relationship', 'notes', 'created_at', 'phone_number', 'email'],
+        'guests' => ['id', 'wedding_id', 'name', 'guest_group', 'relationship', 'notes', 'created_at', 'phone_number', 'email', 'phone_normalized', 'phone_verified_at', 'removed_at', 'removal_reason_code', 'moderation_version', 'requires_reconfirmation', 'reconfirmation_generation', 'reconfirmation_issued_at', 'reconfirmation_expires_at', 'reconfirmation_consumed_at'],
         'rsvps' => ['id', 'guest_id', 'attendance_status', 'change_count', 'responded_at', 'pax_confirmed', 'confirmed_at'],
     ];
 
@@ -243,6 +245,8 @@ test('does not add unapproved guest or rsvp columns', function () {
             ->pluck('column_name')
             ->all();
 
+        sort($actualColumns);
+        sort($columns);
         expect($actualColumns)->toBe($columns);
     }
 });

@@ -2,13 +2,22 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Database\Factories\WeddingFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property Carbon|null $wedding_date
+ * @property Carbon|null $wedding_end_date
+ * @property CarbonImmutable|null $guest_invitation_expires_at
+ * @property CarbonImmutable|null $guest_invitation_invalidated_at
+ */
 #[Fillable([
     'wedding_name',
     'bride_name',
@@ -24,12 +33,25 @@ use Illuminate\Database\Eloquent\SoftDeletes;
     'address',
     'city',
 ])]
+#[Hidden(['guest_invitation_token_hash', 'guest_invitation_token_encrypted'])]
 class Wedding extends Model
 {
     /** @use HasFactory<WeddingFactory> */
     use HasFactory;
 
     use SoftDeletes;
+
+    /** @return HasMany<Guest, $this> */
+    public function guests(): HasMany
+    {
+        return $this->hasMany(Guest::class);
+    }
+
+    /** @return HasMany<PhoneVerificationChallenge, $this> */
+    public function phoneVerificationChallenges(): HasMany
+    {
+        return $this->hasMany(PhoneVerificationChallenge::class);
+    }
 
     /**
      * Get the memberships associated with the wedding.
@@ -105,6 +127,13 @@ class Wedding extends Model
             'wedding_end_date' => 'date',
             'rsvp_deadline_days_before' => 'integer',
             'initial_guest_count' => 'integer',
+            'guest_invitation_token_encrypted' => 'encrypted',
+            'guest_invitation_generation' => 'integer',
+            'guest_invitation_expires_at' => 'immutable_datetime',
+            'guest_invitation_invalidated_at' => 'immutable_datetime',
+            'rsvp_max_pax' => 'integer',
+            'rsvp_capacity_enabled' => 'boolean',
+            'rsvp_capacity' => 'integer',
         ];
     }
 }

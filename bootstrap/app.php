@@ -3,7 +3,10 @@
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -11,6 +14,9 @@ use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Session\Middleware\AuthenticateSession;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -31,6 +37,48 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $isGuestRequest = fn (Request $request): bool => $request->routeIs('guest-invitations.show', 'guest-rsvp.*', 'guest-phone-challenges.*', 'weddings.guest-invitation.*', 'weddings.rsvp-deadline.update', 'weddings.guests.*');
+        $exceptions->report(function (Throwable $exception) use ($isGuestRequest): ?bool {
+            if ($isGuestRequest(request())) {
+                Log::error('Guest RSVP operation failed.', ['exception' => $exception::class, 'route' => request()->route()?->getName()]);
+
+                return false;
+            }
+
+            return null;
+        });
+        $exceptions->render(function (Throwable $exception, Request $request) use ($isGuestRequest): ?Symfony\Component\HttpFoundation\Response {
+            if (! $isGuestRequest($request) || $exception instanceof AuthenticationException) {
+                return null;
+            }
+            if ($exception instanceof ValidationException) {
+                if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+                    return response()->json(['message' => 'The submitted data is invalid.', 'errors' => $exception->errors()], 422);
+                }
+
+                return redirect()->to($request->routeIs('weddings.*') ? route('weddings.show', $request->route('wedding')) : route('guest-rsvp.show'))->withErrors($exception->errors());
+            }
+            $status = match (true) {
+                $exception instanceof AuthorizationException => 403,
+                $exception instanceof ModelNotFoundException => 404,
+                $exception instanceof HttpExceptionInterface => $exception->getStatusCode(),
+                default => 503,
+            };
+
+            return response()->json(['message' => match ($status) {
+                403 => 'This action is unauthorized.', 404 => 'The requested resource is unavailable.',
+                409 => 'The operation changed. Reload before trying again.', 429 => 'Phone verification is rate limited. Try again later.',
+                419 => 'The session expired. Reload before trying again.', default => 'The Guest request could not be completed.',
+            }], $status, $exception instanceof HttpExceptionInterface ? $exception->getHeaders() : []);
+        });
+        $exceptions->respond(function (Symfony\Component\HttpFoundation\Response $response, Throwable $exception, Request $request) use ($isGuestRequest): Symfony\Component\HttpFoundation\Response {
+            if ($isGuestRequest($request)) {
+                $response->headers->set('Cache-Control', 'no-store, private');
+                $response->headers->set('Referrer-Policy', 'no-referrer');
+            }
+
+            return $response;
+        });
         $exceptions->render(function (LockTimeoutException $exception, Request $request): ?Response {
             if ($request->routeIs('auth.google.*', 'user-password.google-confirmation', 'user-password.store')) {
                 return response('Permintaan belum dapat diproses. Silakan coba kembali.', 503)

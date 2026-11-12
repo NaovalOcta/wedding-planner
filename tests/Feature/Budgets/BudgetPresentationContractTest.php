@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia as Assert;
 
-function presentationContext(): array
+function budgetPresentationContext(): array
 {
     $user = User::factory()->create();
     $wedding = Wedding::factory()->create();
@@ -20,7 +20,7 @@ function presentationContext(): array
 }
 
 test('index and direct show use the original page and exact authorized context', function () {
-    [$user, $wedding, $budget] = presentationContext();
+    [$user, $wedding, $budget] = budgetPresentationContext();
     foreach (['index', 'show'] as $action) {
         $this->actingAs($user)->get(route('weddings.budgets.'.$action, [$wedding, $budget]))
             ->assertInertia(fn (Assert $page) => $page->component('project/budget/budget-manage')
@@ -31,7 +31,7 @@ test('index and direct show use the original page and exact authorized context',
 });
 
 test('JSON expansion is private parent scoped and exact', function () {
-    [$user, $wedding, $budget] = presentationContext();
+    [$user, $wedding, $budget] = budgetPresentationContext();
     Expense::factory()->for($budget)->create(['id' => '9007199254740995', 'amount' => '100', 'paid_amount' => '25', 'expense_date' => '2020-02-29']);
     Expense::factory()->for(Budget::factory()->for($wedding))->create();
     $response = $this->actingAs($user)->getJson(route('weddings.budgets.show', [$wedding, $budget]));
@@ -44,7 +44,7 @@ test('JSON expansion is private parent scoped and exact', function () {
 });
 
 test('Inertia takes precedence over JSON and foreign binding remains denied', function () {
-    [$user, $wedding, $budget] = presentationContext();
+    [$user, $wedding, $budget] = budgetPresentationContext();
     $this->actingAs($user)->get(route('weddings.budgets.show', [$wedding, $budget]))->assertOk();
     $this->get(route('weddings.budgets.show', [$wedding, $budget]), ['X-Inertia' => 'true', 'X-Inertia-Version' => Inertia::getVersion(), 'Accept' => 'application/json'])
         ->assertOk()->assertJsonPath('component', 'project/budget/budget-manage')->assertJsonPath('props.activeBudgetId', (string) $budget->id);
@@ -52,7 +52,7 @@ test('Inertia takes precedence over JSON and foreign binding remains denied', fu
 });
 
 test('complete child responses retain bounded queries as expense payload grows', function () {
-    [$user, $wedding, $budget] = presentationContext();
+    [$user, $wedding, $budget] = budgetPresentationContext();
     $this->actingAs($user);
     $measure = function (string $kind) use ($wedding, $budget): array {
         DB::enableQueryLog();

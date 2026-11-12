@@ -9,7 +9,7 @@ use App\Models\WeddingMember;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 
-function bulkContext(): array
+function budgetBulkContext(): array
 {
     $user = User::factory()->create();
     $wedding = Wedding::factory()->create();
@@ -19,7 +19,7 @@ function bulkContext(): array
 }
 
 test('atomic bulk deletion cascades selected expenses and retains categories and survivors', function (int $count) {
-    [$user, $wedding] = bulkContext();
+    [$user, $wedding] = budgetBulkContext();
     $budgets = Budget::factory()->count($count)->for($wedding)->has(Expense::factory())->create();
     $survivor = Budget::factory()->for($wedding)->has(Expense::factory())->create();
     $categories = $budgets->pluck('budget_category_id')->all();
@@ -32,14 +32,14 @@ test('atomic bulk deletion cascades selected expenses and retains categories and
 })->with([1, 3, 50]);
 
 test('invalid bulk selection deletes nothing', function (array $ids) {
-    [$user, $wedding] = bulkContext();
+    [$user, $wedding] = budgetBulkContext();
     $budget = Budget::factory()->for($wedding)->create();
     $this->actingAs($user)->delete(route('weddings.budgets.bulk-destroy', $wedding), ['budget_ids' => $ids])->assertSessionHasErrors();
     $this->assertModelExists($budget);
 })->with([[[]], [['1', '1']], [[1]], [['01']], [['1e2']], [['9223372036854775808']], [array_fill(0, 51, '1')], [['999999999']]]);
 
 test('foreign bulk target aborts all and mid deletion failure rolls back children', function () {
-    [$user, $wedding] = bulkContext();
+    [$user, $wedding] = budgetBulkContext();
     $budgets = Budget::factory()->count(2)->for($wedding)->has(Expense::factory())->create();
     $foreign = Budget::factory()->create();
     $this->actingAs($user)->delete(route('weddings.budgets.bulk-destroy', $wedding), ['budget_ids' => [(string) $budgets[0]->id, (string) $foreign->id]])->assertSessionHasErrors('budget_ids');
@@ -58,7 +58,7 @@ test('foreign bulk target aborts all and mid deletion failure rolls back childre
 });
 
 test('bulk deletion respects membership lifecycle and direct action authorization', function (string $role, bool $cancelled) {
-    [$owner, $wedding] = bulkContext();
+    [$owner, $wedding] = budgetBulkContext();
     $budget = Budget::factory()->for($wedding)->create();
     $user = $role === 'owner' ? $owner : User::factory()->create();
     if ($role === 'member') {
@@ -73,7 +73,7 @@ test('bulk deletion respects membership lifecycle and direct action authorizatio
 })->with([['member', false], ['unrelated', false], ['owner', true], ['member', true]]);
 
 test('direct bulk rejects malformed input and supports an exact large identifier', function () {
-    [$user, $wedding] = bulkContext();
+    [$user, $wedding] = budgetBulkContext();
     $budget = Budget::factory()->for($wedding)->create(['id' => '9007199254740993']);
     foreach ([[], ['1', '1'], [1], ['id' => '1']] as $ids) {
         expect(fn () => app(DeleteBudgets::class)->handle($user, $wedding, $ids))->toThrow(ValidationException::class);
