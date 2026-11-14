@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactNode } from 'react';
 import { expect, test, vi } from 'vite-plus/test';
 import GuestDetail from '@/pages/guests/show';
-import Guests from '@/pages/guests/index';
+import Guests from '@/pages/project/guest/guest-manage';
 import { guestRoute } from '@/lib/guest-route';
 const state = vi.hoisted(() => ({
     error: 'Only an expired pending grant may be reissued.',
@@ -17,7 +17,8 @@ vi.mock('@inertiajs/react', () => ({
         children: ReactNode;
         href: string | { url: string };
     }) => <a href={typeof href === 'string' ? href : href.url}>{children}</a>,
-    router: { post: vi.fn() },
+    router: { post: vi.fn(), get: vi.fn(), patch: vi.fn(), cancelAll: vi.fn() },
+    usePage: () => ({ props: {} }),
     useForm: (data: Record<string, unknown>) => (
         state.forms.push(data),
         {
@@ -137,7 +138,9 @@ test('guest links preserve large decimal ids using server route templates', () =
                 current_page: 1,
                 last_page: 1,
                 total: 1,
+                per_page: 25,
             }}
+            removalReasons={{}} bulkRemoveTemplate="/bulk-remove" exportUrls={{ csv: '/exports/csv', pdf: '/exports/pdf' }}
             statistics={{}}
             permissions={{
                 manage: false,
@@ -210,7 +213,11 @@ test('guest management forms retain the rendered planning cycle', () => {
             current_page: 1,
             last_page: 1,
             total: 1,
+            per_page: 25,
         },
+        removalReasons: {},
+        bulkRemoveTemplate: '/bulk-remove',
+        exportUrls: { csv: '/exports/csv', pdf: '/exports/pdf' },
         statistics: {},
         permissions: {
             manage: true,
@@ -445,7 +452,8 @@ test('guest pagination omits empty filters rather than serializing null', () => 
                 restore: '/__GUEST__',
                 reissue: '/__GUEST__',
             }}
-            guests={{ data: [], current_page: 1, last_page: 2, total: 2 }}
+            guests={{ data: [], current_page: 1, last_page: 2, total: 2, per_page: 25 }}
+            removalReasons={{}} bulkRemoveTemplate="/bulk-remove" exportUrls={{ csv: '/exports/csv', pdf: '/exports/pdf' }}
             filters={{ search: null }}
             statistics={{}}
             permissions={{
@@ -466,5 +474,6 @@ test('guest pagination omits empty filters rather than serializing null', () => 
             }}
         />,
     );
-    expect(html).toContain('href="/index?page=2"');
+    expect(html).toContain('Berikutnya');
+    expect(html).toContain('halaman 1 dari 2');
 });

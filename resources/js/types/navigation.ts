@@ -29,6 +29,12 @@ export type NavigationContext = {
     checklistTarget: string | null;
     returnTarget: string | null;
     fallbackTarget: string | null;
+    /** Exact-string server targets for the internal Guest area. */
+    guestsTarget?: string | null;
+    rsvpsTarget?: string | null;
+    rsvpSettingsTarget?: string | null;
+    /** Server target for the Wedding Information page. */
+    informationTarget?: string | null;
     /** Server-authoritative planning cycle epoch for the current Wedding. */
     planningCycleVersion?: string | null;
 };

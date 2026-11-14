@@ -1,3 +1,4 @@
+import { withStringRouteIds } from '@/lib/wayfinder-route-ids';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useForm, usePage } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
@@ -83,8 +84,8 @@ export default function ExpensesForm({
         };
         const args = { wedding, budget: budget.id };
         if (expense)
-            form.patch(update.url({ ...args, expense: expense.id }), options);
-        else form.post(store.url(args), options);
+            form.patch(withStringRouteIds(update.url)({ ...args, expense: expense.id }), options);
+        else form.post(withStringRouteIds(store.url)(args), options);
     };
     return (
         <form className="space-y-4 p-4" onSubmit={submit}>

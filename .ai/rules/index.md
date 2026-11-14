@@ -14,6 +14,7 @@ Before planning or editing, find the row whose globs match the file's path and r
 | app/Http/Controllers/ChecklistController.php | .ai/rules/controllers.md |
 | tests/{Feature,Fixtures}/** | .ai/rules/feature-fixtures.md |
 | tests/{Feature/WeddingVendors/**,Fixtures/WeddingVendorWrite.php} | .ai/rules/feature-wedding-vendors.md |
+| tests/Feature/** | .ai/rules/feature.md |
 | tests/Fixtures/IsolatedGuestVerification.php | .ai/rules/fixtures.md |
 | app/Actions/Guests/**, app/Actions/Guests/{GuestOtpRequestBudget,IssueGuestPhoneChallenge,PurgeGuestVerification}.php, app/Actions/Guests/ManageGuestInvitation.php | .ai/rules/guests.md |
 | {bootstrap/app.php,app/Http/Middleware/GuestRsvpWeb.php} | .ai/rules/http-middleware.md |

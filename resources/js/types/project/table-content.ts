@@ -1,8 +1,6 @@
 import { BudgetDTO } from './budget';
 import { WeddingVendorDTO } from './vendor';
-import { GuestItem } from './guest';
 import { EventItem } from './event';
-import { RsvpItem } from './rsvp';
 import { EventRundownItem } from './event_rundown';
 
 export type ChecklistTableContentProps = {
@@ -50,16 +48,27 @@ export type SingleVendorTableContentProps = {
 export type AppointmentTableContentProps =
     import('@/components/project/appointment/table').AppointmentTableProps;
 
+export type GuestTableActions = {
+    onEdit: (guest: import('./guest').GuestManagementRow) => void;
+    onRemove: (guest: import('./guest').GuestManagementRow) => void;
+    onRestore: (guest: import('./guest').GuestManagementRow) => void;
+    onReissue: (guest: import('./guest').GuestManagementRow) => void;
+};
+
 export type GuestTableContentProps = {
-    guests: GuestItem[];
-    selectedIds: number[];
-    toggleSelect: (guestId: number) => void;
+    guests: import('./guest').GuestManagementRow[];
+    selectedIds: string[];
+    toggleSelect: (guestId: string) => void;
+    showTemplate: string;
+    actions: GuestTableActions;
 };
 
 export type SingleGuestTableContentProps = {
-    guest: GuestItem;
-    selectedIds: number[];
-    toggleSelect: (guestId: number) => void;
+    guest: import('./guest').GuestManagementRow;
+    selectedIds: string[];
+    toggleSelect: (guestId: string) => void;
+    showTemplate: string;
+    actions: GuestTableActions;
 };
 
 export type EventTableContentProps = {
@@ -74,16 +83,18 @@ export type SingleEventTableContentProps = {
     toggleSelect: (eventId: number) => void;
 };
 
+export type RsvpTableActions = {
+    onOverride: (rsvp: import('./rsvp').RsvpManagementRow) => void;
+};
+
 export type RsvpTableContentProps = {
-    rsvps: RsvpItem[];
-    selectedIds: number[];
-    toggleSelect: (rsvpId: number) => void;
+    rsvps: import('./rsvp').RsvpManagementRow[];
+    actions: RsvpTableActions;
 };
 
 export type SingleRsvpTableContentProps = {
-    rsvp: RsvpItem;
-    selectedIds: number[];
-    toggleSelect: (rsvpId: number) => void;
+    rsvp: import('./rsvp').RsvpManagementRow;
+    actions: RsvpTableActions;
 };
 
 export type EventRundownTableContentProps = {

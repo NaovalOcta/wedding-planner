@@ -11,7 +11,7 @@ class ResolveNavigationContext
     public function __construct(private ResolveWeddingMembership $resolveWeddingMembership) {}
 
     /**
-     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, planningCycleVersion: ?string}|null
+     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, guestsTarget: ?string, rsvpsTarget: ?string, rsvpSettingsTarget: ?string, informationTarget: ?string, planningCycleVersion: ?string}|null
      */
     public function handle(Request $request): ?array
     {
@@ -125,7 +125,7 @@ class ResolveNavigationContext
     }
 
     /**
-     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, planningCycleVersion: ?string}
+     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, guestsTarget: ?string, rsvpsTarget: ?string, rsvpSettingsTarget: ?string, informationTarget: ?string, planningCycleVersion: ?string}
      */
     private function account(string $state, bool $fallback = true): array
     {
@@ -133,12 +133,13 @@ class ResolveNavigationContext
             'state' => $state, 'origin' => 'account', 'weddingId' => null,
             'dashboardTarget' => null, 'returnTarget' => null, 'checklistTarget' => null,
             'fallbackTarget' => $fallback ? route('dashboard', absolute: false) : null,
+            'guestsTarget' => null, 'rsvpsTarget' => null, 'rsvpSettingsTarget' => null, 'informationTarget' => null,
             'planningCycleVersion' => null,
         ];
     }
 
     /**
-     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, planningCycleVersion: ?string}
+     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, guestsTarget: ?string, rsvpsTarget: ?string, rsvpSettingsTarget: ?string, informationTarget: ?string, planningCycleVersion: ?string}
      */
     private function readyWedding(string $id, string $cycle): array
     {
@@ -148,12 +149,16 @@ class ResolveNavigationContext
             'state' => 'ready', 'origin' => 'wedding-dashboard', 'weddingId' => $id,
             'dashboardTarget' => $target, 'returnTarget' => $target, 'fallbackTarget' => null,
             'checklistTarget' => route('weddings.checklists.index', $id, false),
+            'guestsTarget' => route('weddings.guests.index', $id, false),
+            'rsvpsTarget' => route('weddings.rsvps.index', $id, false),
+            'rsvpSettingsTarget' => route('weddings.rsvp-settings.show', $id, false),
+            'informationTarget' => route('weddings.information.show', $id, false),
             'planningCycleVersion' => $cycle,
         ];
     }
 
     /**
-     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, planningCycleVersion: ?string}
+     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, guestsTarget: ?string, rsvpsTarget: ?string, rsvpSettingsTarget: ?string, informationTarget: ?string, planningCycleVersion: ?string}
      */
     private function invited(): array
     {
@@ -162,6 +167,7 @@ class ResolveNavigationContext
         return [
             'state' => 'ready', 'origin' => 'invited-projects', 'weddingId' => null,
             'dashboardTarget' => null, 'returnTarget' => $target, 'fallbackTarget' => $target, 'checklistTarget' => null,
+            'guestsTarget' => null, 'rsvpsTarget' => null, 'rsvpSettingsTarget' => null, 'informationTarget' => null,
             'planningCycleVersion' => null,
         ];
     }

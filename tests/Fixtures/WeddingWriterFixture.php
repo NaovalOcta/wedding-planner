@@ -42,6 +42,11 @@ final class WeddingWriterFixture
         Expense::query()->delete();
         Budget::query()->delete();
         BudgetCategory::query()->whereNotNull('wedding_id')->delete();
+        DB::table('rsvps')->delete();
+        DB::table('guest_message_deliveries')->delete();
+        DB::table('event_guest')->delete();
+        DB::table('phone_verification_challenges')->delete();
+        DB::table('guests')->delete();
         WeddingInvitation::query()->delete();
         WeddingMember::query()->delete();
         Wedding::withTrashed()->forceDelete();

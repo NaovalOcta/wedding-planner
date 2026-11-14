@@ -11,8 +11,8 @@ class ReconfirmGuestRsvp
     /** @param array<string,mixed> $input
      * @return array<string,mixed>
      */
-    public function handle(Wedding $wedding, #[\SensitiveParameter] string $invitation, string $challenge, #[\SensitiveParameter] string $proof, #[\SensitiveParameter] string $session, string $operation, array $input): array
+    public function handle(Wedding $wedding, #[\SensitiveParameter] string $invitation, string $challenge, #[\SensitiveParameter] string $proof, #[\SensitiveParameter] string $session, string $operation, array $input, string $planningCycle): array
     {
-        return $this->mutate->handle($wedding, $invitation, $challenge, $proof, $session, $operation, 'reconfirm', $input);
+        return $this->mutate->handle($wedding, $invitation, $challenge, $proof, $session, $operation, 'reconfirm', $input, $planningCycle);
     }
 }

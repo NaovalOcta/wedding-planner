@@ -1,3 +1,4 @@
+import { withStringRouteIds } from '@/lib/wayfinder-route-ids';
 import { Input } from '@/components/ui/input';
 import { useEffect, useRef, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
@@ -92,8 +93,8 @@ export default function BudgetTable({
         setMessage('');
         router.delete(
             bulk
-                ? bulkDestroy.url({ wedding: weddingId })
-                : destroy.url({ wedding: weddingId, budget: snapshot[0] }),
+                ? withStringRouteIds(bulkDestroy.url)({ wedding: weddingId })
+                : withStringRouteIds(destroy.url)({ wedding: weddingId, budget: snapshot[0] }),
             {
                 data: bulk
                     ? { expected_cycle: expectedCycle, budget_ids: snapshot }

@@ -2,7 +2,9 @@
 
 use App\Actions\Weddings\LeaveWedding;
 use App\Actions\Weddings\RedeemWeddingInvitation;
+use App\Actions\Weddings\ResetWedding;
 use App\Actions\Weddings\RevokeWeddingInvitation;
+use App\Actions\Weddings\StaleWeddingCycle;
 use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingInvitation;
@@ -32,13 +34,20 @@ DB::connection()->beforeExecuting(function (string $sql): void {
     }
 });
 try {
-    match ($argv[1]) {
+    $outcome = match ($argv[1]) {
         'redeem' => app(RedeemWeddingInvitation::class)->handle(User::findOrFail($data['member']), $data['token'], $data['expected_cycle']),
         'revoke-invitation' => app(RevokeWeddingInvitation::class)->handle($wedding, WeddingInvitation::query()->findOrFail((int) $data['invitation']), $data['expected_cycle']),
         'leave-wedding' => app(LeaveWedding::class)->handle(User::findOrFail($data['member']), $wedding, $data['expected_cycle']),
+        'reset-wedding' => app(ResetWedding::class)->handle(User::findOrFail($data['actor']), $wedding, $data['expected_cycle']),
         default => throw new LogicException('Unknown operation: '.$argv[1]),
     };
+    if (is_array($outcome)) {
+        echo 'RESULT:'.$outcome['outcome']."\n";
+        exit(0);
+    }
     echo "RESULT:success\n";
+} catch (StaleWeddingCycle) {
+    echo "RESULT:stale\n";
 } catch (ValidationException $exception) {
     echo 'RESULT:validation:'.implode(',', array_keys($exception->errors()))."\n";
 } catch (AuthorizationException) {

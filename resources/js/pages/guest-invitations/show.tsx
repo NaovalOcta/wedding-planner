@@ -18,21 +18,32 @@ type Invitation = {
     max_pax_per_rsvp?: number;
 };
 
+const STATUS_MESSAGES: Record<string, string> = {
+    accepted: 'RSVP tersimpan.',
+    recovered: 'RSVP tersimpan. Permintaan sebelumnya selesai diproses.',
+    unchanged: 'Tidak ada perubahan pada RSVP Anda.',
+};
+
 export default function GuestInvitation({
     invitation,
+    status,
 }: {
     invitation: Invitation;
+    status?: string | null;
 }) {
+    const statusMessage = status ? (STATUS_MESSAGES[status] ?? null) : null;
+
     return (
         <>
             <Head title={invitation.wedding?.title ?? 'Undangan'} />
+            {statusMessage && <p role="status">{statusMessage}</p>}
             {invitation.state === 'unavailable' ? (
                 <h1>Undangan tidak tersedia</h1>
             ) : (
                 <>
                     <h1>{invitation.wedding?.title}</h1>
                     <p>
-                        {invitation.wedding?.start_date} â€“{' '}
+                        {invitation.wedding?.start_date} –{' '}
                         {invitation.wedding?.end_date}
                     </p>
                     <p>{invitation.wedding?.venue}</p>
@@ -71,6 +82,11 @@ function GuestResponse({ maxPax, open }: { maxPax: number; open: boolean }) {
         'initial' | 'read' | 'change' | 'reconfirm'
     >(open ? 'initial' : 'read');
     const [challenge, setChallenge] = useState('');
+    const [challengeInfo, setChallengeInfo] = useState<{
+        masked_phone: string;
+        expires_at: string;
+        resend_available_at: string;
+    } | null>(null);
     const [verified, setVerified] = useState(false);
     const [ownResponse, setOwnResponse] = useState<OwnResponse | null>(null);
     const [message, setMessage] = useState('');
@@ -112,9 +128,18 @@ function GuestResponse({ maxPax, open }: { maxPax: number; open: boolean }) {
                     setOwnResponse(null);
                     try {
                         const result = await issue.post(requestCode.url());
+                        if (!result) {
+                            setMessage('Kode belum dapat dikirim. Periksa data atau coba lagi setelah jeda.');
+                            return;
+                        }
                         setChallenge(result.challenge_id);
                         code.setData('challenge_id', result.challenge_id);
                         response.setData('challenge_id', result.challenge_id);
+                        setChallengeInfo({
+                            masked_phone: result.masked_phone,
+                            expires_at: result.expires_at,
+                            resend_available_at: result.resend_available_at,
+                        });
                         setMessage(
                             `Kode dikirim ke ${result.masked_phone}. Berlaku sampai ${result.expires_at}. Kirim ulang setelah ${result.resend_available_at}.`,
                         );
@@ -145,6 +170,7 @@ function GuestResponse({ maxPax, open }: { maxPax: number; open: boolean }) {
                             setPurpose(value);
                             issue.setData('purpose', value);
                             setChallenge('');
+                            setChallengeInfo(null);
                             setVerified(false);
                             setOwnResponse(null);
                         }}
@@ -165,16 +191,34 @@ function GuestResponse({ maxPax, open }: { maxPax: number; open: boolean }) {
             </form>
             <p role="status">{message}</p>
             <p role="alert">{Object.values(issue.errors).join(' ')}</p>
+            {challenge && challengeInfo && (
+                <p role="status">
+                    Kode dikirim ke {challengeInfo.masked_phone}. Berlaku sampai{' '}
+                    {challengeInfo.expires_at}. Kirim ulang setelah{' '}
+                    {challengeInfo.resend_available_at}.
+                </p>
+            )}
             {challenge && (
                 <form
                     onSubmit={async (e) => {
                         e.preventDefault();
                         try {
-                            await code.post(verify.url());
+                            const verification = await code.post(verify.url());
+                            if (verification?.state !== 'verified') {
+                                setVerified(false);
+                                setOwnResponse(null);
+                                setMessage('');
+                                return;
+                            }
                             setVerified(true);
                             setMessage('Nomor terverifikasi.');
                             if (purpose !== 'initial') {
                                 const current = await ownRead.get(own.url());
+                                if (!current) {
+                                    setVerified(false);
+                                    setMessage('RSVP belum dapat dibaca. Minta kode baru untuk melanjutkan.');
+                                    return;
+                                }
                                 setOwnResponse(current);
                                 response.setData(
                                     'attendance_status',
@@ -187,8 +231,11 @@ function GuestResponse({ maxPax, open }: { maxPax: number; open: boolean }) {
                             }
                         } catch {
                             setVerified(false);
+                            setChallenge('');
+                            setChallengeInfo(null);
+                            setOwnResponse(null);
                             setMessage(
-                                'Verifikasi tidak tersedia atau telah kedaluwarsa. Minta kode baru.',
+                                'Sesi verifikasi tidak berlaku. Minta kode baru untuk melanjutkan.',
                             );
                         } finally {
                             code.reset('code');
@@ -243,11 +290,21 @@ function GuestResponse({ maxPax, open }: { maxPax: number; open: boolean }) {
                             const options = {
                                 onSuccess: () => {
                                     setVerified(false);
+                                    setOwnResponse(null);
+                                    setChallenge('');
+                                    setChallengeInfo(null);
                                     response.setData(
                                         'operation_id',
                                         crypto.randomUUID(),
                                     );
                                     setMessage('RSVP tersimpan.');
+                                },
+                                onHttpException: (response: { status: number }) => {
+                                    setMessage(
+                                        response.status === 503
+                                            ? 'Layanan pengiriman sedang tidak tersedia. Coba lagi nanti.'
+                                            : 'RSVP belum dapat diproses. Muat ulang halaman atau coba lagi.',
+                                    );
                                 },
                             };
                             if (purpose === 'change') {

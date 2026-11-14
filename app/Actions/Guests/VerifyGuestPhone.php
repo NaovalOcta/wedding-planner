@@ -2,6 +2,7 @@
 
 namespace App\Actions\Guests;
 
+use App\Actions\Weddings\RequireCurrentWeddingCycle;
 use App\Models\Guest;
 use App\Models\PhoneVerificationChallenge;
 use App\Models\Wedding;
@@ -13,10 +14,11 @@ class VerifyGuestPhone
     public function __construct(private GuestRsvpEligibility $eligibility, private GuestProofDigests $digests, private LockGuestWedding $lock) {}
 
     /** @return array{proof: string, expires_at: string} */
-    public function handle(Wedding $parent, #[\SensitiveParameter] string $invitation, string $challengeId, #[\SensitiveParameter] string $session, string $purpose, #[\SensitiveParameter] string $code): array
+    public function handle(Wedding $parent, #[\SensitiveParameter] string $invitation, string $challengeId, #[\SensitiveParameter] string $session, string $purpose, #[\SensitiveParameter] string $code, string $planningCycle): array
     {
-        $result = DB::transaction(function () use ($parent, $invitation, $challengeId, $session, $purpose, $code): array|string {
+        $result = DB::transaction(function () use ($parent, $invitation, $challengeId, $session, $purpose, $code, $planningCycle): array|string {
             $wedding = $this->lock->handle($parent);
+            app(RequireCurrentWeddingCycle::class)->handle($wedding, $planningCycle);
             $now = now('UTC');
             $this->eligibility->invitation($wedding, $invitation, $now);
             if (! in_array($purpose, ['read', 'reconfirm'], true)) {

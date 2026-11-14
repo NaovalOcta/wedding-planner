@@ -43,9 +43,9 @@ try {
         if ($argv[1] === 'deactivate') {
             app(DeactivateAccount::class)->handle(User::query()->findOrFail($data['owner']));
         } elseif ($argv[1] === 'issue') {
-            app(IssueGuestPhoneChallenge::class)->handle($wedding, $data['token'], $data['phone'], 'guest-session', 'initial', $data['ip']);
+            app(IssueGuestPhoneChallenge::class)->handle($wedding, $data['token'], $data['phone'], 'guest-session', 'initial', $data['ip'], '1');
         } else {
-            app(VerifyGuestPhone::class)->handle($wedding, $data['token'], $data['challenge'], 'guest-session', 'initial', '012345');
+            app(VerifyGuestPhone::class)->handle($wedding, $data['token'], $data['challenge'], 'guest-session', 'initial', '012345', '1');
         }
         echo "RESULT:200\n";
     }

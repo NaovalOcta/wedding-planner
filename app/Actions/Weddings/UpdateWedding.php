@@ -20,11 +20,18 @@ class UpdateWedding
     /**
      * Update an active wedding and synchronize its lifecycle status immediately.
      *
-     * @param  array{wedding_name: string, bride_name: string, groom_name: string, wedding_date: string, wedding_end_date: string, description?: string|null, initial_guest_count?: int|null, venue: string, address: string, city: string}  $validatedData
+     * @param  array<string, mixed>  $validatedData
      */
     public function handle(User $actor, Wedding $parent, array $validatedData): Wedding
     {
-        return DB::transaction(function () use ($actor, $parent, $validatedData): Wedding {
+        if (array_key_exists('initial_guest_count', $validatedData)) {
+            throw ValidationException::withMessages([
+                'initial_guest_count' => __('The initial guest estimate is initialized during onboarding.'),
+            ]);
+        }
+        $expectedCycle = $validatedData['expected_cycle'] ?? '';
+
+        return DB::transaction(function () use ($actor, $parent, $validatedData, $expectedCycle): Wedding {
             $wedding = Wedding::query()->lockForUpdate()->findOrFail($parent->id);
             $this->authorize->handle($actor, $wedding);
             if ($wedding->onboarding_status !== 'completed') {
@@ -32,6 +39,7 @@ class UpdateWedding
                     'wedding' => __('Wedding onboarding must be completed before normal updates.'),
                 ]);
             }
+            app(RequireCurrentWeddingCycle::class)->handle($wedding, is_string($expectedCycle) ? $expectedCycle : '');
 
             $status = $this->determineWeddingLifecycleStatus->handle(
                 $validatedData['wedding_date'],
@@ -47,7 +55,6 @@ class UpdateWedding
                 'wedding_date' => $validatedData['wedding_date'],
                 'wedding_end_date' => $validatedData['wedding_end_date'],
                 'description' => $validatedData['description'] ?? null,
-                'initial_guest_count' => $validatedData['initial_guest_count'] ?? null,
                 'venue' => $validatedData['venue'],
                 'address' => $validatedData['address'],
                 'city' => $validatedData['city'],

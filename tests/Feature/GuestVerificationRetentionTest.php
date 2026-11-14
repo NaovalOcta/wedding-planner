@@ -49,7 +49,7 @@ test('I03 retention purges only expired evidence beyond forty-eight hours and pr
 
 test('I04 reservation accounting keeps its rolling-window safety margin and purges at forty-eight hours', function () {
     [, $wedding, $token] = guestRsvpContext();
-    app(IssueGuestPhoneChallenge::class)->handle($wedding, $token, '081234567890', 'browser', 'initial', '192.0.2.1');
+    app(IssueGuestPhoneChallenge::class)->handle($wedding, $token, '081234567890', 'browser', 'initial', '192.0.2.1', '1');
     $this->travel(24)->hours();
     app(PurgeGuestVerification::class)->handle();
     IsolatedGuestVerification::assertCount($this, 'guest_otp_request_reservations', 1);
@@ -63,7 +63,7 @@ test('I04 reservation accounting keeps its rolling-window safety margin and purg
 
 test('X08 account cleanup retains pseudonymous abuse reservations without retaining Guest challenge authority', function () {
     [$owner, $wedding, $token] = guestRsvpContext();
-    app(IssueGuestPhoneChallenge::class)->handle($wedding, $token, '081234567890', 'browser', 'initial', '192.0.2.1');
+    app(IssueGuestPhoneChallenge::class)->handle($wedding, $token, '081234567890', 'browser', 'initial', '192.0.2.1', '1');
     $owner->forceFill(['account_status' => 'deactivated', 'deactivated_at' => now()->subDays(31)])->saveOrFail();
 
     app(PermanentlyDeleteAccount::class)->handle($owner);

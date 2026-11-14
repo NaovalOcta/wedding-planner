@@ -9,6 +9,8 @@ use App\Models\PhoneVerificationChallenge;
 use App\Models\Rsvp;
 use App\Models\User;
 use App\Models\Wedding;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -49,11 +51,10 @@ class ManageGuestModeration
                 $this->admitReservation($wedding, $guest);
                 $this->grant->issue($wedding, $guest, $now);
             } else {
-                $guest->moderation_version++;
                 if ($operation === 'remove') {
-                    $guest->removed_at = $now;
-                    $guest->removal_reason_code = $reason;
+                    $this->prepareRemove($guest, (string) $reason, $now, $challenges);
                 } else {
+                    $guest->moderation_version++;
                     $this->admitReservation($wedding, $guest);
                     $guest->removed_at = null;
                     $guest->requires_reconfirmation = true;
@@ -63,34 +64,85 @@ class ManageGuestModeration
             if (! $guest->save()) {
                 throw new \RuntimeException('Moderation could not be saved.');
             }
-            foreach ($challenges as $challenge) {
-                if ($challenge->phone_normalized === $guest->phone_normalized && $challenge->invalidated_at === null) {
-                    $challenge->invalidated_at = $now;
-                    if (! $challenge->save()) {
-                        throw new \RuntimeException('Old Guest authority could not be invalidated.');
-                    }
-                }
-            }
-            GuestMessageDelivery::query()->where('guest_id', $guest->id)->where('moderation_version', '!=', $guest->moderation_version)
-                ->whereIn('state', ['pending', 'not_configured', 'failed', 'unknown'])->update(['state' => 'suppressed', 'suppressed_at' => $now]);
+            $this->invalidateChallenges($guest, $challenges, $now);
+            $this->suppressStaleIntents($guest, $now);
             if ($operation === 'remove') {
-                $intent = new GuestMessageDelivery;
-                $intent->forceFill(['guest_id' => $guest->id, 'moderation_version' => $guest->moderation_version, 'reason_code' => $reason,
-                    'template_version' => 'removal-v1', 'event_key' => (string) Str::uuid(), 'state' => 'pending', 'attempts' => 0, 'created_at' => $now]);
-                if (! $intent->save()) {
-                    throw new \RuntimeException('Required removal intent could not be saved.');
-                }
-                DB::afterCommit(function () use ($intent): void {
-                    try {
-                        DeliverGuestRemoval::dispatch($intent->id)->afterCommit();
-                    } catch (\Throwable) {
-                        // The committed intent remains recoverable by guests:dispatch-removals.
-                    }
-                });
+                $intent = $this->insertRemovalIntent($guest, (string) $reason, $now);
+                $this->dispatchAfterCommit($intent);
             }
 
             return $guest;
         }, 3);
+    }
+
+    /**
+     * Invalidate every verification challenge bound to the Guest's phone across all moderation outcomes.
+     *
+     * @param  Collection<int, PhoneVerificationChallenge>  $challenges
+     */
+    private function invalidateChallenges(Guest $guest, Collection $challenges, CarbonInterface $now): void
+    {
+        foreach ($challenges as $challenge) {
+            if ($challenge->phone_normalized === $guest->phone_normalized && $challenge->invalidated_at === null) {
+                $challenge->invalidated_at = $now;
+                if (! $challenge->save()) {
+                    throw new \RuntimeException('Old Guest authority could not be invalidated.');
+                }
+            }
+        }
+    }
+
+    /**
+     * Shared remove primitive used by the single moderation flow and the atomic bulk removal.
+     * Mutates the locked guest, invalidates matching challenges and suppresses stale intents.
+     * The guest row is saved by the caller inside the same transaction.
+     *
+     * @param  Collection<int, PhoneVerificationChallenge>  $challenges
+     */
+    public function prepareRemove(Guest $guest, string $reason, CarbonInterface $now, Collection $challenges): void
+    {
+        $this->reasons->get($reason);
+        $guest->moderation_version++;
+        $guest->removed_at = $now;
+        $guest->removal_reason_code = $reason;
+        foreach ($challenges as $challenge) {
+            if ($challenge->phone_normalized === $guest->phone_normalized && $challenge->invalidated_at === null) {
+                $challenge->invalidated_at = $now;
+                if (! $challenge->save()) {
+                    throw new \RuntimeException('Old Guest authority could not be invalidated.');
+                }
+            }
+        }
+        $this->suppressStaleIntents($guest, $now);
+    }
+
+    private function suppressStaleIntents(Guest $guest, CarbonInterface $now): void
+    {
+        GuestMessageDelivery::query()->where('guest_id', $guest->id)->where('moderation_version', '!=', $guest->moderation_version)
+            ->whereIn('state', ['pending', 'not_configured', 'failed', 'unknown'])->update(['state' => 'suppressed', 'suppressed_at' => $now]);
+    }
+
+    public function insertRemovalIntent(Guest $guest, string $reason, CarbonInterface $now): GuestMessageDelivery
+    {
+        $intent = new GuestMessageDelivery;
+        $intent->forceFill(['guest_id' => $guest->id, 'moderation_version' => $guest->moderation_version, 'reason_code' => $reason,
+            'template_version' => 'removal-v1', 'event_key' => (string) Str::uuid(), 'state' => 'pending', 'attempts' => 0, 'created_at' => $now]);
+        if (! $intent->save()) {
+            throw new \RuntimeException('Required removal intent could not be saved.');
+        }
+
+        return $intent;
+    }
+
+    public function dispatchAfterCommit(GuestMessageDelivery $intent): void
+    {
+        DB::afterCommit(function () use ($intent): void {
+            try {
+                DeliverGuestRemoval::dispatch($intent->id)->afterCommit();
+            } catch (\Throwable) {
+                // The committed intent remains recoverable by guests:dispatch-removals.
+            }
+        });
     }
 
     private function admitReservation(Wedding $wedding, Guest $guest): void

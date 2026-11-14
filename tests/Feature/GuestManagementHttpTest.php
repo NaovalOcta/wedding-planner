@@ -16,7 +16,7 @@ test('management named routes authorize reads and preserve actor DTO privacy', f
     [$o,$w] = guestRsvpContext();
     $g = Guest::factory()->verified()->for($w)->create();
     $this->get(route('weddings.guests.index', $w))->assertRedirect(route('login.owner'));
-    $this->actingAs($o)->get(route('weddings.guests.index', $w))->assertOk()->assertInertia(fn (Assert $page) => $page->component('guests/index')->has('guests.data', 1)->where('permissions.manage', true)->where('guests.data.0.phone', $g->phone_normalized));
+    $this->actingAs($o)->get(route('weddings.guests.index', $w))->assertOk()->assertInertia(fn (Assert $page) => $page->component('project/guest/guest-manage')->has('guests.data', 1)->where('permissions.manage', true)->where('guests.data.0.phone', $g->phone_normalized));
     $m = User::factory()->create();
     WeddingMember::factory()->for($m)->for($w)->create();
     $this->actingAs($m)->get(route('weddings.guests.show', [$w, $g]))->assertOk()->assertInertia(fn (Assert $page) => $page->component('guests/show')->where('permissions.manage', false)->missing('guests.data.0.removal_reason')->where('guests.data.0.phone', fn ($phone) => str_contains($phone, '*')));
@@ -165,7 +165,7 @@ test('guest capabilities reflect current owner eligibility and member read only 
     $guest = Guest::factory()->verified()->for($wedding)->create();
     $this->actingAs($owner)->get(route('weddings.guests.show', [$wedding, $guest]))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('permissions.capabilities.view', true)
-            ->where('permissions.capabilities.updateSettings', true)->where('permissions.capabilities.export', false)
+            ->where('permissions.capabilities.updateSettings', true)->where('permissions.capabilities.export', true)
             ->where('guests.data.0.capabilities.correctName', true)->where('guests.data.0.capabilities.overrideRsvp', false)
             ->where('guests.data.0.capabilities.remove', true)->where('guests.data.0.capabilities.restore', false));
     $member = User::factory()->create();
@@ -267,4 +267,80 @@ test('guest routes reject wedding identifiers outside supported integer range', 
     $path = '/weddings/9223372036854775808/guests';
     expect(fn () => app('router')->getRoutes()->match(Request::create($path, 'GET')))
         ->toThrow(NotFoundHttpException::class);
+});
+
+test('rsvp management listing is scoped and role projected', function () {
+    [$owner, $wedding] = guestRsvpContext();
+    $guest = Guest::factory()->verified()->for($wedding)->create(['email' => 'secret@example.test', 'notes' => 'private notes']);
+    Rsvp::factory()->for($guest)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 2]);
+    $this->get(route('weddings.rsvps.index', $wedding))->assertRedirect(route('login.owner'));
+    $this->actingAs($owner)->get(route('weddings.rsvps.index', $wedding))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('project/rsvp/rsvp-manage')
+        ->where('weddingId', (string) $wedding->id)
+        ->has('rsvps.data', 1)
+        ->where('rsvps.data.0.guest_name', $guest->name)
+        ->where('rsvps.data.0.attendance_status', 'hadir')
+        ->where('rsvps.data.0.capabilities.overrideRsvp', true));
+    $member = User::factory()->create();
+    WeddingMember::factory()->for($member)->for($wedding)->create();
+    $this->actingAs($member)->get(route('weddings.rsvps.index', $wedding))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('project/rsvp/rsvp-manage')
+        ->where('weddingId', (string) $wedding->id)
+        ->missing('rsvps.data.0.email')
+        ->where('rsvps.data.0.phone', fn ($phone) => str_contains((string) $phone, '*')));
+    $this->actingAs(User::factory()->create())->get(route('weddings.rsvps.index', $wedding))->assertForbidden();
+});
+
+test('rsvp management excludes guests without responses and preserves exact guest identity', function () {
+    [$owner, $wedding] = guestRsvpContext();
+    Guest::factory()->verified()->for($wedding)->create(['name' => 'No Response']);
+    $with = Guest::factory()->verified()->for($wedding)->create(['name' => 'Has Response', 'id' => '9007199254740993', 'phone_number' => '+6281234567891', 'phone_normalized' => '+6281234567891']);
+    Rsvp::factory()->for($with)->create(['id' => '9007199254740995', 'attendance_status' => 'tidak_hadir', 'pax_confirmed' => 0]);
+    $this->actingAs($owner)->get(route('weddings.rsvps.index', $wedding))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('rsvps.data', 1)
+        ->where('rsvps.data.0.guest_id', '9007199254740993')
+        ->where('rsvps.data.0.rsvp_id', '9007199254740995')
+        ->where('rsvps.data.0.attendance_status', 'tidak_hadir')
+        ->where('rsvps.data.0.pax_confirmed', 0));
+});
+
+test('rsvp settings page renders aggregate settings and never leaks the plaintext link', function () {
+    [$owner, $wedding] = guestRsvpContext();
+    $this->get(route('weddings.rsvp-settings.show', $wedding))->assertRedirect(route('login.owner'));
+    $ownerResponse = $this->actingAs($owner)->get(route('weddings.rsvp-settings.show', $wedding));
+    $ownerResponse->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('project/rsvp/rsvp-setting')
+        ->where('weddingId', (string) $wedding->id)
+        ->where('planningCycleVersion', '1')
+        ->where('invitation.state', 'active')
+        ->where('settings.capacity', 0)
+        ->where('permissions.capabilities.updateSettings', true)
+        ->missing('invitation.token')
+        ->missing('invitation.url'));
+    expect(json_encode($ownerResponse->inertiaProps()))->not->toContain('guest-invitations.show');
+    $member = User::factory()->create();
+    WeddingMember::factory()->for($member)->for($wedding)->create();
+    $this->actingAs($member)->get(route('weddings.rsvp-settings.show', $wedding))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('project/rsvp/rsvp-setting')
+        ->where('invitation', null)
+        ->where('permissions.manage', false)
+        ->where('permissions.capabilities.updateSettings', false)
+        ->where('permissions.capabilities.copyLink', false));
+    $this->actingAs(User::factory()->create())->get(route('weddings.rsvp-settings.show', $wedding))->assertForbidden();
+});
+
+test('rsvp settings page exposes the aggregate settings and invitation template URLs for exact ids', function () {
+    [$owner, $wedding] = guestRsvpContext();
+    $this->actingAs($owner)->get(route('weddings.rsvp-settings.show', $wedding))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('invitationTemplates.copy', route('weddings.guest-invitation.copy', $wedding, false))
+        ->where('invitationTemplates.regenerate', route('weddings.guest-invitation.regenerate', $wedding, false))
+        ->where('updateSettingsTemplate', route('weddings.rsvp-settings.update', $wedding, false)));
+});
+
+test('bulk remove capability is exposed to manageable owners and hidden from members', function () {
+    [$owner, $wedding] = guestRsvpContext();
+    $this->actingAs($owner)->get(route('weddings.guests.index', $wedding))->assertInertia(fn (Assert $page) => $page->where('permissions.capabilities.bulkRemove', true));
+    $member = User::factory()->create();
+    WeddingMember::factory()->for($member)->for($wedding)->create(['role' => 'member']);
+    $this->actingAs($member)->get(route('weddings.guests.index', $wedding))->assertInertia(fn (Assert $page) => $page->where('permissions.capabilities.bulkRemove', false));
 });

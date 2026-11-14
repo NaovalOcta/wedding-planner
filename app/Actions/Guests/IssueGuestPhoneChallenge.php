@@ -2,6 +2,7 @@
 
 namespace App\Actions\Guests;
 
+use App\Actions\Weddings\RequireCurrentWeddingCycle;
 use App\Models\Guest;
 use App\Models\PhoneVerificationChallenge;
 use App\Models\Wedding;
@@ -24,7 +25,7 @@ class IssueGuestPhoneChallenge
     ) {}
 
     /** @return array{challenge_id: string, masked_phone: string, expires_at: string, resend_available_at: string, server_now: string} */
-    public function handle(Wedding $parent, #[\SensitiveParameter] string $invitation, string $phoneInput, #[\SensitiveParameter] string $session, string $purpose, string $ip, ?string $previousId = null): array
+    public function handle(Wedding $parent, #[\SensitiveParameter] string $invitation, string $phoneInput, #[\SensitiveParameter] string $session, string $purpose, string $ip, string $planningCycle, ?string $previousId = null): array
     {
         $this->transport->assertAvailable();
         if (DB::transactionLevel() !== 0 || ! in_array($purpose, ['initial', 'change', 'read', 'reconfirm'], true) || $session === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
@@ -37,8 +38,9 @@ class IssueGuestPhoneChallenge
             throw new HttpException(503, 'Phone verification is unavailable.');
         }
         try {
-            [$challenge, $code] = DB::transaction(function () use ($parent, $invitation, $phone, $session, $purpose, $ip, $previousId): array {
+            [$challenge, $code, $cycle] = DB::transaction(function () use ($parent, $invitation, $phone, $session, $purpose, $ip, $previousId, $planningCycle): array {
                 $wedding = $this->lock->handle($parent);
+                app(RequireCurrentWeddingCycle::class)->handle($wedding, $planningCycle);
                 $now = CarbonImmutable::now('UTC');
                 $this->eligibility->invitation($wedding, $invitation, $now);
                 if (! in_array($purpose, ['read', 'reconfirm'], true)) {
@@ -84,22 +86,51 @@ class IssueGuestPhoneChallenge
                     throw new \RuntimeException('Phone verification could not be saved.');
                 }
 
-                return [$challenge, $code];
+                return [$challenge, $code, (string) $wedding->planning_cycle_version];
             }, 3);
         } catch (QueryException) {
             throw new HttpException(503, 'Phone verification storage is unavailable.');
         }
+        if (! $this->challengeStillAlive($challenge->id, (int) $challenge->wedding_id, $cycle)) {
+            // Reset raced the send boundary: suppress delivery. The committed
+            // budget stays intact; the dead challenge can never authorize.
+            PhoneVerificationChallenge::query()->whereKey($challenge->id)->update(['provider_reference' => 'suppressed']);
+
+            throw new HttpException(503, 'Code delivery could not be confirmed. Please retry after the cooldown.');
+        }
         try {
-            $this->transport->send($challenge->id, $phone, $code);
+            $reference = $this->transport->send($challenge->id, $phone, $code);
+        } catch (ProviderRejectedException) {
+            PhoneVerificationChallenge::query()->whereKey($challenge->id)->update(['provider_reference' => 'rejected']);
+            throw new HttpException(503, 'Code delivery could not be confirmed. Please retry after the cooldown.');
         } catch (Throwable) {
             PhoneVerificationChallenge::query()->whereKey($challenge->id)->update(['provider_reference' => 'delivery_unknown']);
             throw new HttpException(503, 'Code delivery could not be confirmed. Please retry after the cooldown.');
         } finally {
             unset($code);
         }
-        PhoneVerificationChallenge::query()->whereKey($challenge->id)->update(['provider_reference' => 'fake_accepted']);
+        PhoneVerificationChallenge::query()->whereKey($challenge->id)->update(['provider_reference' => $reference]);
 
         return ['challenge_id' => $challenge->id, 'masked_phone' => GuestReadData::mask($phone),
             'expires_at' => $challenge->expires_at->toIso8601String(), 'resend_available_at' => $challenge->resend_available_at->toIso8601String(), 'server_now' => now('UTC')->toIso8601String()];
+    }
+
+    /**
+     * Final enforceable check before the external provider call. The Wedding
+     * and the challenge are re-read under a short transaction; when the cycle
+     * moved or the challenge no longer exists, delivery is refused.
+     */
+    private function challengeStillAlive(string $challengeId, int $weddingId, string $cycle): bool
+    {
+        return DB::transaction(function () use ($challengeId, $weddingId, $cycle): bool {
+            $wedding = Wedding::query()->whereKey($weddingId)->lockForUpdate()->first();
+            if ($wedding === null || (string) $wedding->planning_cycle_version !== $cycle) {
+                return false;
+            }
+
+            return PhoneVerificationChallenge::query()->whereKey($challengeId)
+                ->where('wedding_id', $wedding->id)->whereNull('invalidated_at')->whereNull('consumed_at')
+                ->lockForUpdate()->exists();
+        }, 3);
     }
 }

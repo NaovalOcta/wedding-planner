@@ -43,6 +43,7 @@ export type GuestManagementRow = {
     email?: string | null;
     notes?: string | null;
     removal_reason?: string | null;
+    moderation_version?: number;
     delivery_status?: string;
     reconfirmation_expires_at?: string | null;
     capabilities: {

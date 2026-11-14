@@ -43,6 +43,11 @@ class PublicGuestRsvpController extends Controller
                 $data = ['state' => 'unavailable'];
             } else {
                 $wedding = Wedding::query()->find($context['wedding_id']);
+                if ($wedding !== null && $wedding->planning_cycle_version !== $context['planning_cycle']) {
+                    // Authority bound to a previous planning cycle no longer applies; forget it.
+                    $request->session()->forget('guest_rsvp');
+                    $wedding = null;
+                }
                 $data = $wedding === null ? ['state' => 'unavailable'] : $invitation->handle($wedding, $context['invitation']);
             }
         } catch (ValidationException|ModelNotFoundException) {
@@ -56,7 +61,7 @@ class PublicGuestRsvpController extends Controller
     {
         $context = $session->authority($request);
 
-        return response()->json($read->handle(Wedding::query()->findOrFail($context['wedding_id']), $context['challenge_id'], $context['proof'], $context['binding'], $context['invitation']));
+        return response()->json($read->handle(Wedding::query()->findOrFail($context['wedding_id']), $context['challenge_id'], $context['proof'], $context['binding'], $context['invitation'], $context['planning_cycle']));
     }
 
     public function store(SubmitGuestRsvpRequest $request, GuestRsvpSession $session, SubmitGuestRsvp $submit, GuestOtpTransport $transport): RedirectResponse
@@ -65,7 +70,7 @@ class PublicGuestRsvpController extends Controller
         $context = $session->authority($request, $request->string('challenge_id')->toString());
         abort_unless($context['purpose'] === 'initial', 403, 'Initial-purpose verification is required.');
         $result = $submit->handle(Wedding::query()->findOrFail($context['wedding_id']), $context['invitation'], $context['challenge_id'], $context['proof'], $context['binding'], $request->string('operation_id')->toString(),
-            ['name' => $request->string('name')->toString(), 'attendance_status' => $request->string('attendance_status')->toString(), 'pax_confirmed' => $request->integer('pax_confirmed')]);
+            ['name' => $request->string('name')->toString(), 'attendance_status' => $request->string('attendance_status')->toString(), 'pax_confirmed' => $request->integer('pax_confirmed')], $context['planning_cycle']);
 
         return to_route('guest-rsvp.show')->with('guest_rsvp_status', $result['state']);
     }
@@ -76,7 +81,7 @@ class PublicGuestRsvpController extends Controller
         $context = $session->authority($request, $request->string('challenge_id')->toString());
         abort_unless($context['purpose'] === 'reconfirm', 403, 'Reconfirmation-purpose verification is required.');
         $result = $reconfirm->handle(Wedding::query()->findOrFail($context['wedding_id']), $context['invitation'], $context['challenge_id'], $context['proof'], $context['binding'], $request->string('operation_id')->toString(),
-            ['attendance_status' => $request->string('attendance_status')->toString(), 'pax_confirmed' => $request->integer('pax_confirmed')]);
+            ['attendance_status' => $request->string('attendance_status')->toString(), 'pax_confirmed' => $request->integer('pax_confirmed')], $context['planning_cycle']);
 
         return to_route('guest-rsvp.show')->with('guest_rsvp_status', $result['state']);
     }
@@ -87,7 +92,7 @@ class PublicGuestRsvpController extends Controller
         $context = $session->authority($request, $request->string('challenge_id')->toString());
         abort_unless($context['purpose'] === 'change', 403, 'Change-purpose verification is required.');
         $result = $change->handle(Wedding::query()->findOrFail($context['wedding_id']), $context['invitation'], $context['challenge_id'], $context['proof'], $context['binding'], $request->string('operation_id')->toString(),
-            ['attendance_status' => $request->string('attendance_status')->toString(), 'pax_confirmed' => $request->integer('pax_confirmed')]);
+            ['attendance_status' => $request->string('attendance_status')->toString(), 'pax_confirmed' => $request->integer('pax_confirmed')], $context['planning_cycle']);
 
         return to_route('guest-rsvp.show')->with('guest_rsvp_status', $result['state']);
     }

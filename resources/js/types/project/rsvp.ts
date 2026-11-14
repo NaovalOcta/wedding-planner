@@ -35,3 +35,18 @@ export type RsvpManagementData = {
     responded_at: string | null;
     confirmed_at: string | null;
 };
+
+export type RsvpManagementRow = {
+    rsvp_id: string;
+    guest_id: string;
+    guest_name: string;
+    relationship: string | null;
+    phone: string | null;
+    attendance_status: string;
+    pax_confirmed: number | null;
+    responded_at: string | null;
+    confirmed_at: string | null;
+    capabilities: {
+        overrideRsvp: boolean;
+    };
+};

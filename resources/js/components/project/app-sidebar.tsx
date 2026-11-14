@@ -1,3 +1,4 @@
+import { withStringRouteIds } from '@/lib/wayfinder-route-ids';
 import { index as appointmentIndex } from '@/actions/App/Http/Controllers/AppointmentController';
 import { index as budgetIndex } from '@/actions/App/Http/Controllers/BudgetController';
 import { index as vendorIndex } from '@/actions/App/Http/Controllers/WeddingVendorController';
@@ -47,6 +48,9 @@ export function AppSidebar() {
         navigationContext?.state === 'ready'
             ? navigationContext.weddingId
             : null;
+    const guestTarget = navigationContext?.guestsTarget ?? undefined;
+    const rsvpTarget = navigationContext?.rsvpsTarget ?? undefined;
+    const rsvpSettingTarget = navigationContext?.rsvpSettingsTarget ?? undefined;
 
     const mainNavItems: NavItem[] = [
         {
@@ -78,7 +82,7 @@ export function AppSidebar() {
                 {
                     title: 'Budget',
                     href: budgetWeddingId
-                        ? budgetIndex.url({ wedding: budgetWeddingId })
+                        ? withStringRouteIds(budgetIndex.url)({ wedding: budgetWeddingId })
                         : undefined,
                     disabled: !budgetWeddingId,
                     icon: DollarSignIcon,
@@ -87,7 +91,7 @@ export function AppSidebar() {
                 {
                     title: 'Vendor',
                     href: budgetWeddingId
-                        ? vendorIndex.url({ wedding: budgetWeddingId })
+                        ? withStringRouteIds(vendorIndex.url)({ wedding: budgetWeddingId })
                         : undefined,
                     disabled: !budgetWeddingId,
                     icon: Users,
@@ -95,7 +99,7 @@ export function AppSidebar() {
                 },
                 {
                     title: 'Appointment',
-                    href: budgetWeddingId ? appointmentIndex.url({ wedding: budgetWeddingId }) : undefined,
+                    href: budgetWeddingId ? withStringRouteIds(appointmentIndex.url)({ wedding: budgetWeddingId }) : undefined,
                     disabled: !budgetWeddingId,
                     icon: CalendarClock,
                     isActive: url.includes('appointment'),
@@ -112,27 +116,45 @@ export function AppSidebar() {
         {
             title: 'Guest',
             icon: UserCheck,
-            isActive: ['guest', 'rsvp-manage', 'rsvp-setting'].some((path) =>
+            isActive: ['/guests', '/rsvps', 'rsvp-settings'].some((path) =>
                 url.includes(path),
             ),
             items: [
                 {
                     title: 'Guest',
-                    disabled: true,
+                    href: guestTarget,
+                    disabled: !guestTarget,
                     icon: User,
-                    isActive: url.includes('guest'),
+                    isActive: url.includes('/guests'),
                 },
                 {
                     title: 'RSVP',
-                    disabled: true,
+                    href: rsvpTarget,
+                    disabled: !rsvpTarget,
                     icon: CheckCircle,
-                    isActive: url.includes('rsvp-manage'),
+                    isActive: url.includes('/rsvps'),
                 },
                 {
                     title: 'RSVP Setting',
-                    disabled: true,
+                    href: rsvpSettingTarget,
+                    disabled: !rsvpSettingTarget,
                     icon: Settings,
-                    isActive: url.includes('rsvp-setting'),
+                    isActive: url.includes('rsvp-settings'),
+                },
+            ],
+        },
+        // Category 3: Wedding Settings
+        {
+            title: 'Wedding Settings',
+            icon: Settings,
+            isActive: url.includes('/information'),
+            items: [
+                {
+                    title: 'Wedding Information',
+                    href: navigationContext?.informationTarget ?? undefined,
+                    disabled: !navigationContext?.informationTarget,
+                    icon: Settings,
+                    isActive: url.includes('/information'),
                 },
             ],
         },

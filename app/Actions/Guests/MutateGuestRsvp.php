@@ -2,6 +2,7 @@
 
 namespace App\Actions\Guests;
 
+use App\Actions\Weddings\RequireCurrentWeddingCycle;
 use App\Models\Guest;
 use App\Models\PhoneVerificationChallenge;
 use App\Models\Rsvp;
@@ -28,7 +29,7 @@ class MutateGuestRsvp
      * @param  array<string, mixed>  $input  Untrusted operation payload, validated again under the domain boundary.
      * @return array{state: string, attendance_status: string, pax_confirmed: int, change_count: int, responded_at: string, confirmed_at: string}
      */
-    public function handle(Wedding $parent, #[\SensitiveParameter] string $invitation, string $challengeId, #[\SensitiveParameter] string $proof, #[\SensitiveParameter] string $session, string $operationId, string $purpose, array $input): array
+    public function handle(Wedding $parent, #[\SensitiveParameter] string $invitation, string $challengeId, #[\SensitiveParameter] string $proof, #[\SensitiveParameter] string $session, string $operationId, string $purpose, array $input, string $planningCycle): array
     {
         $allowed = $purpose === 'initial' ? ['name', 'attendance_status', 'pax_confirmed'] : ['attendance_status', 'pax_confirmed'];
         if (! in_array($purpose, ['initial', 'change', 'reconfirm'], true) || array_diff(array_keys($input), $allowed) !== []
@@ -45,8 +46,9 @@ class MutateGuestRsvp
         $payload = $this->digests->keyed([$purpose, $input['name'] ?? null, $input['attendance_status'], $input['pax_confirmed']]);
 
         try {
-            return DB::transaction(function () use ($parent, $invitation, $challengeId, $proof, $session, $operationId, $purpose, $input, $payload): array {
+            return DB::transaction(function () use ($parent, $invitation, $challengeId, $proof, $session, $operationId, $purpose, $input, $payload, $planningCycle): array {
                 $wedding = $this->lock->handle($parent);
+                app(RequireCurrentWeddingCycle::class)->handle($wedding, $planningCycle);
                 $challenge = PhoneVerificationChallenge::query()->where('wedding_id', $wedding->id)->lockForUpdate()->find($challengeId);
                 if ($challenge === null || $challenge->purpose !== $purpose || $challenge->invalidated_at !== null
                     || ! hash_equals($challenge->session_binding_hash, $this->digests->session($session))

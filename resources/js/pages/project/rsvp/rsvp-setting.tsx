@@ -1,93 +1,212 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { RsvpItem, RsvpSettingItem } from "@/types/project/rsvp";
-import { WeddingProjectItem } from "@/types/wedding-projects";
-import { Head } from "@inertiajs/react";
+import { Head, useForm } from "@inertiajs/react";
 import { Clock } from "lucide-react";
-import { useState, useRef } from "react";
+import { useState } from "react";
+import { postJson } from "@/lib/json-request";
 
-export default function RsvpSetting() {
-  // Form state for managing RSVP Setting
-  const [form, setForm] = useState<
-    Pick<
-      RsvpItem,
-      "pax_confirmed"
-    > &
-    Pick<
-      WeddingProjectItem,
-      "rsvp_deadline_days_before" | "initial_guest_count"
-    > &
-    RsvpSettingItem
-  >({
-    pax_confirmed: 1,
-    rsvp_deadline_days_before: 3,
-    initial_guest_count: 100,
-    max_pax_per_capacity: 4,
-  });
-  // State for copying RSVP URL
-  const [isCopied, setIsCopied] = useState(false);
-  // Ref for the form to revert changes
-  const initialFormRef = useRef(form);
-
-  /**
-   * Handle Cancel
-   * Revert form to initial state
-   */
-  const handleCancel = () => {
-    setForm(initialFormRef.current);
+export type RsvpSettingPageProps = {
+  weddingId: string;
+  planningCycleVersion: string;
+  settings: {
+    max_pax_per_rsvp: number;
+    /** 0 means unlimited capacity. */
+    capacity: number;
+    rsvp_deadline_days_before: number;
   };
-
-  /**
-   * Handle Save
-   * Submit form to server
-   */
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    // TODO: Implement handleSave logic
+  invitation: {
+    state: string;
+    generation: number;
+    expires_at: string | null;
+    can_generate: boolean;
+    can_copy: boolean;
+    can_regenerate: boolean;
+  } | null;
+  invitationTemplates: {
+    generate: string;
+    copy: string;
+    regenerate: string;
   };
+  updateSettingsTemplate: string;
+  permissions: {
+    manage: boolean;
+    capabilities: {
+      view: boolean;
+      updateSettings: boolean;
+      copyLink: boolean;
+      regenerateLink: boolean;
+    };
+  };
+};
 
-  /**
-   * Handle regenerate link
-   */
-  const handleRegenerateLink = (): void => {
-    if (window.confirm(`Anda berhasil meregenerasi link!`)) {
-      // TODO: Panggil fungsi regenerateLink
-    }
+function formatExpiration(iso: string | null): string {
+  if (!iso) {
+    return 'belum tersedia';
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return 'belum tersedia';
   }
 
-  /**
-   * Get Expiration Date
-   * Calculate expiration date based on rsvp_deadline_days_before
-   */
-  const getExpirationDate = (days: number) => {
-    const targetDate = new Date();
-    targetDate.setDate(targetDate.getDate() + (Number(days) || 0));
-    return targetDate.toLocaleDateString("id-ID", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
+  return date.toLocaleDateString('id-ID', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  });
+}
+
+export default function RsvpSetting({
+  planningCycleVersion,
+  settings,
+  invitation: initialInvitation,
+  invitationTemplates,
+  updateSettingsTemplate,
+  permissions,
+}: RsvpSettingPageProps) {
+  const isOwner = permissions.manage;
+  const canUpdate = permissions.capabilities.updateSettings;
+  const [invitation, setInvitation] = useState(initialInvitation);
+  const [isCopied, setIsCopied] = useState(false);
+  const [linkPending, setLinkPending] = useState(false);
+  const [linkMessage, setLinkMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+
+  const form = useForm({
+    max_pax_per_rsvp: settings.max_pax_per_rsvp,
+    capacity: settings.capacity,
+    rsvp_deadline_days_before: settings.rsvp_deadline_days_before,
+    expected_cycle: planningCycleVersion,
+  });
+  const [unlimitedCapacity, setUnlimitedCapacity] = useState(settings.capacity === 0);
+
+  const handleCancel = () => {
+    form.setData({
+      max_pax_per_rsvp: settings.max_pax_per_rsvp,
+      capacity: settings.capacity,
+      rsvp_deadline_days_before: settings.rsvp_deadline_days_before,
+      expected_cycle: planningCycleVersion,
     });
+    setUnlimitedCapacity(settings.capacity === 0);
   };
 
-  /**
-   * RSVP Link URL
-   * Construct RSVP link URL
-   */
-  const rsvpUrl = typeof window !== "undefined"
-    ? `${window.location.origin}/rsvp/project-link`
-    : "";
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canUpdate) {
+      return;
+    }
+    form.patch(updateSettingsTemplate);
+  };
 
-  /**
-   * Handle Copy
-   * Copy RSVP URL to clipboard
-   * Set isCopied to true and reset after 2 seconds
-   */
+  const handleGenerateLink = (): void => {
+    if (!invitation || linkPending) {
+      return;
+    }
+    setLinkPending(true);
+    setLinkMessage(null);
+    void postJson(invitationTemplates.generate, { expected_generation: invitation.generation })
+      .then(async (response) => {
+        if (response.status === 409) {
+          setLinkMessage({ tone: 'error', text: 'Link berubah. Muat ulang halaman untuk melanjutkan.' });
+          return;
+        }
+        if (!response.ok) {
+          setLinkMessage({ tone: 'error', text: 'Link tidak dapat dibuat. Coba lagi.' });
+          return;
+        }
+        const data = await response.json() as { generation?: number; expires_at?: string | null };
+        setInvitation({
+          state: 'active',
+          generation: Number(data.generation ?? invitation.generation + 1),
+          expires_at: typeof data.expires_at === 'string' ? data.expires_at : null,
+          can_generate: false,
+          can_copy: true,
+          can_regenerate: true,
+        });
+        setLinkMessage({ tone: 'success', text: 'Link RSVP berhasil dibuat.' });
+      })
+      .catch(() => setLinkMessage({ tone: 'error', text: 'Permintaan gagal. Periksa koneksi Anda.' }))
+      .finally(() => setLinkPending(false));
+  };
+
   const handleCopy = () => {
-    navigator.clipboard.writeText(rsvpUrl);
-    setIsCopied(true);
-    setTimeout(() => setIsCopied(false), 2000);
+    if (!invitation || linkPending) {
+      return;
+    }
+    setLinkPending(true);
+    setLinkMessage(null);
+    void postJson(invitationTemplates.copy, { expected_generation: invitation.generation })
+      .then(async (response) => {
+        if (!response.ok) {
+          setLinkMessage({
+            tone: 'error',
+            text: response.status === 409
+              ? 'Link tidak tersedia atau berubah. Muat ulang halaman.'
+              : 'Tautan tidak dapat disalin. Coba lagi.',
+          });
+          return;
+        }
+        const data = await response.json() as { url?: string };
+        if (typeof data.url !== 'string' || data.url === '') {
+          setLinkMessage({ tone: 'error', text: 'Respons salinan tidak valid.' });
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(data.url);
+        } catch {
+          setLinkMessage({ tone: 'error', text: 'Clipboard ditolak oleh browser. Salin manual tidak tersedia.' });
+          return;
+        }
+        setIsCopied(true);
+        setLinkMessage({ tone: 'success', text: 'Link berhasil disalin ke clipboard.' });
+        window.setTimeout(() => setIsCopied(false), 2000);
+      })
+      .catch(() => setLinkMessage({ tone: 'error', text: 'Permintaan gagal. Periksa koneksi Anda.' }))
+      .finally(() => setLinkPending(false));
   };
+
+  const handleRegenerateLink = (): void => {
+    if (!invitation || linkPending) {
+      return;
+    }
+    if (!window.confirm('Buat link baru? Link lama tidak akan bisa dipakai lagi.')) {
+      return;
+    }
+    setLinkPending(true);
+    setLinkMessage(null);
+    const operation = invitation.generation === 0 ? invitationTemplates.generate : invitationTemplates.regenerate;
+    void postJson(operation, { expected_generation: invitation.generation })
+      .then(async (response) => {
+        if (response.status === 409) {
+          setLinkMessage({ tone: 'error', text: 'Link berubah. Muat ulang halaman untuk melanjutkan.' });
+          return;
+        }
+        if (!response.ok) {
+          setLinkMessage({ tone: 'error', text: 'Link tidak dapat dibuat ulang. Coba lagi.' });
+          return;
+        }
+        const data = await response.json() as { generation?: number; expires_at?: string | null };
+        setInvitation({
+          state: 'active',
+          generation: Number(data.generation ?? invitation.generation + 1),
+          expires_at: typeof data.expires_at === 'string' ? data.expires_at : null,
+          can_generate: false,
+          can_copy: true,
+          can_regenerate: true,
+        });
+        setLinkMessage({ tone: 'success', text: 'Link baru berhasil dibuat. Link lama tidak berlaku lagi.' });
+      })
+      .catch(() => setLinkMessage({ tone: 'error', text: 'Permintaan gagal. Periksa koneksi Anda.' }))
+      .finally(() => setLinkPending(false));
+  };
+
+  const linkStateBadge = invitation?.state === 'active'
+    ? { label: 'Link Aktif', className: 'bg-emerald-100 text-emerald-800 border-emerald-200' }
+    : invitation?.state === 'not_generated'
+      ? { label: 'Belum Dibuat', className: 'bg-amber-100 text-amber-800 border-amber-200' }
+      : { label: 'Tidak Tersedia', className: 'bg-slate-100 text-slate-700 border-slate-200' };
+  const canCopy = Boolean(invitation?.can_copy) && !linkPending;
+  const canRegenerate = Boolean(invitation && (invitation.can_regenerate || invitation.can_generate)) && !linkPending;
 
   return (
     <>
@@ -112,52 +231,78 @@ export default function RsvpSetting() {
                   Masa berlaku tautan disesuaikan dengan tenggat waktu yang Anda atur.
                 </p>
               </div>
-              <span className="px-2.5 py-0.5 inline-flex items-center rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 border border-emerald-200">
-                Link Aktif
-              </span>
+              {isOwner && (
+                <span className={`px-2.5 py-0.5 inline-flex items-center rounded-full text-xs font-medium border ${linkStateBadge.className}`}>
+                  {linkStateBadge.label}
+                </span>
+              )}
             </div>
-            {/* Copy Link & Regenerate Link Section */}
-            <div className="w-full space-y-2 flex flex-col items-start">
-              {/* Input RSVP URL */}
-              <Input
-                readOnly
-                className="w-full bg-muted/50 text-sm font-mono"
-                value={rsvpUrl}
-              />
-              <div className="w-auto gap-2 flex flex-wrap items-start">
-                {/* Copy Link */}
-                <Button
-                  type="button"
-                  onClick={handleCopy}
-                  asChild
-                >
-                  <div className="flex flex-wrap justify-start items-center">
-                    <i className={`fa-solid ${isCopied ? "fa-check" : "fa-copy"} mr-2`}></i>
-                    <p>{isCopied ? "Link Copied!" : "Copy Link"}</p>
-                  </div>
-                </Button>
-                {/* Regenerate Link */}
-                <Button
-                  variant="outline"
-                  onClick={() => handleRegenerateLink()}
-                  asChild
-                >
-                  <div className="flex flex-wrap justify-start items-center">
-                    <i className="fa-solid fa-refresh mr-2"></i>
-                    <p>Regenerate Link</p>
-                  </div>
-                </Button>
+            {isOwner ? (
+              <div className="w-full space-y-2 flex flex-col items-start">
+                {/* Link Value (hidden; authorized copy returns it on demand) */}
+                <Input
+                  readOnly
+                  className="w-full bg-muted/50 text-sm font-mono"
+                  value="Tautan undangan dikirim lewat tombol Copy"
+                  aria-label="Tautan RSVP tersembunyi"
+                />
+                <div className="w-auto gap-2 flex flex-wrap items-start">
+                  {/* Generate (first cycle recovery) */}
+                  {invitation?.can_generate && (
+                    <Button
+                      type="button"
+                      onClick={handleGenerateLink}
+                      disabled={linkPending}
+                    >
+                      <div className="flex flex-wrap justify-start items-center">
+                        <i className="fa-solid fa-wand-magic-sparkles mr-2" aria-hidden="true"></i>
+                        <p>{linkPending ? 'Memproses…' : 'Generate Link'}</p>
+                      </div>
+                    </Button>
+                  )}
+                  {/* Copy Link */}
+                  <Button
+                    type="button"
+                    onClick={handleCopy}
+                    disabled={!canCopy}
+                    asChild={false}
+                  >
+                    <div className="flex flex-wrap justify-start items-center">
+                      <i className={`fa-solid ${isCopied ? "fa-check" : "fa-copy"} mr-2`} aria-hidden="true"></i>
+                      <p>{isCopied ? "Link Copied!" : "Copy Link"}</p>
+                    </div>
+                  </Button>
+                  {/* Regenerate Link */}
+                  <Button
+                    variant="outline"
+                    onClick={handleRegenerateLink}
+                    disabled={!canRegenerate}
+                  >
+                    <div className="flex flex-wrap justify-start items-center">
+                      <i className="fa-solid fa-refresh mr-2" aria-hidden="true"></i>
+                      <p>Regenerate Link</p>
+                    </div>
+                  </Button>
+                </div>
+                {linkMessage && (
+                  <p role={linkMessage.tone === 'error' ? 'alert' : 'status'} className={`text-xs ${linkMessage.tone === 'error' ? 'text-red-600' : 'text-emerald-700'}`}>
+                    {linkMessage.text}
+                  </p>
+                )}
               </div>
-            </div>
+            ) : (
+              <p className="w-full text-sm text-muted-foreground">
+                Hanya pemilik Wedding yang dapat mengelola tautan undangan.
+              </p>
+            )}
             {/* RSVP Link Expiration Section */}
             <div className="flex items-center space-x-2 text-xs text-muted-foreground">
-              <Clock className="w-4 h-4 text-amber-500" />
+              <Clock className="w-4 h-4 text-amber-500" aria-hidden="true" />
               <span>
                 Tautan ini akan expire pada:{" "}
                 <strong className="text-foreground">
-                  {getExpirationDate(form.rsvp_deadline_days_before ?? 1)}
-                </strong>{" "}
-                ({form.rsvp_deadline_days_before} hari dari sekarang)
+                  {formatExpiration(invitation?.expires_at ?? null)}
+                </strong>
               </span>
             </div>
           </div>
@@ -165,76 +310,57 @@ export default function RsvpSetting() {
           {/* Form Settings */}
           <form onSubmit={handleSave} className="space-y-5">
             <div className="gap-x-10 gap-y-4 grid grid-cols-1 sm:grid-cols-2">
-              {/* Initial Guest Count */}
+              {/* Max Pax Per RSVP */}
               <div>
-                <label htmlFor="initial_guest_count" className="mb-1 block text-sm font-medium">
-                  Initial Guest Quota
-                </label>
-                <Input
-                  id="initial_guest_count"
-                  name="initial_guest_count"
-                  type="number"
-                  min="1"
-                  value={form.initial_guest_count}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      initial_guest_count: Number(e.target.value)
-                    })
-                  }
-                  placeholder="Contoh: 100"
-                  required
-                />
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Perkiraan awal total tamu undangan.
-                </p>
-              </div>
-              {/* Max Pax Per Capacity */}
-              <div>
-                <label htmlFor="max_pax_per_capacity" className="mb-1 block text-sm font-medium">
+                <label htmlFor="max_pax_per_rsvp" className="mb-1 block text-sm font-medium">
                   Maximum Pax Per Invite
                 </label>
                 <Input
-                  id="max_pax_per_capacity"
-                  name="max_pax_per_capacity"
+                  id="max_pax_per_rsvp"
+                  name="max_pax_per_rsvp"
                   type="number"
                   min="1"
-                  value={form.max_pax_per_capacity}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      max_pax_per_capacity: Number(e.target.value)
-                    })
-                  }
+                  max="5"
+                  value={form.data.max_pax_per_rsvp}
+                  disabled={!canUpdate}
+                  onChange={(e) => form.setData('max_pax_per_rsvp', Math.max(1, Math.min(5, Number(e.target.value) || 1)))}
                   placeholder="Contoh: 4"
                   required
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Maksimal pendamping yang bisa dibawa 1 tamu.
+                  Maksimal pendamping yang bisa dibawa 1 tamu (maks. 5).
                 </p>
               </div>
-              {/* Default Pax Amount */}
+              {/* Capacity */}
               <div>
-                <label htmlFor="pax_confirmed" className="mb-1 block text-sm font-medium">
-                  Default Pax Amount
+                <label htmlFor="capacity" className="mb-1 block text-sm font-medium">
+                  Kapasitas Tamu
+                </label>
+                <label className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    className="max-w-4 h-4 accent-primary cursor-pointer"
+                    checked={!unlimitedCapacity}
+                    disabled={!canUpdate}
+                    onChange={(e) => {
+                      setUnlimitedCapacity(!e.target.checked);
+                      form.setData('capacity', e.target.checked ? Math.max(1, form.data.capacity) : 0);
+                    }}
+                  />
+                  Batasi kapasitas total
                 </label>
                 <Input
-                  id="pax_confirmed"
-                  name="pax_confirmed"
+                  id="capacity"
+                  name="capacity"
                   type="number"
                   min="1"
-                  value={form.pax_confirmed}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      pax_confirmed: Number(e.target.value)
-                    })
-                  }
-                  placeholder="Contoh: 1"
-                  required
+                  value={unlimitedCapacity ? '' : form.data.capacity}
+                  disabled={!canUpdate || unlimitedCapacity}
+                  placeholder="Tidak terbatas"
+                  onChange={(e) => form.setData('capacity', e.target.value === '' ? 0 : Math.max(1, Number(e.target.value) || 1))}
                 />
-                <p className="text-xs text-muted-foreground mt-1">
-                  Jumlah pendamping awal saat tamu baru mengisi Guest Registration Form.
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Kosongkan atau centang untuk kapasitas tanpa batas.
                 </p>
               </div>
               {/* RSVP Deadline (Days Before) */}
@@ -247,13 +373,10 @@ export default function RsvpSetting() {
                   name="rsvp_deadline_days_before"
                   type="number"
                   min="1"
-                  value={form.rsvp_deadline_days_before}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      rsvp_deadline_days_before: Number(e.target.value)
-                    })
-                  }
+                  max="365"
+                  value={form.data.rsvp_deadline_days_before}
+                  disabled={!canUpdate}
+                  onChange={(e) => form.setData('rsvp_deadline_days_before', Math.max(1, Math.min(365, Number(e.target.value) || 1)))}
                   placeholder="Contoh: 7"
                   required
                 />
@@ -262,19 +385,26 @@ export default function RsvpSetting() {
                 </p>
               </div>
             </div>
+            {/* Error Summary */}
+            <p role="alert" className="text-sm text-red-600">
+              {Object.values(form.errors).join(' ')}
+            </p>
             {/* Action Buttons */}
-            <div className="pt-4 gap-3 flex justify-start ">
-              <Button
-                variant="outline"
-                type="button"
-                onClick={handleCancel}
-              >
-                Cancel
-              </Button>
-              <Button type="submit">
-                Save Setting
-              </Button>
-            </div>
+            {canUpdate && (
+              <div className="pt-4 gap-3 flex justify-start ">
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={handleCancel}
+                  disabled={form.processing}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={form.processing}>
+                  {form.processing ? 'Menyimpan…' : 'Save Setting'}
+                </Button>
+              </div>
+            )}
           </form>
         </div>
       </div>

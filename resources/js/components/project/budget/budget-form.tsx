@@ -1,3 +1,4 @@
+import { withStringRouteIds } from '@/lib/wayfinder-route-ids';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { router, useForm, usePage } from '@inertiajs/react';
 import { Input } from '@/components/ui/input';
@@ -90,7 +91,7 @@ export default function BudgetForm({
         setCategoryError('');
         const args = { wedding, budget_category: target.id };
         router.visit(
-            deleting ? destroyCategory.url(args) : renameCategory.url(args),
+            deleting ? withStringRouteIds(destroyCategory.url)(args) : withStringRouteIds(renameCategory.url)(args),
             {
                 method: deleting ? 'delete' : 'patch',
                 data: deleting ? { expected_cycle: expectedCycle } : { expected_cycle: expectedCycle, name: editCategory },
@@ -161,8 +162,8 @@ export default function BudgetForm({
             },
         };
         if (budget)
-            form.patch(update.url({ wedding, budget: budget.id }), options);
-        else form.post(store.url({ wedding }), options);
+            form.patch(withStringRouteIds(update.url)({ wedding, budget: budget.id }), options);
+        else form.post(withStringRouteIds(store.url)({ wedding }), options);
     };
     return (
         <form className="space-y-4 p-4" onSubmit={submit}>

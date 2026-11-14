@@ -9,6 +9,7 @@ use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\ChecklistBulkDeletionController;
 use App\Http\Controllers\ChecklistController;
 use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\GuestExportController;
 use App\Http\Controllers\GuestInvitationController;
 use App\Http\Controllers\GuestManagementController;
 use App\Http\Controllers\GuestPhoneChallengeController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\GuestRsvpSettingsController;
 use App\Http\Controllers\PublicGuestRsvpController;
 use App\Http\Controllers\RecurrenceGroupController;
 use App\Http\Controllers\RedeemWeddingInvitationController;
+use App\Http\Controllers\RsvpManagementController;
 use App\Http\Controllers\TaskBulkDeletionController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\WeddingController;
@@ -64,7 +66,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     $guestIdPattern = '(?:'.implode('|', $guestIdPatterns).')';
 
     Route::middleware(GuestRsvpWeb::class)->scopeBindings()->where(['guest' => $guestIdPattern, 'wedding' => $guestIdPattern])->group(function (): void {
+        Route::post('weddings/{wedding}/guests/bulk-remove', [GuestManagementController::class, 'bulkRemove'])->name('weddings.guests.bulk-remove');
+        Route::get('weddings/{wedding}/guest-exports/{format}', [GuestExportController::class, '__invoke'])->where('format', 'csv|pdf')->name('weddings.guests.export');
         Route::get('weddings/{wedding}/guests', [GuestManagementController::class, 'index'])->name('weddings.guests.index');
+        Route::get('weddings/{wedding}/rsvps', [RsvpManagementController::class, 'index'])->name('weddings.rsvps.index');
+        Route::get('weddings/{wedding}/rsvp-settings', [GuestRsvpSettingsController::class, 'show'])->name('weddings.rsvp-settings.show');
         Route::patch('weddings/{wedding}/rsvp-settings', [GuestRsvpSettingsController::class, 'update'])->name('weddings.rsvp-settings.update');
         Route::get('weddings/{wedding}/guests/{guest}', [GuestManagementController::class, 'show'])->name('weddings.guests.show');
         Route::patch('weddings/{wedding}/guests/{guest}/name', [GuestManagementController::class, 'name'])->name('weddings.guests.name');
@@ -118,6 +124,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('invited-projects/{wedding}', [WeddingController::class, 'invitedShow'])->name('invited-projects.show');
     Route::get('weddings/{wedding}/onboarding', [WeddingController::class, 'editOnboarding'])->name('weddings.onboarding.edit');
     Route::post('weddings/{wedding}/onboarding', [WeddingController::class, 'completeOnboarding'])->name('weddings.onboarding.complete');
+    Route::get('weddings/{wedding}/information', [WeddingController::class, 'information'])->name('weddings.information.show');
     Route::match(['put', 'patch'], 'weddings/{wedding}', [WeddingController::class, 'update'])->name('weddings.update');
     Route::post('weddings/{wedding}/cancel', [WeddingController::class, 'cancel'])->name('weddings.cancel');
     Route::post('weddings/{wedding}/restore', [WeddingController::class, 'restore'])->name('weddings.restore');

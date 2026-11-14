@@ -28,8 +28,9 @@ test('Wedding creation leaves invitations unissued and applies independent RSVP 
     expect($wedding->guest_invitation_invalidated_at)->toBeNull();
     expect($wedding->rsvp_deadline_days_before)->toBe(15);
     expect($wedding->rsvp_max_pax)->toBe(2);
-    expect($wedding->rsvp_capacity_enabled)->toBeFalse();
-    expect($wedding->rsvp_capacity)->toBeNull();
+    // A positive initial estimate enables the capacity from that estimate.
+    expect($wedding->rsvp_capacity_enabled)->toBeTrue();
+    expect($wedding->rsvp_capacity)->toBe(100);
     expect($wedding->initial_guest_count)->toBe(100);
     expect($wedding->guests)->toHaveCount(0);
 });

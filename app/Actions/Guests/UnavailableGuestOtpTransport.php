@@ -11,8 +11,10 @@ class UnavailableGuestOtpTransport implements GuestOtpTransport
         throw new HttpException(503, 'Phone verification is unavailable.');
     }
 
-    public function send(string $challengeId, #[\SensitiveParameter] string $phone, #[\SensitiveParameter] string $code): void
+    public function send(string $challengeId, #[\SensitiveParameter] string $phone, #[\SensitiveParameter] string $code): string
     {
         $this->assertAvailable();
+
+        throw new \LogicException('Unreachable: the unavailable transport always refuses to send.');
     }
 }

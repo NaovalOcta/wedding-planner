@@ -1,6 +1,8 @@
 <?php
 
 use App\Actions\Weddings\DeleteWeddingCycleData;
+use App\Actions\Weddings\ResetWedding;
+use App\Models\Guest;
 use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingInvitation;
@@ -141,6 +143,75 @@ test('redemption committed first then cleanup removes the member and preserves t
         $replay->wait();
         $this->assertSame(0, $replay->getExitCode(), $replay->getOutput().$replay->getErrorOutput());
         expect($replay->getOutput())->toContain('RESULT:validation:code');
+    } finally {
+        $worker?->stop();
+        while (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+        WeddingWriterFixture::close();
+    }
+});
+
+test('Reset committed first reconciles the blocked same-version reset without reusing capacity or mutating', function () {
+    WeddingWriterFixture::open();
+    $worker = null;
+    try {
+        [$owner, $wedding, $invitation] = WeddingWriterFixture::scenario();
+        $guest = Guest::factory()->verified('+62813000111')->for($wedding)->create(['name' => 'Reset Race Guest']);
+
+        // The test-side transaction holds the User and Wedding root locks while
+        // the independent Reset worker waits on them.
+        DB::transaction(function () use ($owner, $wedding, &$worker): void {
+            $lockedOwner = User::query()->lockForUpdate()->findOrFail($owner->id);
+            $lockedWedding = Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
+
+            $worker = weddingWriterChild('reset-wedding', $wedding, ['actor' => $owner->id, 'expected_cycle' => '1']);
+            [$output, $errorOutput] = weddingWriterWait($worker);
+            $this->assertStringContainsString('ATTEMPT', $output.$errorOutput);
+
+            app(ResetWedding::class)->handle($lockedOwner, $lockedWedding, '1');
+        }, 3);
+        $worker->wait();
+
+        $this->assertSame(0, $worker->getExitCode(), $worker->getOutput().$worker->getErrorOutput());
+        expect($worker->getOutput())->toContain('RESULT:replay');
+        expect(Guest::query()->where('wedding_id', $wedding->id)->count())->toBe(0);
+        expect((string) DB::table('weddings')->where('id', $wedding->id)->value('planning_cycle_version'))->toBe('2');
+        expect(DB::table('weddings')->where('id', $wedding->id)->value('onboarding_status'))->toBe('incomplete');
+        expect(WeddingInvitation::query()->find($invitation->id)->revoked_at)->not->toBeNull();
+    } finally {
+        $worker?->stop();
+        while (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+        WeddingWriterFixture::close();
+    }
+});
+
+test('Reset worker committed first leaves the retry as an informational replay without any mutation', function () {
+    WeddingWriterFixture::open();
+    $worker = null;
+    try {
+        [$owner, $wedding, $invitation] = WeddingWriterFixture::scenario();
+        Guest::factory()->verified('+62813000222')->for($wedding)->create(['name' => 'Reset Worker Race Guest']);
+
+        $worker = weddingWriterChild('reset-wedding', $wedding, ['actor' => $owner->id, 'expected_cycle' => '1']);
+        $worker->start(function (string $type, string $chunk): void {});
+        $worker->wait();
+
+        $this->assertSame(0, $worker->getExitCode(), $worker->getOutput().$worker->getErrorOutput());
+        expect($worker->getOutput())->toContain('RESULT:reset');
+        expect((string) DB::table('weddings')->where('id', $wedding->id)->value('planning_cycle_version'))->toBe('2');
+        expect(DB::table('weddings')->where('id', $wedding->id)->value('onboarding_status'))->toBe('incomplete');
+        expect(Guest::query()->where('wedding_id', $wedding->id)->count())->toBe(0);
+        expect(WeddingInvitation::query()->find($invitation->id)->revoked_at)->not->toBeNull();
+
+        // The lost-response retry from the same epoch is a replay; no rows change hands.
+        $postResetGuest = Guest::factory()->verified('+62813000333')->for($wedding)->create(['name' => 'New Cycle After Worker Reset']);
+        $retry = app(ResetWedding::class)->handle($owner->fresh(), $wedding->fresh(), '1');
+        expect($retry['outcome'])->toBe('replay');
+        expect(Guest::query()->find($postResetGuest->id))->not->toBeNull();
+        expect((string) DB::table('weddings')->where('id', $wedding->id)->value('planning_cycle_version'))->toBe('2');
     } finally {
         $worker?->stop();
         while (DB::transactionLevel() > 0) {

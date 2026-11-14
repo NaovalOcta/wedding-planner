@@ -120,7 +120,7 @@ test('I07 verification committing before resend cannot retain incomplete old pro
         User::query()->whereKey($owner->id)->lockForUpdate()->firstOrFail();
         Wedding::query()->whereKey($wedding->id)->lockForUpdate()->firstOrFail();
         $process = guestOtpWorker('issue', ['wedding' => $wedding->id, 'token' => $token, 'phone' => '081234567890', 'ip' => '192.0.2.1']);
-        app(VerifyGuestPhone::class)->handle($wedding, $token, $challenge->id, 'guest-session', 'initial', '012345');
+        app(VerifyGuestPhone::class)->handle($wedding, $token, $challenge->id, 'guest-session', 'initial', '012345', '1');
         DB::commit();
         $process->wait();
         $this->assertSame(0, $process->getExitCode(), $process->getOutput().$process->getErrorOutput());
@@ -254,7 +254,7 @@ test('D03 issuance committing before Owner deactivation preserves accounting but
         IsolatedGuestVerification::assertCount($this, 'guest_otp_request_reservations', 1);
         $challenge = IsolatedGuestVerification::created(PhoneVerificationChallenge::class)->sole();
         try {
-            app(VerifyGuestPhone::class)->handle($wedding, $token, $challenge->id, 'guest-session', 'initial', '012345');
+            app(VerifyGuestPhone::class)->handle($wedding, $token, $challenge->id, 'guest-session', 'initial', '012345', '1');
             $this->fail('A deactivated Owner must not grant verification authority.');
         } catch (ValidationException $exception) {
             expect(array_keys($exception->errors()))->toBe(['invitation']);

@@ -1,15 +1,14 @@
-import React, { ReactNode, useMemo } from 'react';
-import { Users, UserCheck, Heart, Briefcase, HelpCircle, Building2 } from 'lucide-react';
-import { GuestArrayProps, guestRelationship } from '@/types/project/guest'; // atau lokasi file guestRelationship Anda
+import React from 'react';
+import { Users, Heart, Briefcase, HelpCircle, UserCheck, Building2 } from 'lucide-react';
+import { guestRelationship } from '@/types/project/guest';
 
-/** Configuration map for guest relationship, mapping each relationship type to its corresponding color, background color, and icon.
- * 
- * @property {string} label - The label for the relationship type.
- * @property {string} color - The background color class for the icon.
- * @property {string} bgColor - The text and icon color class.
- * @property {React.ReactNode} icon - The icon component to display for the relationship type.
- * 
- */
+type GuestAnalyticsProps = {
+  statistics: Record<string, number | boolean | null> & {
+    relationship_counts?: Record<string, number>;
+  };
+};
+
+/** Configuration map for guest relationship, mapping each relationship type to its corresponding color, background color, and icon. */
 const relationshipConfig: Record<string, {
   label: string;
   color: string;
@@ -54,43 +53,30 @@ const relationshipConfig: Record<string, {
   },
 };
 
-export default function GuestAnalytics({ guests }: GuestArrayProps) {
-  /**
-   * Calculate Guest Analytic Data
-   */
-  const analyticsData = useMemo(() => {
-    const total = guests.length;
-
-    const counts = guestRelationship.reduce((acc, rel) => {
-      acc[rel] = 0;
-      return acc;
-    }, {} as Record<string, number>);
-
-    guests.forEach((guest) => {
-      if (counts[guest.relationship] !== undefined) {
-        counts[guest.relationship] += 1;
-      } else {
-        counts['other'] = (counts['other'] || 0) + 1;
-      }
-    });
-
-    return { total, counts };
-  }, [guests]);
+export default function GuestAnalytics({ statistics }: GuestAnalyticsProps) {
+  const total = Number(statistics.registered_groups ?? 0);
+  const relationshipCounts = statistics.relationship_counts ?? {};
+  const countFor = (relationship: string): number => Number(relationshipCounts[relationship] ?? 0);
+  const relationshipTotal = guestRelationship.reduce((sum, relationship) => sum + countFor(relationship), 0);
 
   /**
    * Render Progess Bar
    */
   const renderProgressBar = (): React.ReactNode => {
-    return guestRelationship.map((rel) => {
-      const count = analyticsData.counts[rel] || 0;
-      const percentage = analyticsData.total > 0 ? (count / analyticsData.total) * 100 : 0;
-      const config = relationshipConfig[rel] || relationshipConfig.other;
+    if (relationshipTotal === 0) {
+      return <div className="h-full w-full bg-muted" />;
+    }
+
+    return guestRelationship.map((relationship) => {
+      const count = countFor(relationship);
+      const percentage = (count / relationshipTotal) * 100;
+      const config = relationshipConfig[relationship] || relationshipConfig.other;
 
       if (percentage === 0) return null;
 
       return (
         <div
-          key={rel}
+          key={relationship}
           style={{ width: `${percentage}%` }}
           className={`h-full ${config.color} transition-all duration-300 hover:opacity-85`}
           title={`${config.label}: ${count} (${percentage.toFixed(1)}%)`}
@@ -103,14 +89,14 @@ export default function GuestAnalytics({ guests }: GuestArrayProps) {
    * Render Category Badge
    */
   const renderCategoryBadge = (): React.ReactNode => {
-    return guestRelationship.map((rel) => {
-      const count = analyticsData.counts[rel] || 0;
-      const percentage = analyticsData.total > 0 ? ((count / analyticsData.total) * 100).toFixed(1) : '0';
-      const config = relationshipConfig[rel] || relationshipConfig.other;
+    return guestRelationship.map((relationship) => {
+      const count = countFor(relationship);
+      const percentage = relationshipTotal > 0 ? ((count / relationshipTotal) * 100).toFixed(1) : '0.0';
+      const config = relationshipConfig[relationship] || relationshipConfig.other;
 
       return (
         <div
-          key={rel}
+          key={relationship}
           className="p-3 rounded-lg border border-border/60 bg-muted/30 hover:bg-muted/60 transition-colors flex flex-col justify-between"
         >
           <div className="flex flex-wrap items-center gap-1.5 mb-2">
@@ -128,7 +114,6 @@ export default function GuestAnalytics({ guests }: GuestArrayProps) {
     })
   }
 
-
   return (
     <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
       {/* Total Guest Card */}
@@ -141,13 +126,13 @@ export default function GuestAnalytics({ guests }: GuestArrayProps) {
             </div>
           </div>
           <div className="mt-4">
-            <h2 className="text-3xl font-bold text-foreground">{analyticsData.total}</h2>
+            <h2 className="text-3xl font-bold text-foreground">{total}</h2>
             <p className="text-xs text-muted-foreground mt-1">Tamu tercatat</p>
           </div>
         </div>
         <div className="mt-4 pt-3 border-t border-border/60 text-xs text-muted-foreground flex flex-wrap justify-between items-center truncate">
-          <span>Kategori Aktif</span>
-          <span className="font-semibold text-foreground">{guestRelationship.length} Kelompok</span>
+          <span>Konfirmasi Hadir</span>
+          <span className="font-semibold text-foreground">{Number(statistics.attending_people ?? 0)} orang</span>
         </div>
       </div>
 

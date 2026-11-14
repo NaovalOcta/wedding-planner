@@ -14,14 +14,14 @@ function weddingUpdatePayload(array $overrides = []): array
         'wedding_date' => '2027-08-15',
         'wedding_end_date' => '2027-08-16',
         'description' => 'Deskripsi pernikahan yang telah diperbarui.',
-        'initial_guest_count' => 350,
         'venue' => 'Grand Ballroom',
         'address' => 'Jl. Anggrek No. 10',
         'city' => 'Surabaya',
+        'expected_cycle' => '1',
     ], $overrides);
 }
 
-test('allows owner to update wedding with 10 client-editable fields and immediate lifecycle status', function () {
+test('allows owner to update wedding with the approved editable fields and immediate lifecycle status', function () {
     Carbon::setTestNow('2026-09-22');
 
     $owner = User::factory()->create();
@@ -30,6 +30,7 @@ test('allows owner to update wedding with 10 client-editable fields and immediat
         'wedding_date' => '2026-09-10',
         'wedding_end_date' => '2026-09-12',
         'status' => 'Completed',
+        'initial_guest_count' => 350,
     ]);
     WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
 

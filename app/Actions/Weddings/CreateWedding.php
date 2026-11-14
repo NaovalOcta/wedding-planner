@@ -26,6 +26,7 @@ class CreateWedding
                 ]);
             }
 
+            $estimate = $validatedData['initial_guest_count'] ?? null;
             $wedding = Wedding::query()->create([
                 'wedding_name' => $validatedData['wedding_name'],
                 'bride_name' => $validatedData['bride_name'],
@@ -34,13 +35,13 @@ class CreateWedding
                 'wedding_end_date' => $validatedData['wedding_end_date'],
                 'description' => $validatedData['description'] ?? null,
                 'status' => 'Planning',
-                'rsvp_deadline_days_before' => 15,
                 'onboarding_status' => 'completed',
-                'initial_guest_count' => $validatedData['initial_guest_count'] ?? null,
+                'initial_guest_count' => $estimate,
                 'venue' => $validatedData['venue'],
                 'address' => $validatedData['address'],
                 'city' => $validatedData['city'],
             ]);
+            $wedding->forceFill(InitializeWeddingCycle::forEstimate($estimate))->save();
 
             WeddingMember::query()->create([
                 'user_id' => $user->id,

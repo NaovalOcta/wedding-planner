@@ -5,6 +5,8 @@ import { useAppointmentManagement } from '@/hooks/use-appointment-management';
 import Management from '@/pages/project/appointment/appointment-manage';
 import AppointmentTable from './table';
 import { canonicalAppointmentStatuses } from '@/lib/appointment';
+import { withStringRouteIds } from '@/lib/wayfinder-route-ids';
+import { update } from '@/actions/App/Http/Controllers/AppointmentController';
 import type { AppointmentCard } from '@/types/project/appointment';
 
 const state = vi.hoisted(() => ({ open: vi.fn(), get: vi.fn() }));
@@ -47,6 +49,18 @@ const card: AppointmentCard = {
     permissions: { update: true, cancel: true, delete: true },
 };
 const actions = { onEdit: () => {}, onDelete: () => {}, onExpand: () => {} };
+
+test('appointment write route retains exact identifiers, method and query', () => {
+    const route = withStringRouteIds(update.patch)(
+        { wedding: '9007199254740993', appointment: '9007199254740995' },
+        { query: { status: 'upcoming' } },
+    );
+
+    expect(route).toEqual({
+        method: 'patch',
+        url: '/weddings/9007199254740993/appointments/9007199254740995?status=upcoming',
+    });
+});
 
 test('appointment presentation uses only the four canonical lifecycle statuses', () => {
     expect(canonicalAppointmentStatuses).toEqual([

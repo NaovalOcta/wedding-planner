@@ -2,6 +2,7 @@
 
 namespace App\Actions\Guests;
 
+use App\Actions\Weddings\RequireCurrentWeddingCycle;
 use App\Models\Wedding;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -16,16 +17,21 @@ class GuestRsvpSession
         if (($previous['wedding_id'] ?? null) === $wedding->id && $previous['invitation'] === $invitation) {
             return;
         }
-        $this->put($request, ['wedding_id' => $wedding->id, 'invitation' => $invitation, 'binding' => bin2hex(random_bytes(32))]);
+        $cycle = Wedding::query()->whereKey($wedding->id)->value('planning_cycle_version');
+        $cycle = is_int($cycle) || is_string($cycle) ? (string) $cycle : '';
+        if (! RequireCurrentWeddingCycle::isValid($cycle)) {
+            throw new HttpException(503, 'Phone verification is unavailable.');
+        }
+        $this->put($request, ['wedding_id' => $wedding->id, 'invitation' => $invitation, 'planning_cycle' => $cycle, 'binding' => bin2hex(random_bytes(32))]);
     }
 
-    /** @return array{wedding_id: int, invitation: string, binding: string, challenge_id?: string, purpose?: string, proof?: string} */
+    /** @return array{wedding_id: int, invitation: string, planning_cycle: string, binding: string, challenge_id?: string, purpose?: string, proof?: string} */
     public function get(Request $request): array
     {
         return $this->available($request) ?? throw new HttpException(404, 'Invitation is unavailable.');
     }
 
-    /** @return array{wedding_id: int, invitation: string, binding: string, challenge_id?: string, purpose?: string, proof?: string}|null */
+    /** @return array{wedding_id: int, invitation: string, planning_cycle: string, binding: string, challenge_id?: string, purpose?: string, proof?: string}|null */
     public function available(Request $request): ?array
     {
         try {
@@ -33,6 +39,13 @@ class GuestRsvpSession
             $context = is_string($encrypted) ? json_decode(Crypt::decryptString($encrypted), true, 512, JSON_THROW_ON_ERROR) : null;
             if (is_array($context) && is_int($context['wedding_id'] ?? null) && is_string($context['invitation'] ?? null) && is_string($context['binding'] ?? null)) {
                 $safe = ['wedding_id' => $context['wedding_id'], 'invitation' => $context['invitation'], 'binding' => $context['binding']];
+                // Legacy authorities (pre-cutover sessions without a planning cycle) are no longer valid.
+                if (! RequireCurrentWeddingCycle::isValid($context['planning_cycle'] ?? null)) {
+                    $request->session()->forget('guest_rsvp');
+
+                    return null;
+                }
+                $safe['planning_cycle'] = (string) $context['planning_cycle'];
                 foreach (['challenge_id', 'purpose', 'proof'] as $key) {
                     if (is_string($context[$key] ?? null)) {
                         $safe[$key] = $context[$key];
@@ -54,7 +67,7 @@ class GuestRsvpSession
         $request->session()->put('guest_rsvp', Crypt::encryptString(json_encode($context, JSON_THROW_ON_ERROR)));
     }
 
-    /** @return array{wedding_id: int, invitation: string, binding: string, challenge_id: string, purpose: string, proof: string} */
+    /** @return array{wedding_id: int, invitation: string, planning_cycle: string, binding: string, challenge_id: string, purpose: string, proof: string} */
     public function authority(Request $request, ?string $challengeId = null): array
     {
         $context = $this->get($request);

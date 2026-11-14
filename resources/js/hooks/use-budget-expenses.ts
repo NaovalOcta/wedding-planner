@@ -1,3 +1,4 @@
+import { withStringRouteIds } from '@/lib/wayfinder-route-ids';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { show } from '@/actions/App/Http/Controllers/BudgetController';
 import {
@@ -34,7 +35,7 @@ export function useBudgetExpenses(page: BudgetPageProps) {
             put(id, { status: 'loading' });
             try {
                 const response = await fetch(
-                    show.url({ wedding, budget: id }),
+                    withStringRouteIds(show.url)({ wedding, budget: id }),
                     {
                         headers: { Accept: 'application/json' },
                         credentials: 'same-origin',

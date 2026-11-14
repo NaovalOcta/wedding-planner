@@ -2,6 +2,7 @@
 
 namespace App\Actions\Guests;
 
+use App\Actions\Weddings\RequireCurrentWeddingCycle;
 use App\Models\Guest;
 use App\Models\PhoneVerificationChallenge;
 use App\Models\Rsvp;
@@ -14,10 +15,11 @@ class ReadGuestRsvp
     public function __construct(private LockGuestWedding $lock, private GuestProofDigests $digests, private GuestRsvpEligibility $eligibility) {}
 
     /** @return array<string, mixed> */
-    public function handle(Wedding $parent, string $challengeId, #[\SensitiveParameter] string $proof, #[\SensitiveParameter] string $session, #[\SensitiveParameter] ?string $invitation = null): array
+    public function handle(Wedding $parent, string $challengeId, #[\SensitiveParameter] string $proof, #[\SensitiveParameter] string $session, #[\SensitiveParameter] ?string $invitation, string $planningCycle): array
     {
-        return DB::transaction(function () use ($parent, $challengeId, $proof, $session, $invitation): array {
+        return DB::transaction(function () use ($parent, $challengeId, $proof, $session, $invitation, $planningCycle): array {
             $wedding = $this->lock->handle($parent);
+            app(RequireCurrentWeddingCycle::class)->handle($wedding, $planningCycle);
             $challenge = PhoneVerificationChallenge::query()->where('wedding_id', $wedding->id)->lockForUpdate()->find($challengeId);
             $now = now('UTC');
             if ($challenge === null || ! in_array($challenge->purpose, ['initial', 'change', 'read', 'reconfirm'], true)

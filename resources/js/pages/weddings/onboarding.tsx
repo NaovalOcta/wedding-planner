@@ -7,11 +7,7 @@ import { TextArea } from '@/components/ui/input-text-area';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { store } from '@/routes/weddings';
-
-type OnboardingProps = { onboardingInput: [] } & (
-    | { weddingId: null; onboardingTarget: null }
-    | { weddingId: number; onboardingTarget: string }
-);
+import type { OnboardingPageProps } from '@/types/project/wedding';
 
 const fields = [
     { name: 'wedding_name', label: 'Wedding name', type: 'text' },
@@ -26,12 +22,15 @@ const fields = [
 
 export default function Onboarding({
     weddingId,
+    onboardingInput,
     onboardingTarget,
-}: OnboardingProps) {
-    const form =
-        weddingId === null
-            ? store.form()
-            : { action: onboardingTarget, method: 'post' as const };
+    expectedCycle,
+}: OnboardingPageProps) {
+    const reOnboarding = weddingId !== null;
+    const form = reOnboarding
+        ? { action: onboardingTarget, method: 'post' as const }
+        : store.form();
+    const input = reOnboarding ? onboardingInput : null;
 
     return (
         <>
@@ -39,12 +38,24 @@ export default function Onboarding({
             <div className="mx-auto w-full max-w-3xl space-y-6 p-6">
                 <Heading
                     title="Wedding information"
-                    description="Tell us about your wedding to begin planning."
+                    description={
+                        reOnboarding
+                            ? 'Lengkapi kembali informasi untuk memulai siklus perencanaan baru.'
+                            : 'Tell us about your wedding to begin planning.'
+                    }
                 />
                 <Form key={form.action} {...form}>
                     {({ errors, processing }) => (
                         <div className="space-y-6">
                             <InputError message={errors.wedding} />
+                            <InputError message={errors.expected_cycle} />
+                            {reOnboarding && (
+                                <input
+                                    type="hidden"
+                                    name="expected_cycle"
+                                    value={expectedCycle}
+                                />
+                            )}
                             <div className="grid gap-6 sm:grid-cols-2">
                                 {fields.map(({ name, label, type }) => (
                                     <div key={name} className="space-y-2">
@@ -54,9 +65,16 @@ export default function Onboarding({
                                             name={name}
                                             type={type}
                                             required
+                                            defaultValue={input?.[name] ?? ''}
                                             maxLength={
                                                 type === 'text'
                                                     ? 255
+                                                    : undefined
+                                            }
+                                            min={
+                                                name === 'wedding_end_date'
+                                                    ? (input?.wedding_date ??
+                                                        undefined)
                                                     : undefined
                                             }
                                             aria-invalid={Boolean(errors[name])}
@@ -83,6 +101,12 @@ export default function Onboarding({
                                     type="number"
                                     min={0}
                                     step={1}
+                                    defaultValue={
+                                        input?.initial_guest_count === null ||
+                                        input?.initial_guest_count === undefined
+                                            ? ''
+                                            : String(input.initial_guest_count)
+                                    }
                                     aria-invalid={Boolean(
                                         errors.initial_guest_count,
                                     )}
@@ -100,6 +124,7 @@ export default function Onboarding({
                                 <TextArea
                                     id="description"
                                     name="description"
+                                    defaultValue={input?.description ?? ''}
                                     aria-invalid={Boolean(errors.description)}
                                     aria-describedby="description-error"
                                 />

@@ -1,163 +1,56 @@
-import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Form } from "@inertiajs/react";
-import { GuestItem, guestRelationship } from "@/types/project/guest";
+import { useForm } from "@inertiajs/react";
+import { guestRoute } from "@/lib/guest-route";
+import type { GuestManagementRow } from "@/types/project/guest";
 
 type GuestFormProps = {
   close: () => void;
-  guest?: GuestItem
+  guest: GuestManagementRow;
+  nameTemplate: string;
+  planningCycleVersion: string;
 }
 
 export default function GuestForm({
   close,
-  guest
+  guest,
+  nameTemplate,
+  planningCycleVersion,
 }: GuestFormProps) {
-  // Used to set the initial value of the form
-  const [form, setForm] = useState<
-    Omit<
-      GuestItem,
-      "guest_id" | "guest_group" | "created_at" | "updated_at"
-    >
-  >({
-    name: "",
-    guest_contact: {
-      email: "",
-      phone_number: "",
-    },
-    relationship: guestRelationship[0],
-    notes: "",
+  const form = useForm({
+    name: guest.name,
+    expected_cycle: planningCycleVersion,
   });
 
-  /**
-   * If task Exist -> Fill the data
-   * If task Not Exist -> Set the data to Empty
-   */
-  useEffect(() => {
-    setForm({
-      name: guest?.name ?? "",
-      guest_contact: {
-        email: guest?.guest_contact?.email ?? "",
-        phone_number: guest?.guest_contact?.phone_number ?? "",
-      },
-      relationship: guest?.relationship ?? "family",
-      notes: guest?.notes ?? "",
-    });
-  }, [guest]);
-
   return (
-    <Form className="p-4 space-y-4 h-[calc(100vh-150px)] overflow-y-auto" onSubmit={(e) => e.preventDefault()}>
+    <form
+      className="p-4 space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        form.patch(guestRoute(nameTemplate, guest.id), {
+          onSuccess: () => close(),
+        });
+      }}
+    >
       {/* Name */}
       <div>
         <label htmlFor="name" className="block text-sm font-medium mb-1">
-          Guest Name <span className="text-red-500">*</span>
+          Guest Name <span className="text-red-500" aria-hidden="true">*</span>
         </label>
         <Input
           id="name"
           name="name"
           type="text"
-          value={form.name}
-          onChange={
-            (e) => setForm({
-              ...form,
-              name: e.target.value
-            })
-          }
+          value={form.data.name}
+          maxLength={255}
+          onChange={(e) => form.setData('name', e.target.value)}
           placeholder="Masukkan nama tamu"
           required
         />
       </div>
-      {/* Relationship */}
-      <div>
-        <label htmlFor="relationship" className="block text-sm font-medium mb-1">
-          Relationship <span className="text-red-500">*</span>
-        </label>
-        <Select
-          name="relationship"
-          value={form.relationship}
-          onValueChange={
-            (value) => setForm({
-              ...form,
-              relationship: value as GuestItem["relationship"]
-            })
-          }
-          required
-        >
-          <SelectTrigger className="w-full hover:border-accent capitalize cursor-pointer">
-            <SelectValue placeholder="Pilih status" />
-          </SelectTrigger>
-          <SelectContent className="capitalize">
-            {guestRelationship.map((relationship) => (
-              <SelectItem key={relationship} value={relationship}>
-                {relationship}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      {/* Email */}
-      <div>
-        <label htmlFor="email" className="block text-sm font-medium mb-1">
-          Email
-        </label>
-        <Input
-          id="email"
-          name="email"
-          type="email"
-          value={form.guest_contact.email}
-          onChange={
-            (e) => setForm({
-              ...form,
-              guest_contact: {
-                ...form.guest_contact,
-                email: e.target.value
-              }
-            })
-          }
-          placeholder="Masukkan email"
-        />
-      </div>
-      {/* Phone Number */}
-      <div>
-        <label htmlFor="phone_number" className="block text-sm font-medium mb-1">
-          Phone Number <span className="text-red-500">*</span>
-        </label>
-        <Input
-          id="phone_number"
-          name="phone_number"
-          type="text"
-          value={form.guest_contact.phone_number}
-          onChange={
-            (e) => setForm({
-              ...form,
-              guest_contact: {
-                ...form.guest_contact,
-                phone_number: e.target.value
-              }
-            })
-          }
-          placeholder="Masukkan nomor telepon"
-        />
-      </div>
-      {/* Notes */}
-      <div>
-        <label htmlFor="notes" className="block text-sm font-medium mb-1">
-          Notes
-        </label>
-        <Input
-          id="notes"
-          name="notes"
-          value={form.notes ?? ""}
-          onChange={(e) =>
-            setForm({
-              ...form,
-              notes: e.target.value || ""
-            })
-          }
-          placeholder="Masukkan notes untuk guest yang ingin anda masukkan"
-        />
-      </div>
+      <p role="alert" className="text-sm text-red-600">
+        {Object.values(form.errors).join(' ')}
+      </p>
       {/* Action buttons */}
       <div className="gap-3 flex flex-col sm:flex-row justify-start pt-2">
         <Button
@@ -168,8 +61,10 @@ export default function GuestForm({
         >
           Cancel
         </Button>
-        <Button type="submit">Submit</Button>
+        <Button type="submit" disabled={form.processing}>
+          {form.processing ? 'Menyimpan…' : 'Simpan'}
+        </Button>
       </div>
-    </Form>
+    </form>
   );
 }

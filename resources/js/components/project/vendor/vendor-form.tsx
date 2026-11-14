@@ -1,3 +1,4 @@
+import { withStringRouteIds } from '@/lib/wayfinder-route-ids';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import { toast } from 'sonner';
@@ -164,8 +165,8 @@ export default function VendorForm({
         };
         router.visit(
             deleting
-                ? destroyCategory.url({ wedding, budget_category: target.id })
-                : renameCategory.url({ wedding, budget_category: target.id }),
+                ? withStringRouteIds(destroyCategory.url)({ wedding, budget_category: target.id })
+                : withStringRouteIds(renameCategory.url)({ wedding, budget_category: target.id }),
             {
                 method: deleting ? 'delete' : 'patch',
                 data: deleting ? { expected_cycle: expectedCycle } : { expected_cycle: expectedCycle, name: editCategory },
@@ -253,8 +254,8 @@ export default function VendorForm({
         setErrors({});
         router.visit(
             vendor
-                ? update.url({ wedding, weddingVendor: vendor.id })
-                : store.url({ wedding }),
+                ? withStringRouteIds(update.url)({ wedding, weddingVendor: vendor.id })
+                : withStringRouteIds(store.url)({ wedding }),
             {
                 method: vendor ? 'patch' : 'post',
                 data: vendorPayload(draft, vendor ? initial : undefined, expectedCycle),

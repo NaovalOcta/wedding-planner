@@ -7,10 +7,13 @@ use App\Actions\Weddings\CancelWedding;
 use App\Actions\Weddings\RestoreWedding;
 use App\Actions\Weddings\SyncWeddingLifecycle;
 use App\Actions\Weddings\UpdateWedding;
+use App\Models\Guest;
+use App\Models\Rsvp;
 use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingMember;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Validation\ValidationException;
@@ -201,4 +204,80 @@ test('L08 a stale active Owner model cannot disclose credentials after account d
 
     expect(fn () => app(ManageGuestInvitation::class)->handle($owner, $wedding, 'copy', 1))->toThrow(AuthorizationException::class);
     expect($wedding->fresh()->guest_invitation_generation)->toBe(1);
+});
+
+test('wedding creation through the web provisions the first-cycle credential and ordinary retry does not rotate it', function () {
+    $owner = User::factory()->create();
+    $this->actingAs($owner)->post(route('weddings.store'), guestWeddingDates('2026-11-30', '2026-11-30'))->assertRedirect();
+    $wedding = Wedding::query()->sole();
+    expect($wedding->guest_invitation_generation)->toBe(1)->and($wedding->guest_invitation_token_hash)->not->toBeNull()
+        ->and($wedding->guest_invitation_expires_at->toIso8601String())->toBe('2026-11-30T17:00:00+00:00');
+    $token = app(ManageGuestInvitation::class)->handle($owner, $wedding->fresh(), 'copy', 1)['token'];
+    $again = app(ManageGuestInvitation::class)->provision($owner, $wedding->fresh());
+    expect($again)->toMatchArray(['provisioned' => false, 'reason' => 'exists', 'generation' => 1]);
+    expect(app(ManageGuestInvitation::class)->handle($owner, $wedding->fresh(), 'copy', 1)['token'])->toBe($token);
+    $this->assertDatabaseCount('guests', 0);
+    $this->assertDatabaseCount('rsvps', 0);
+});
+
+test('onboarding completion provisions the first-cycle credential exactly once', function () {
+    $owner = User::factory()->create();
+    $wedding = Wedding::factory()->create(['onboarding_status' => 'incomplete', 'wedding_date' => '2026-11-30', 'wedding_end_date' => '2026-11-30']);
+    WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
+    $this->actingAs($owner)->post(route('weddings.onboarding.complete', $wedding), [...guestWeddingDates('2026-11-30', '2026-11-30'), 'expected_cycle' => '1'])->assertRedirect();
+    $wedding = $wedding->fresh();
+    expect($wedding->onboarding_status)->toBe('completed')->and($wedding->guest_invitation_generation)->toBe(1);
+    $token = app(ManageGuestInvitation::class)->handle($owner, $wedding, 'copy', 1)['token'];
+    $again = app(ManageGuestInvitation::class)->provision($owner, $wedding->fresh());
+    expect($again['reason'])->toBe('exists');
+    expect(app(ManageGuestInvitation::class)->handle($owner, $wedding->fresh(), 'copy', 1)['token'])->toBe($token);
+});
+
+test('provisioning is unavailable after its expiry window passed and an otherwise valid wedding is retained', function () {
+    $owner = User::factory()->create();
+    $wedding = Wedding::factory()->create(['wedding_date' => '2026-10-01', 'wedding_end_date' => '2026-10-05']);
+    WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
+    $result = app(ManageGuestInvitation::class)->provision($owner, $wedding);
+    expect($result)->toMatchArray(['provisioned' => false, 'reason' => 'unavailable', 'generation' => 0]);
+    expect($wedding->fresh()->guest_invitation_generation)->toBe(0);
+    expect(Wedding::query()->whereKey($wedding->id)->exists())->toBeTrue();
+});
+
+test('provisioning restores a cleared credential slot for a later cycle without ever rotating a live one', function () {
+    $owner = User::factory()->create();
+    $wedding = Wedding::factory()->create(['wedding_date' => '2026-11-30', 'wedding_end_date' => '2026-11-30', 'planning_cycle_version' => '2', 'guest_invitation_generation' => 3]);
+    WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
+
+    // A later cycle with a cleared slot provisions exactly once and never rotates the live credential afterwards.
+    $result = app(ManageGuestInvitation::class)->provision($owner, $wedding->fresh());
+    expect($result['provisioned'])->toBeTrue()->and($result['generation'])->toBe(4);
+    $hash = $wedding->fresh()->guest_invitation_token_hash;
+
+    $again = app(ManageGuestInvitation::class)->provision($owner, $wedding->fresh());
+    expect($again)->toMatchArray(['provisioned' => false, 'reason' => 'exists', 'generation' => 4]);
+    expect($wedding->fresh()->guest_invitation_token_hash)->toBe($hash);
+});
+
+test('provisioning failure does not roll back an otherwise valid wedding creation', function () {
+    Crypt::shouldReceive('encryptString')->once()->andThrow(new RuntimeException('encryption down'));
+    $owner = User::factory()->create();
+    $this->withoutMiddleware(EncryptCookies::class)
+        ->actingAs($owner)->post(route('weddings.store'), guestWeddingDates('2026-11-30', '2026-11-30'))->assertRedirect();
+    $wedding = Wedding::query()->sole();
+    expect($wedding->guest_invitation_generation)->toBe(0)->and($wedding->guest_invitation_token_hash)->toBeNull();
+    expect(Wedding::query()->whereKey($wedding->id)->exists())->toBeTrue();
+    $this->assertDatabaseCount('wedding_members', 1);
+});
+
+test('recovery when the credential material is missing still allows regeneration without destroying guests', function () {
+    [$owner, $wedding] = guestRsvpContext();
+    $guest = Guest::factory()->verified()->for($wedding)->create();
+    Rsvp::factory()->for($guest)->create();
+    $wedding->getConnection()->table('weddings')->where('id', $wedding->id)->update(['guest_invitation_token_encrypted' => null]);
+    expect(fn () => app(ManageGuestInvitation::class)->handle($owner, $wedding->fresh(), 'copy', 1))->toThrow(ValidationException::class);
+    $recovered = app(ManageGuestInvitation::class)->handle($owner, $wedding->fresh(), 'regenerate', 1);
+    expect($recovered['generation'])->toBe(2);
+    expect($guest->fresh())->not->toBeNull()->and(Rsvp::query()->where('guest_id', $guest->id)->exists())->toBeTrue();
+    $this->assertDatabaseCount('guests', 1);
+    $this->assertDatabaseCount('rsvps', 1);
 });

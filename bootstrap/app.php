@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Guest;
+use App\Models\Wedding;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -18,6 +19,7 @@ use Illuminate\Http\Response;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -46,6 +48,52 @@ return Application::configure(basePath: dirname(__DIR__))
                 Log::error('Guest RSVP operation failed.', ['exception' => $exception::class, 'route' => request()->route()?->getName()]);
 
                 return false;
+            }
+
+            return null;
+        });
+        $exceptions->render(function (StaleWeddingCycle $exception, Request $request) use ($isGuestRequest): ?Symfony\Component\HttpFoundation\Response {
+            if ($isGuestRequest($request)) {
+                return null;
+            }
+
+            $wedding = $request->route('wedding');
+            $fallback = match (true) {
+                $request->routeIs('weddings.budgets.*', 'weddings.budget-categories.*') => 'weddings.budgets.index',
+                $request->routeIs('weddings.vendors.*') => 'weddings.vendors.index',
+                $request->routeIs('weddings.checklists.*') => 'weddings.checklists.index',
+                $request->routeIs('weddings.tasks.*') => 'weddings.tasks.index',
+                $request->routeIs('weddings.appointments.*', 'weddings.recurrence-groups.*') => 'weddings.appointments.index',
+                default => null,
+            };
+            $dashboardWriter = $request->routeIs('weddings.invitations.*', 'weddings.membership.destroy', 'wedding-invitations.redeem');
+            $formWriter = $request->routeIs('weddings.update', 'weddings.onboarding.complete', 'weddings.reset.store');
+
+            if ($request->header('X-Inertia') === 'true' && $request->hasSession()
+                && ($dashboardWriter || ($fallback !== null && $wedding instanceof Wedding)
+                    || ($formWriter && $wedding instanceof Wedding))) {
+                $target = $dashboardWriter
+                    ? route('dashboard')
+                    : ($formWriter ? route('weddings.show', $wedding) : route($fallback, $wedding));
+                if ($wedding instanceof Wedding && ! $dashboardWriter) {
+                    $root = route('weddings.show', $wedding);
+                    $previous = $request->headers->get('referer', '');
+                    $allowedPath = '~\A'.preg_quote($root, '~')
+                        .'/(?:(?:budgets|vendors|checklists|tasks|appointments)(?:/[1-9][0-9]*)?|recurrence-groups/[1-9][0-9]*|information|onboarding)\z~';
+                    $previousPath = explode('?', $previous, 2)[0];
+                    if (preg_match($allowedPath, $previousPath) && ! str_contains($previous, '#')) {
+                        $target = $previous;
+                    }
+                }
+
+                $message = 'The planning cycle has changed. Reload before trying again.';
+                Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
+
+                return redirect()->to($target, 303)->withErrors(['expected_cycle' => $message]);
+            }
+
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json(['message' => 'The planning cycle has changed.'], 409, $exception->getHeaders());
             }
 
             return null;

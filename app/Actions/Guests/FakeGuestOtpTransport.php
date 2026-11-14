@@ -16,10 +16,12 @@ class FakeGuestOtpTransport implements GuestOtpTransport
         }
     }
 
-    public function send(string $challengeId, #[\SensitiveParameter] string $phone, #[\SensitiveParameter] string $code): void
+    public function send(string $challengeId, #[\SensitiveParameter] string $phone, #[\SensitiveParameter] string $code): string
     {
         $this->assertAvailable();
         $this->sent[$challengeId] = ['phone' => $phone, 'code' => $code];
+
+        return 'fake_accepted';
     }
 
     /** @return array{phone: string, code: string}|null */

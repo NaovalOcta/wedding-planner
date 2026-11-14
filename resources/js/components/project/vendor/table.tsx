@@ -1,3 +1,4 @@
+import { withStringRouteIds } from '@/lib/wayfinder-route-ids';
 import VendorTableContent from './table-content';
 import { Input } from '@/components/ui/input';
 import { useEffect, useRef, useState } from 'react';
@@ -109,8 +110,8 @@ export default function VendorTable({
         };
         router.visit(
             single
-                ? destroy.url({ wedding, weddingVendor: ids[0] })
-                : bulkDestroy.url({ wedding }),
+                ? withStringRouteIds(destroy.url)({ wedding, weddingVendor: ids[0] })
+                : withStringRouteIds(bulkDestroy.url)({ wedding }),
             {
                 method: 'delete',
                 data: single

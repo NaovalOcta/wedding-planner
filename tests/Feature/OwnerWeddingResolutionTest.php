@@ -18,6 +18,7 @@ function ownerOnboardingPayload(array $overrides = []): array
         'venue' => 'Fresh Venue',
         'address' => 'Fresh Address',
         'city' => 'Bandung',
+        'expected_cycle' => '1',
     ], $overrides);
 }
 
@@ -56,7 +57,7 @@ test('owner handoff resolves the actual owned Wedding while preserving member re
     $this->get(route('dashboard'))->assertOk();
 });
 
-test('post wipe owner handoff routes to re-onboarding without exposing stale input', function () {
+test('post wipe owner handoff routes to re-onboarding with same-root prefill and the current epoch', function () {
     $owner = User::factory()->create();
     $wedding = Wedding::factory()->create([
         'onboarding_status' => 'incomplete',
@@ -76,8 +77,11 @@ test('post wipe owner handoff routes to re-onboarding without exposing stale inp
     ])->get(route('weddings.onboarding.edit', $wedding))
         ->assertOk()
         ->assertJsonPath('component', 'weddings/onboarding')
-        ->assertJsonPath('props.weddingId', $wedding->id)
-        ->assertJsonPath('props.onboardingInput', [])
+        ->assertJsonPath('props.weddingId', (string) $wedding->id)
+        ->assertJsonPath('props.expectedCycle', '1')
+        ->assertJsonPath('props.onboardingInput.wedding_name', 'Stale Wedding')
+        ->assertJsonPath('props.onboardingInput.description', 'Stale Description')
+        ->assertJsonPath('props.onboardingInput.initial_guest_count', 500)
         ->assertJsonMissingPath('props.wedding');
 
     expect($wedding->fresh()->description)->toBe('Stale Description');

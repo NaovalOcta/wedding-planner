@@ -1,76 +1,13 @@
 import { Button } from "@/components/ui/button";
-import { usePage } from "@inertiajs/react";
-import { Pencil, Trash2Icon, Undo2Icon } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { useDrawerForm } from "@/hooks/use-drawer-form";
+import { Pencil } from "lucide-react";
 import { Fragment } from "react/jsx-runtime";
+import { RsvpManagementRow } from "@/types/project/rsvp";
 import { RsvpTableContentProps, SingleRsvpTableContentProps } from "@/types/project/table-content";
-import { rsvpAttendanceStatus, RsvpItem } from "@/types/project/rsvp";
-import RsvpForm from "./rsvp-form";
-import { guestDummy } from "@/dummy_data/guest";
-import { guestRelationship } from "@/types/project/guest";
+import { attendanceColor, attendanceLabel, formatIndonesiaDate } from "@/lib/guest-display";
 
-export default function RsvpTableContent({ rsvps, selectedIds, toggleSelect }: RsvpTableContentProps) {
-  // Check if User is Admin
-  const { url } = usePage();
-  const isAdmin = url.startsWith("/admin");
-  // Used as global state to open drawer for all components
-  const { open } = useDrawerForm();
-  // Dummy Data
-  const guestDatabase = guestDummy;
-
-  // Handle Edit Rsvp Form with Drawer
-  const handleEditRsvpForm = (rsvp: RsvpItem): void => {
-    open<RsvpItem>({
-      title: guestDatabase[rsvp.guest_id].name,
-      description: "Silahkan isi dan ubah data dibawah ini untuk mengubah data RSVP",
-      render: ({ close }) => (
-        <RsvpForm
-          close={close}
-          rsvp={rsvp}
-        />
-      )
-    })
-  }
-
-  /**
-   * Format Date to Indonesia Date format
-   * Example: 09 Jan 2026
-   */
-  const handleDateFormat = (date: Date) => {
-    return date.toLocaleDateString("id-ID", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    })
-  }
-
-  /**
-   * Used to color the tag
-   */
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'pending':
-        return 'bg-yellow-500';
-      case 'confirmed':
-        return 'bg-emerald-500';
-      case 'unable to attend':
-      default:
-        return 'bg-red-500';
-    }
-  };
-
-  /**
-   * Handle Delete RSVP
-   */
-  const handleDelete = (id: number) => {
-    if (window.confirm("Apakah kamu yakin ingin menghapus data ini?")) {
-      // TODO: Panggil router.delete() Inertia
-    }
-  };
-
+export default function RsvpTableContent({ rsvps, actions }: RsvpTableContentProps) {
   const tableRsvpContent = (
-    { rsvp, selectedIds, toggleSelect }: SingleRsvpTableContentProps
+    { rsvp, actions }: SingleRsvpTableContentProps
   ) => {
     return (
       <Fragment key={rsvp.rsvp_id}>
@@ -78,66 +15,52 @@ export default function RsvpTableContent({ rsvps, selectedIds, toggleSelect }: R
           className={
             `divide-x divide-border text-xs transition-colors hover:bg-muted/30`}
         >
-          {/* Empty Checkbox */}
-          <td className="w-15 px-5 py-3.5 font-semibold">
-            <Input
-              type="checkbox"
-              className="max-w-4 h-4 accent-primary cursor-pointer"
-              checked={selectedIds.includes(Number(rsvp.guest_id))}
-              onChange={() => toggleSelect(Number(rsvp.guest_id))}
-            />
-          </td>
           {/* Name */}
-          <td className="group max-w-45 truncate whitespace-nowrap px-5 py-4 font-semibold cursor-pointer">
+          <td className="group max-w-45 truncate whitespace-nowrap px-5 py-4 font-semibold">
             <div className="gap-5 flex flex-row justify-between items-center">
               <div className="flex flex-col item-start truncate">
-                {guestDatabase[rsvp.guest_id].name}
+                {rsvp.guest_name}
               </div>
               <div className="gap-2 flex flex-row">
-                {/* Edit Button */}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="invisible group-hover:visible hover:text-accent text-muted-foreground cursor-pointer"
-                  onClick={() => handleEditRsvpForm(rsvp)}
-                  title="Edit RSVP"
-                >
-                  <Pencil className="size-4.5" />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="invisible group-hover:visible hover:text-red-500 text-muted-foreground cursor-pointer"
-                  onClick={() => handleDelete(rsvp.rsvp_id)}
-                  title="Hapus RSVP"
-                >
-                  <Trash2Icon className="size-4.5" />
-                </Button>
+                {/* Override Button */}
+                {rsvp.capabilities.overrideRsvp && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="invisible group-hover:visible group-focus-within:visible focus-visible:visible hover:text-accent text-muted-foreground cursor-pointer"
+                    onClick={() => actions.onOverride(rsvp)}
+                    title="Override RSVP"
+                    aria-label={`Override RSVP ${rsvp.guest_name}`}
+                  >
+                    <Pencil className="size-4.5" />
+                  </Button>
+                )}
               </div>
             </div>
           </td>
 
-          {/* Attendances Status */}
+          {/* Attendance Status */}
           <td className="max-w-45 truncate whitespace-nowrap px-5 py-4">
-            <div className={`py-0.5 gap-2 flex items-center justify-center text-white ${getStatusColor(rsvp.attendance_status)} rounded-sm border border-border shadow-sm capitalize`}>
-              {rsvp.attendance_status || rsvpAttendanceStatus[0]}
+            <div className={`py-0.5 gap-2 flex items-center justify-center text-white ${attendanceColor(rsvp.attendance_status)} rounded-sm border border-border shadow-sm`}>
+              {attendanceLabel(rsvp.attendance_status)}
             </div>
+          </td>
+
+          {/* Confirmed Pax */}
+          <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-center text-muted-foreground">
+            {rsvp.pax_confirmed ?? '—'}
           </td>
 
           {/* Phone Number */}
           <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground">
-            {guestDatabase[rsvp.guest_id].guest_contact.phone_number || ""}
+            {rsvp.phone ?? '—'}
           </td>
 
-          {/* Date Created */}
+          {/* Response Date */}
           <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
             <div className="flex items-center gap-2">
-              <i className="fa-regular fa-calendar-days fa-fw text-xs" />
-              <span>
-                {rsvp.created_at
-                  ? handleDateFormat(rsvp.created_at)
-                  : handleDateFormat(new Date())}
-              </span>
+              <i className="fa-regular fa-calendar-days fa-fw text-xs" aria-hidden="true" />
+              <span>{formatIndonesiaDate(rsvp.responded_at)}</span>
             </div>
           </td>
         </tr>
@@ -150,13 +73,13 @@ export default function RsvpTableContent({ rsvps, selectedIds, toggleSelect }: R
       {rsvps.length > 0 ? (
         rsvps.map((rsvp) => {
           return tableRsvpContent(
-            { rsvp, selectedIds, toggleSelect }
+            { rsvp, actions }
           )
         })
       ) : (
         <tr>
           <td
-            colSpan={7}
+            colSpan={5}
             className="px-5 py-8 text-center text-muted-foreground"
           >
             Tidak ada data RSVP.

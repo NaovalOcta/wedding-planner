@@ -3,13 +3,16 @@
 use App\Actions\Guests\GuestRemovalReasons;
 use App\Actions\Guests\GuestRemovalTransport;
 use App\Actions\Guests\ManageGuestModeration;
+use App\Actions\Guests\MetaGuestRemovalTransport;
 use App\Actions\Guests\ProcessGuestRemovalDelivery;
 use App\Jobs\DeliverGuestRemoval;
 use App\Models\Guest;
 use App\Models\GuestMessageDelivery;
 use App\Models\User;
 use App\Models\Wedding;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 
 require_once __DIR__.'/../Fixtures/GuestRsvpContext.php';
@@ -160,3 +163,38 @@ test('uncertain acceptance is retained without blind retry and production reject
         IsolatedGuestVerification::close();
     }
 })->with(['unknown', 'production']);
+
+test('remove intent delivers once through the meta transport with the provider reference recorded', function () {
+    require_once __DIR__.'/../Fixtures/IsolatedGuestVerification.php';
+    IsolatedGuestVerification::open();
+    try {
+        config(['services.whatsapp.version' => 'v23.0', 'services.whatsapp.phone_number_id' => '123456789012345',
+            'services.whatsapp.access_token' => 'test-system-user-token', 'services.whatsapp.language_code' => 'id',
+            'services.whatsapp.otp_template' => 'otp_verification', 'services.whatsapp.removal_template' => 'removal_notice',
+            'services.whatsapp.timeout_seconds' => 10]);
+        Http::fake(['*' => Http::response(['messaging_product' => 'whatsapp', 'messages' => [['id' => 'wamid.REMOVAL42']]], 200)]);
+        [$o, $w] = guestRsvpContext();
+        $g = Guest::factory()->verified()->for($w)->create();
+        app()->instance(GuestRemovalTransport::class, new MetaGuestRemovalTransport);
+
+        app(ManageGuestModeration::class)->handle($o, $w, $g, 'remove', 'ADMIN_CORRECTION');
+        $intent = GuestMessageDelivery::query()->where('guest_id', $g->id)->sole();
+        app(ProcessGuestRemovalDelivery::class)->handle($intent->id);
+        app(ProcessGuestRemovalDelivery::class)->handle($intent->id);
+
+        expect($intent->fresh()->state)->toBe('accepted')
+            ->and($intent->fresh()->provider_reference)->toBe('wamid.REMOVAL42')
+            ->and($intent->fresh()->accepted_at)->not->toBeNull()
+            ->and($intent->fresh()->delivered_at)->toBeNull();
+        Http::assertSentCount(1);
+        Http::assertSent(function (Request $request): bool {
+            expect($request['template']['name'])->toBe('removal_notice')
+                ->and($request['template']['components'][0]['parameters'][0]['text'])->not->toContain('628')
+                ->and($request['to'])->toBe('6281234567890');
+
+            return true;
+        });
+    } finally {
+        IsolatedGuestVerification::close();
+    }
+});

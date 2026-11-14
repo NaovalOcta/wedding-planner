@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Auth\PermanentlyDeleteAccount;
+use App\Actions\Guests\BulkRemoveGuests;
 use App\Actions\Guests\ChangeGuestRsvp;
 use App\Actions\Guests\ManageGuestInvitation;
 use App\Actions\Guests\ManageGuestModeration;
@@ -9,13 +10,16 @@ use App\Actions\Guests\ReconfirmGuestRsvp;
 use App\Actions\Guests\SubmitGuestRsvp;
 use App\Actions\Guests\UpdateGuestRsvpSettings;
 use App\Actions\Guests\VerifyGuestPhone;
+use App\Actions\Weddings\StaleWeddingCycle;
 use App\Actions\Weddings\UpdateWedding;
 use App\Models\Guest;
 use App\Models\User;
 use App\Models\Wedding;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -39,20 +43,52 @@ DB::connection()->beforeExecuting(function (string $sql): void {
     }
 });
 try {
+    if ($argv[1] === 'test-cycle-transition') {
+        $name = DB::transaction(function () use ($wedding): string {
+            $locked = Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
+            $budget = $locked->budgets()->lockForUpdate()->sole();
+            DB::table('weddings')->where('id', $locked->id)->update(['planning_cycle_version' => '2']);
+
+            return $budget->name;
+        });
+        echo "RESULT:cycle:$name\n";
+
+        exit(0);
+    }
+
+    if ($argv[1] === 'budget-update') {
+        $request = Request::create(route('weddings.budgets.update', [$wedding, $data['budget']]), 'PATCH', [
+            'expected_cycle' => '1',
+            'name' => 'Committed budget update',
+        ], server: ['HTTP_ACCEPT' => 'application/json']);
+        auth()->setUser(User::findOrFail($data['owner']));
+        $response = app(Kernel::class)->handle($request);
+        echo 'RESULT:http:'.$response->getStatusCode()."\n";
+
+        exit(0);
+    }
+
+    if ($argv[1] === 'bulk-remove') {
+        $result = app(BulkRemoveGuests::class)->handle(User::findOrFail($data['owner']), $wedding, $data['input']);
+        echo 'RESULT:bulk:'.$result['removed'].':'.$result['already_removed']."\n";
+
+        exit(0);
+    }
+
     match ($argv[1]) {
         'settings' => app(UpdateGuestRsvpSettings::class)->handle(User::findOrFail($data['owner']), $wedding, $data['settings']),
         'moderate' => app(ManageGuestModeration::class)->handle(User::findOrFail($data['owner']), $wedding, Guest::findOrFail($data['guest']), $data['moderation'], $data['reason'] ?? null),
-        'reconfirm' => app(ReconfirmGuestRsvp::class)->handle($wedding, $data['token'], $data['challenge'], $data['proof'], 'guest-session', $data['operation'], $data['input']),
+        'reconfirm' => app(ReconfirmGuestRsvp::class)->handle($wedding, $data['token'], $data['challenge'], $data['proof'], 'guest-session', $data['operation'], $data['input'], '1'),
         'delivery' => app(ProcessGuestRemovalDelivery::class)->handle($data['intent']),
 
-        'submit' => app(SubmitGuestRsvp::class)->handle($wedding, $data['token'], $data['challenge'], $data['proof'], 'guest-session', $data['operation'], $data['input']),
+        'submit' => app(SubmitGuestRsvp::class)->handle($wedding, $data['token'], $data['challenge'], $data['proof'], 'guest-session', $data['operation'], $data['input'], '1'),
         'nested-submit' => DB::transaction(function () use ($wedding, $data): void {
             DB::table('guests')->where('wedding_id', $wedding->id)->get();
             DB::table('rsvps')->get();
-            app(SubmitGuestRsvp::class)->handle($wedding, $data['token'], $data['challenge'], $data['proof'], 'guest-session', $data['operation'], $data['input']);
+            app(SubmitGuestRsvp::class)->handle($wedding, $data['token'], $data['challenge'], $data['proof'], 'guest-session', $data['operation'], $data['input'], '1');
         }),
-        'change' => app(ChangeGuestRsvp::class)->handle($wedding, $data['token'], $data['challenge'], $data['proof'], 'guest-session', $data['operation'], $data['input']),
-        'verify' => app(VerifyGuestPhone::class)->handle($wedding, $data['token'], $data['challenge'], 'guest-session', 'initial', '012345'),
+        'change' => app(ChangeGuestRsvp::class)->handle($wedding, $data['token'], $data['challenge'], $data['proof'], 'guest-session', $data['operation'], $data['input'], '1'),
+        'verify' => app(VerifyGuestPhone::class)->handle($wedding, $data['token'], $data['challenge'], 'guest-session', 'initial', '012345', '1'),
         'rotate' => app(ManageGuestInvitation::class)->handle(User::query()->findOrFail($data['owner']), $wedding, 'regenerate', 1),
         'date' => app(UpdateWedding::class)->handle(User::query()->findOrFail($data['owner']), $wedding, $data['dates']),
         'offset' => app(UpdateGuestRsvpSettings::class)->handle(User::query()->findOrFail($data['owner']), $wedding, [
@@ -68,6 +104,8 @@ try {
         }),
     };
     echo "RESULT:success\n";
+} catch (StaleWeddingCycle) {
+    echo "RESULT:stale\n";
 } catch (ValidationException $exception) {
     echo 'RESULT:validation:'.implode(',', array_keys($exception->errors()))."\n";
 } catch (AuthorizationException) {

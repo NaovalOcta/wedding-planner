@@ -21,7 +21,7 @@ test('R01 R02 initial responses atomically create verified identity and one resp
     [, $wedding, $token] = guestRsvpContext();
     [$challenge, $proof] = guestVerifiedProof($wedding);
 
-    $result = app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['name' => 'Guest', 'attendance_status' => $attendance, 'pax_confirmed' => $pax]);
+    $result = app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['name' => 'Guest', 'attendance_status' => $attendance, 'pax_confirmed' => $pax], '1');
 
     expect($result)->toBe(['state' => 'accepted', 'attendance_status' => $attendance, 'pax_confirmed' => $pax,
         'change_count' => 0, 'responded_at' => '2026-10-23T10:00:00+00:00', 'confirmed_at' => '2026-10-23T10:00:00+00:00']);
@@ -35,7 +35,7 @@ test('C05 malformed attendance pax and unsupported internal inputs leave no part
     [, $wedding, $token] = guestRsvpContext();
     [$challenge, $proof] = guestVerifiedProof($wedding);
 
-    expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['name' => 'Guest', ...$input]))->toThrow(ValidationException::class);
+    expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['name' => 'Guest', ...$input], '1'))->toThrow(ValidationException::class);
     $this->assertDatabaseCount('guests', 0);
     $this->assertDatabaseCount('rsvps', 0);
     expect($challenge->fresh()->consumed_at)->toBeNull();
@@ -53,10 +53,10 @@ test('I05 a verified identity without response is reused and an existing respons
     $guest = Guest::factory()->verified()->for($wedding)->create(['name' => 'Original name']);
     [$challenge, $proof] = guestVerifiedProof($wedding);
     $input = ['name' => 'New name', 'attendance_status' => 'hadir', 'pax_confirmed' => 1];
-    app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), $input);
+    app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), $input, '1');
     [$other, $otherProof] = guestVerifiedProof($wedding);
 
-    expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $other->id, $otherProof, 'guest-session', (string) Str::uuid(), $input))->toThrow(ValidationException::class);
+    expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $other->id, $otherProof, 'guest-session', (string) Str::uuid(), $input, '1'))->toThrow(ValidationException::class);
     $this->assertDatabaseCount('guests', 1);
     $this->assertDatabaseCount('rsvps', 1);
     expect($guest->fresh()->name)->toBe('Original name');
@@ -73,7 +73,7 @@ test('I06 I09 removed pending and unverified canonical identities cannot be clai
     };
     [$challenge, $proof] = guestVerifiedProof($wedding);
 
-    expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['name' => 'Guest', 'attendance_status' => 'hadir', 'pax_confirmed' => 1]))->toThrow(ValidationException::class);
+    expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['name' => 'Guest', 'attendance_status' => 'hadir', 'pax_confirmed' => 1], '1'))->toThrow(ValidationException::class);
     $this->assertDatabaseCount('guests', 1);
     $this->assertDatabaseCount('rsvps', 0);
     expect($challenge->fresh()->consumed_at)->toBeNull();
@@ -84,7 +84,7 @@ test('I09 an equivalent unnormalized legacy contact is not silently duplicated o
     $legacy = Guest::factory()->for($wedding)->create(['phone_number' => '081234567890']);
     [$challenge, $proof] = guestVerifiedProof($wedding);
 
-    expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['name' => 'Guest', 'attendance_status' => 'hadir', 'pax_confirmed' => 1]))->toThrow(ValidationException::class);
+    expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['name' => 'Guest', 'attendance_status' => 'hadir', 'pax_confirmed' => 1], '1'))->toThrow(ValidationException::class);
     expect($legacy->fresh()->phone_normalized)->toBeNull();
     expect($legacy->fresh()->phone_verified_at)->toBeNull();
     $this->assertDatabaseCount('guests', 1);
@@ -96,19 +96,19 @@ test('R03 R04 real change uses the same response once while no-op preserves allo
     $response = Rsvp::factory()->for($guest)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 2, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
     $this->travel(60)->seconds();
     [$noop, $noopProof] = guestVerifiedProof($wedding, 'change', version: 0);
-    $unchanged = app(ChangeGuestRsvp::class)->handle($wedding, $token, $noop->id, $noopProof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 2]);
+    $unchanged = app(ChangeGuestRsvp::class)->handle($wedding, $token, $noop->id, $noopProof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 2], '1');
     expect($unchanged['state'])->toBe('unchanged');
     expect($response->fresh()->change_count)->toBe(0);
     expect($response->fresh()->responded_at->toIso8601String())->toBe('2026-10-23T10:00:00+00:00');
     expect($response->fresh()->confirmed_at->toIso8601String())->toBe('2026-10-23T10:00:00+00:00');
     [$challenge, $proof] = guestVerifiedProof($wedding, 'change', version: 0);
 
-    $changed = app(ChangeGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'tidak_hadir', 'pax_confirmed' => 0]);
+    $changed = app(ChangeGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'tidak_hadir', 'pax_confirmed' => 0], '1');
 
     expect($changed)->toMatchArray(['state' => 'accepted', 'change_count' => 1, 'responded_at' => '2026-10-23T10:01:00+00:00', 'confirmed_at' => '2026-10-23T10:01:00+00:00']);
     $this->assertDatabaseCount('rsvps', 1);
     [$second, $secondProof] = guestVerifiedProof($wedding, 'change', version: 0);
-    expect(fn () => app(ChangeGuestRsvp::class)->handle($wedding, $token, $second->id, $secondProof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1]))->toThrow(ValidationException::class);
+    expect(fn () => app(ChangeGuestRsvp::class)->handle($wedding, $token, $second->id, $secondProof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1], '1'))->toThrow(ValidationException::class);
     expect($second->fresh()->consumed_at)->toBeNull();
     expect($response->fresh()->change_count)->toBe(1);
 });
@@ -118,18 +118,18 @@ test('R10 identical committed operation recovers after rotation without a new mu
     [$challenge, $proof] = guestVerifiedProof($wedding);
     $operation = (string) Str::uuid();
     $input = ['name' => 'Guest', 'attendance_status' => 'hadir', 'pax_confirmed' => 2];
-    $accepted = app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', $operation, $input);
+    $accepted = app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', $operation, $input, '1');
     app(ManageGuestInvitation::class)->handle($owner, $wedding, 'regenerate', 1);
     $this->travel(599)->seconds();
 
-    $recovered = app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', $operation, $input);
+    $recovered = app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', $operation, $input, '1');
 
     expect($recovered)->toBe(['state' => 'recovered', ...array_diff_key($accepted, ['state' => true])]);
     $this->assertDatabaseCount('guests', 1);
     $this->assertDatabaseCount('rsvps', 1);
     expect(Rsvp::query()->sole()->change_count)->toBe(0);
     $this->travel(1)->seconds();
-    expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', $operation, $input))->toThrow(ValidationException::class);
+    expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', $operation, $input, '1'))->toThrow(ValidationException::class);
 });
 
 test('R07 I03 wrong proof scope expired authority and changed-payload recovery are refused', function (string $condition) {
@@ -145,12 +145,12 @@ test('R07 I03 wrong proof scope expired authority and changed-payload recovery a
         'expired' => $this->travel(600)->seconds(),
         'rotated' => $token = app(ManageGuestInvitation::class)->handle($owner, $wedding, 'regenerate', 1)['token'],
         'payload' => (function () use ($wedding, $token, $challenge, $proof, $session, $operation, &$input): void {
-            app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, $session, $operation, $input);
+            app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, $session, $operation, $input, '1');
             $input['pax_confirmed'] = 2;
         })(),
     };
 
-    expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, $session, $operation, $input))->toThrow(ValidationException::class);
+    expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, $session, $operation, $input, '1'))->toThrow(ValidationException::class);
     expect(Rsvp::query()->count())->toBe($condition === 'payload' ? 1 : 0);
 })->with(['session', 'proof', 'wedding', 'purpose', 'expired', 'rotated', 'payload']);
 
@@ -161,10 +161,10 @@ test('C01 C02 C03 C04 current capacity is independent of initial guest estimate 
     $input = ['name' => 'Guest', 'attendance_status' => 'hadir', 'pax_confirmed' => $pax];
 
     if ($allowed) {
-        app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), $input);
+        app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), $input, '1');
         expect(Rsvp::query()->sole()->pax_confirmed)->toBe($pax);
     } else {
-        expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), $input))->toThrow(ValidationException::class);
+        expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), $input, '1'))->toThrow(ValidationException::class);
         $this->assertDatabaseCount('guests', 0);
         expect($challenge->fresh()->consumed_at)->toBeNull();
     }
@@ -179,7 +179,7 @@ test('C06 C07 active capacity uses current target delta and ignores dormant resp
     Rsvp::factory()->for($dormant)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 2]);
     [$challenge, $proof] = guestVerifiedProof($wedding, 'change', version: 0);
 
-    app(ChangeGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 2]);
+    app(ChangeGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 2], '1');
 
     expect($response->fresh()->pax_confirmed)->toBe(2);
     expect($response->fresh()->change_count)->toBe(1);
@@ -196,7 +196,7 @@ test('R09 domain persistence failure rolls back Guest response and proof togethe
         throw new RuntimeException('Injected persistence failure.');
     });
     try {
-        expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['name' => 'Guest', 'attendance_status' => 'hadir', 'pax_confirmed' => 1]))->toThrow(RuntimeException::class);
+        expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['name' => 'Guest', 'attendance_status' => 'hadir', 'pax_confirmed' => 1], '1'))->toThrow(RuntimeException::class);
         $this->assertDatabaseCount('guests', 0);
         $this->assertDatabaseCount('rsvps', 0);
         expect($challenge->fresh()->consumed_at)->toBeNull();
@@ -211,9 +211,9 @@ test('R09 domain persistence failure rolls back Guest response and proof togethe
 test('I01 R01 real phone verification supplies the one-use initial RSVP authority', function () {
     [, $wedding, $token] = guestRsvpContext();
     $challenge = guestPhoneChallenge($wedding);
-    $verified = app(VerifyGuestPhone::class)->handle($wedding, $token, $challenge->id, 'guest-session', 'initial', '012345');
+    $verified = app(VerifyGuestPhone::class)->handle($wedding, $token, $challenge->id, 'guest-session', 'initial', '012345', '1');
 
-    app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $verified['proof'], 'guest-session', (string) Str::uuid(), ['name' => 'Guest', 'attendance_status' => 'tidak_hadir', 'pax_confirmed' => 0]);
+    app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $verified['proof'], 'guest-session', (string) Str::uuid(), ['name' => 'Guest', 'attendance_status' => 'tidak_hadir', 'pax_confirmed' => 0], '1');
 
     expect($challenge->fresh()->consumed_at)->not->toBeNull();
     $this->assertDatabaseCount('guests', 1);
@@ -226,9 +226,9 @@ test('R10 operation identifiers cannot authorize another challenge or expose dat
     [$second, $secondProof] = guestVerifiedProof($wedding, phone: '+6281234567891');
     $operation = (string) Str::uuid();
     $input = ['name' => 'Guest', 'attendance_status' => 'hadir', 'pax_confirmed' => 1];
-    app(SubmitGuestRsvp::class)->handle($wedding, $token, $first->id, $firstProof, 'guest-session', $operation, $input);
+    app(SubmitGuestRsvp::class)->handle($wedding, $token, $first->id, $firstProof, 'guest-session', $operation, $input, '1');
 
-    expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $second->id, $secondProof, 'guest-session', $operation, $input))->toThrow(ValidationException::class);
+    expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $second->id, $secondProof, 'guest-session', $operation, $input, '1'))->toThrow(ValidationException::class);
 
     $this->assertDatabaseCount('guests', 1);
     $this->assertDatabaseCount('rsvps', 1);
@@ -240,11 +240,11 @@ test('R10 current moderation checks also apply to recovery of a committed operat
     [$challenge, $proof] = guestVerifiedProof($wedding);
     $operation = (string) Str::uuid();
     $input = ['name' => 'Guest', 'attendance_status' => 'hadir', 'pax_confirmed' => 1];
-    app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', $operation, $input);
+    app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', $operation, $input, '1');
     $guest = Guest::query()->sole();
     $guest->forceFill(['removed_at' => now(), 'moderation_version' => 1])->saveOrFail();
 
-    expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', $operation, $input))->toThrow(ValidationException::class);
+    expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', $operation, $input, '1'))->toThrow(ValidationException::class);
     $this->assertDatabaseCount('rsvps', 1);
 });
 
@@ -254,7 +254,7 @@ test('R09 model persistence veto rolls back identity response and consumed proof
     $event = 'eloquent.saving: '.$model;
     app('events')->listen($event, fn (): bool => false);
     try {
-        expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['name' => 'Guest', 'attendance_status' => 'hadir', 'pax_confirmed' => 1]))->toThrow(RuntimeException::class);
+        expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['name' => 'Guest', 'attendance_status' => 'hadir', 'pax_confirmed' => 1], '1'))->toThrow(RuntimeException::class);
         $this->assertDatabaseCount('guests', 0);
         $this->assertDatabaseCount('rsvps', 0);
         expect($challenge->fresh()->consumed_at)->toBeNull();
@@ -272,7 +272,7 @@ test('C03 C07 full capacity rejects a change and preserves the existing response
     Rsvp::factory()->for($occupant)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 2]);
     [$challenge, $proof] = guestVerifiedProof($wedding, 'change', version: 0);
 
-    expect(fn () => app(ChangeGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1]))->toThrow(ValidationException::class);
+    expect(fn () => app(ChangeGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1], '1'))->toThrow(ValidationException::class);
     expect($response->fresh()->pax_confirmed)->toBe(0);
     expect($response->fresh()->change_count)->toBe(0);
     expect($challenge->fresh()->consumed_at)->toBeNull();
@@ -283,7 +283,7 @@ test('C03 Tidak Hadir remains possible with a zero capacity ceiling', function (
     $wedding->forceFill(['rsvp_capacity_enabled' => true, 'rsvp_capacity' => 0])->saveOrFail();
     [$challenge, $proof] = guestVerifiedProof($wedding);
 
-    app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['name' => 'Guest', 'attendance_status' => 'tidak_hadir', 'pax_confirmed' => 0]);
+    app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['name' => 'Guest', 'attendance_status' => 'tidak_hadir', 'pax_confirmed' => 0], '1');
 
     expect(Rsvp::query()->sole()->pax_confirmed)->toBe(0);
 });
@@ -293,7 +293,7 @@ test('I09 unresolved legacy contacts gate initial identity creation without fabr
     Guest::factory()->for($wedding)->create(['phone_number' => $contact]);
     [$challenge, $proof] = guestVerifiedProof($wedding);
 
-    expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['name' => 'Guest', 'attendance_status' => 'hadir', 'pax_confirmed' => 1]))->toThrow(ValidationException::class);
+    expect(fn () => app(SubmitGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['name' => 'Guest', 'attendance_status' => 'hadir', 'pax_confirmed' => 1], '1'))->toThrow(ValidationException::class);
     $this->assertDatabaseCount('guests', 1);
     $this->assertDatabaseCount('rsvps', 0);
 })->with([null, 'unresolved phone']);
@@ -305,7 +305,7 @@ test('R04 an authorized no-op remains harmless after the ordinary change allowan
     $original = $response->fresh()->getRawOriginal();
     [$challenge, $proof] = guestVerifiedProof($wedding, 'change', version: 0);
 
-    $result = app(ChangeGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1]);
+    $result = app(ChangeGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1], '1');
 
     expect($result['state'])->toBe('unchanged');
     expect($response->fresh()->getRawOriginal())->toBe($original);
@@ -317,7 +317,7 @@ test('I09 ambiguous legacy response values cannot be silently rewritten as an or
     $response = Rsvp::factory()->for($guest)->create(['attendance_status' => 'attending', 'pax_confirmed' => null, 'change_count' => 0]);
     [$challenge, $proof] = guestVerifiedProof($wedding, 'change', version: 0);
 
-    expect(fn () => app(ChangeGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1]))->toThrow(ValidationException::class);
+    expect(fn () => app(ChangeGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1], '1'))->toThrow(ValidationException::class);
     expect($response->fresh()->attendance_status)->toBe('attending');
     expect($response->fresh()->pax_confirmed)->toBeNull();
     expect($challenge->fresh()->consumed_at)->toBeNull();

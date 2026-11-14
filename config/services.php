@@ -46,4 +46,30 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | WhatsApp Cloud API (Meta)
+    |--------------------------------------------------------------------------
+    |
+    | Environment-backed configuration for the development-compatible Meta
+    | transports. All values are required for the adapter to become available;
+    | missing or invalid configuration fails closed and no message is sent.
+    | The version must match a current Graph API release (e.g. "v23.0").
+    | The OTP template must declare exactly one body parameter which carries
+    | the six digit code; the removal template receives one body parameter
+    | with the approved safe reason message.
+    | Never commit production credentials. Live delivery requires separate
+    | developer authorization.
+    */
+
+    'whatsapp' => [
+        'version' => env('GUEST_RSVP_META_API_VERSION'),
+        'phone_number_id' => env('GUEST_RSVP_META_PHONE_NUMBER_ID'),
+        'access_token' => env('GUEST_RSVP_META_ACCESS_TOKEN'),
+        'language_code' => env('GUEST_RSVP_META_LANGUAGE_CODE', 'id'),
+        'otp_template' => env('GUEST_RSVP_META_OTP_TEMPLATE'),
+        'removal_template' => env('GUEST_RSVP_META_REMOVAL_TEMPLATE'),
+        'timeout_seconds' => (int) env('GUEST_RSVP_META_TIMEOUT_SECONDS', 10),
+    ],
+
 ];

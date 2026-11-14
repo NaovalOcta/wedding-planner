@@ -87,11 +87,11 @@ test('X01 X02 X07 X08 independent processes use current locked state and exact d
                 'rsvp_deadline_days_before' => 365,
                 'expected_cycle' => $wedding->planning_cycle_version,
             ]),
-            'change-change' => app(ChangeGuestRsvp::class)->handle($wedding, $token, $holderChallenge->id, $holderProof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1]),
-            'verify-verify' => app(VerifyGuestPhone::class)->handle($wedding, $token, $workerChallenge->id, 'guest-session', 'initial', '012345'),
-            'fifth-attempt' => expect(fn () => app(VerifyGuestPhone::class)->handle($wedding, $token, $workerChallenge->id, 'guest-session', 'initial', '999999'))->toThrow(ValidationException::class),
+            'change-change' => app(ChangeGuestRsvp::class)->handle($wedding, $token, $holderChallenge->id, $holderProof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1], '1'),
+            'verify-verify' => app(VerifyGuestPhone::class)->handle($wedding, $token, $workerChallenge->id, 'guest-session', 'initial', '012345', '1'),
+            'fifth-attempt' => expect(fn () => app(VerifyGuestPhone::class)->handle($wedding, $token, $workerChallenge->id, 'guest-session', 'initial', '999999', '1'))->toThrow(ValidationException::class),
             'cleanup-first' => app(PermanentlyDeleteAccount::class)->handle($owner),
-            default => app(SubmitGuestRsvp::class)->handle($wedding, $token, $holderChallenge->id, $holderProof, 'guest-session', (string) Str::uuid(), $input),
+            default => app(SubmitGuestRsvp::class)->handle($wedding, $token, $holderChallenge->id, $holderProof, 'guest-session', (string) Str::uuid(), $input, '1'),
         };
         DB::commit();
         $process->wait();

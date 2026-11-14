@@ -150,6 +150,7 @@ test('navigation context preserves independent owner member and unrelated permis
         'venue' => 'Venue',
         'address' => 'Address',
         'city' => 'Bandung',
+        'expected_cycle' => '1',
     ];
     $this->put(route('weddings.update', $owned), $payload)->assertSessionHasNoErrors()
         ->assertRedirect(route('weddings.show', $owned));

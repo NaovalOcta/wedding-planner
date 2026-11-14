@@ -2,8 +2,8 @@
 
 namespace App\Actions\Guests;
 
-use App\Actions\Weddings\DetermineWeddingLifecycleStatus;
 use App\Models\Guest;
+use App\Models\GuestMessageDelivery;
 use App\Models\User;
 use App\Models\Wedding;
 use App\Policies\WeddingPolicy;
@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class ListWeddingGuests
 {
-    public function __construct(private ResolveGuestMembership $membership) {}
+    public function __construct(private ResolveGuestMembership $membership, private BuildWeddingGuestQuery $builder) {}
 
     /** @param array<string,mixed> $filters
      * @return array<string,mixed>
@@ -37,9 +37,7 @@ class ListWeddingGuests
                 throw new AuthorizationException;
             }
             $owner = $this->membership->handle($actor, $wedding)?->role === 'owner';
-            $manageable = $owner && in_array($wedding->status, ['Planning', 'In Progress'], true)
-                && $wedding->wedding_date !== null && $wedding->wedding_end_date !== null
-                && app(DetermineWeddingLifecycleStatus::class)->handle($wedding->wedding_date, $wedding->wedding_end_date, now('UTC')) !== 'Completed';
+            $manageable = app(GuestRsvpEligibility::class)->manageable($owner, $wedding);
             $reconfirmationAllowed = false;
             if ($manageable) {
                 try {
@@ -49,69 +47,46 @@ class ListWeddingGuests
                     $reconfirmationAllowed = false;
                 }
             }
-            $all = Guest::query()->where('wedding_id', $wedding->id)->with(['rsvp', 'messageDeliveries'])->orderBy('id')->get();
-            $stats = ['registered_groups' => $all->count(), 'attending_groups' => 0, 'declining_groups' => 0, 'without_rsvp' => 0, 'removed_groups' => 0, 'pending_reconfirmation' => 0, 'attending_people' => 0];
-            foreach ($all as $guest) {
-                if ($guest->removed_at !== null) {
-                    $stats['removed_groups']++;
-                } elseif ($guest->requires_reconfirmation) {
-                    $stats['pending_reconfirmation']++;
-                } elseif ($guest->rsvp === null) {
-                    $stats['without_rsvp']++;
-                } elseif (GuestRsvpCapacity::active($guest, $guest->rsvp)) {
-                    if ($guest->rsvp->attendance_status === 'hadir') {
-                        $stats['attending_groups']++;
-                        $stats['attending_people'] += $guest->rsvp->pax_confirmed;
-                    } else {
-                        $stats['declining_groups']++;
-                    }
-                }
+            $query = $this->builder->handle($wedding, $filters, $owner);
+            if ($guestId !== null) {
+                $query->where('guests.id', $guestId);
             }
+            $filteredTotal = (clone $query)->reorder()->count();
+            if ($guestId !== null && $filteredTotal === 0) {
+                abort(404);
+            }
+            $page = $guestId === null ? max(1, (int) ($filters['page'] ?? 1)) : 1;
+            $perPage = $guestId === null ? max(1, min(100, (int) ($filters['per_page'] ?? 25))) : 1;
+            $rows = $query->with('rsvp')->skip(($page - 1) * $perPage)->take($perPage)->get();
+            $deliveries = [];
+            if ($owner && $rows->isNotEmpty()) {
+                $deliveries = GuestMessageDelivery::query()
+                    ->whereIn('guest_id', $rows->modelKeys())
+                    ->get()
+                    ->keyBy(fn (GuestMessageDelivery $delivery): string => $delivery->guest_id.':'.$delivery->moderation_version)
+                    ->all();
+            }
+            $stats = $this->builder->statistics($wedding);
             $stats['configured_capacity'] = $wedding->rsvp_capacity;
             $stats['capacity_enabled'] = $wedding->rsvp_capacity_enabled;
             $stats['used_capacity'] = $stats['attending_people'];
             $stats['remaining_capacity'] = $wedding->rsvp_capacity_enabled && $wedding->rsvp_capacity !== null ? max(0, $wedding->rsvp_capacity - $stats['attending_people']) : null;
-            $selected = $all->filter(function (Guest $guest) use ($filters, $owner, $guestId): bool {
-                if ($guestId !== null && $guest->id !== $guestId) {
-                    return false;
-                }
-                $search = trim((string) ($filters['search'] ?? ''));
-                if ($search !== '' && ! str_contains(mb_strtolower($guest->name), mb_strtolower($search))
-                    && (! $owner || ! str_contains($guest->phone_normalized ?? $guest->phone_number ?? '', $search))) {
-                    return false;
-                }
-                $active = GuestRsvpCapacity::active($guest, $guest->rsvp);
+            $serialized = $rows->map(fn (Guest $guest): array => $this->serialize($guest, $owner, $manageable, $reconfirmationAllowed, $deliveries))->values()->all();
 
-                return match ($filters['state'] ?? null) {
-                    'removed' => $guest->removed_at !== null,
-                    'pending' => $guest->removed_at === null && $guest->requires_reconfirmation,
-                    'without_rsvp' => $guest->removed_at === null && ! $guest->requires_reconfirmation && $guest->rsvp === null,
-                    'active' => $active,
-                    'hadir','tidak_hadir' => $active && $guest->rsvp->attendance_status === $filters['state'],
-                    default => true,
-                };
-            });
-            if ($guestId !== null && $selected->isEmpty()) {
-                abort(404);
-            }
-            $selected = $selected->sortBy($filters['sort'] ?? 'id', SORT_REGULAR, ($filters['direction'] ?? 'asc') === 'desc')->values();
-            $page = $guestId === null ? (int) ($filters['page'] ?? 1) : 1;
-            $perPage = $guestId === null ? (int) ($filters['per_page'] ?? 25) : 1;
-            $rows = $selected->slice(($page - 1) * $perPage, $perPage)->map(fn (Guest $guest): array => $this->serialize($guest, $owner, $manageable, $reconfirmationAllowed))->values()->all();
-
-            return ['planningCycleVersion' => $wedding->planning_cycle_version, 'guests' => ['data' => $rows, 'total' => $selected->count(), 'current_page' => $page, 'per_page' => $perPage, 'last_page' => max(1, (int) ceil($selected->count() / $perPage))],
+            return ['planningCycleVersion' => $wedding->planning_cycle_version, 'guests' => ['data' => $serialized, 'total' => $filteredTotal, 'current_page' => $page, 'per_page' => $perPage, 'last_page' => max(1, (int) ceil($filteredTotal / $perPage))],
                 'statistics' => $stats, 'settings' => ['max_pax_per_rsvp' => $wedding->rsvp_max_pax, 'capacity' => $wedding->rsvp_capacity_enabled ? (int) $wedding->rsvp_capacity : 0, 'rsvp_deadline_days_before' => $wedding->rsvp_deadline_days_before],
-                'permissions' => ['manage' => $owner, 'capabilities' => ['view' => true, 'updateSettings' => $manageable, 'copyLink' => false, 'regenerateLink' => false, 'bulkRemove' => false, 'export' => false]], 'filters' => $filters];
+                'permissions' => ['manage' => $owner, 'capabilities' => ['view' => true, 'updateSettings' => $manageable, 'copyLink' => false, 'regenerateLink' => false, 'bulkRemove' => $manageable, 'export' => $owner]], 'filters' => $filters];
         }, 3);
     }
 
-    /** @return array<string,mixed> */
-    private function serialize(Guest $guest, bool $owner, bool $manageable, bool $reconfirmationAllowed): array
+    /**
+     * @param  array<string, GuestMessageDelivery>  $deliveries
+     * @return array<string,mixed>
+     */
+    private function serialize(Guest $guest, bool $owner, bool $manageable, bool $reconfirmationAllowed, array $deliveries = []): array
     {
         $r = $guest->rsvp;
-        $overrideEligible = $guest->removed_at === null && ! $guest->requires_reconfirmation && $guest->phone_verified_at !== null && $guest->phone_normalized !== null
-            && $r !== null && in_array($r->change_count, [0, 1], true) && $r->confirmed_at !== null && $r->pax_confirmed !== null
-            && in_array($r->attendance_status, ['hadir', 'tidak_hadir'], true);
+        $overrideEligible = app(GuestRsvpEligibility::class)->overrideEligible($guest, $r);
         $capabilities = [
             'correctName' => $manageable,
             'overrideRsvp' => $manageable && $overrideEligible,
@@ -129,7 +104,7 @@ class ListWeddingGuests
             $data['notes'] = $guest->notes;
             $data['removal_reason'] = $guest->removal_reason_code;
             $data['moderation_version'] = $guest->moderation_version;
-            $data['delivery_status'] = $guest->messageDeliveries->firstWhere('moderation_version', $guest->moderation_version)->state ?? 'not_configured';
+            $data['delivery_status'] = $deliveries[$guest->id.':'.$guest->moderation_version]->state ?? 'not_configured';
             $data['change_count'] = $r?->change_count;
             $data['reconfirmation_expires_at'] = $guest->reconfirmation_expires_at?->toIso8601String();
         }

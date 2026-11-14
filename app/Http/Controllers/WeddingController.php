@@ -17,12 +17,15 @@ use App\Enums\AuthenticationEntry;
 use App\Http\Requests\Weddings\CompleteWeddingOnboardingRequest;
 use App\Http\Requests\Weddings\StoreWeddingRequest;
 use App\Http\Requests\Weddings\UpdateWeddingRequest;
+use App\Models\User;
 use App\Models\Wedding;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 class WeddingController extends Controller
 {
@@ -62,15 +65,17 @@ class WeddingController extends Controller
             'weddingId' => null,
             'onboardingTarget' => null,
             'onboardingInput' => [],
+            'expectedCycle' => null,
         ]);
     }
 
     /**
      * Store a new wedding and its creator-owner membership.
      */
-    public function store(StoreWeddingRequest $request, CreateWedding $createWedding): RedirectResponse
+    public function store(StoreWeddingRequest $request, CreateWedding $createWedding, ManageGuestInvitation $guestInvitation): RedirectResponse
     {
         $wedding = $createWedding->handle($request->user(), $request->weddingData());
+        $this->provisionInvitation($request->user(), $wedding, $guestInvitation);
 
         return to_route('weddings.show', $wedding);
     }
@@ -83,6 +88,52 @@ class WeddingController extends Controller
         $updateWedding->handle($request->user(), $wedding, $request->weddingData());
 
         return to_route('weddings.show', $wedding);
+    }
+
+    /**
+     * Present the Wedding Information view. Owners may edit Information that
+     * normal updates own; Members receive the same page read-only. The
+     * cycle estimate is initialized during onboarding and cannot be changed
+     * here. The Wedding Reset control stays closed until the approved
+     * activation gate turns it on.
+     */
+    public function information(Request $request, Wedding $wedding, ResolveWeddingMembership $resolveWeddingMembership): Response|RedirectResponse
+    {
+        Gate::authorize('view', $wedding);
+
+        $membership = $resolveWeddingMembership->handle($request->user(), $wedding);
+        abort_unless($membership !== null, 403);
+        if ($membership->role === 'owner' && $wedding->onboarding_status === 'incomplete') {
+            return to_route('weddings.onboarding.edit', $wedding);
+        }
+        if ($membership->role !== 'owner' && $wedding->onboarding_status !== 'completed') {
+            abort(403);
+        }
+
+        $request->attributes->set(ResolveNavigationContext::class, $wedding);
+
+        $owner = $membership->role === 'owner';
+        $canEdit = $owner && $wedding->onboarding_status === 'completed' && $wedding->status !== 'Cancelled';
+
+        return Inertia::render('weddings/information', [
+            'wedding' => [
+                'id' => (string) $wedding->getRawOriginal('id'),
+                'wedding_name' => $wedding->wedding_name,
+                'bride_name' => $wedding->bride_name,
+                'groom_name' => $wedding->groom_name,
+                'wedding_date' => $wedding->wedding_date?->format('Y-m-d'),
+                'wedding_end_date' => $wedding->wedding_end_date?->format('Y-m-d'),
+                'description' => $wedding->description,
+                'venue' => $wedding->venue,
+                'address' => $wedding->address,
+                'city' => $wedding->city,
+                'initial_guest_count' => $wedding->initial_guest_count,
+            ],
+            'permissions' => ['update' => $canEdit],
+            // The Wedding Reset control is served by the approved activation gate; it never functions before it.
+            'canReset' => false,
+            'resetTarget' => null,
+        ]);
     }
 
     /**
@@ -121,15 +172,28 @@ class WeddingController extends Controller
         }
 
         return Inertia::render('weddings/onboarding', [
-            'weddingId' => $wedding->id,
+            'weddingId' => (string) $wedding->getRawOriginal('id'),
             'onboardingTarget' => route('weddings.onboarding.complete', (string) $wedding->getRawOriginal('id'), false),
-            'onboardingInput' => [],
+            'onboardingInput' => [
+                'wedding_name' => $wedding->wedding_name,
+                'bride_name' => $wedding->bride_name,
+                'groom_name' => $wedding->groom_name,
+                'wedding_date' => $wedding->wedding_date?->format('Y-m-d'),
+                'wedding_end_date' => $wedding->wedding_end_date?->format('Y-m-d'),
+                'description' => $wedding->description,
+                'initial_guest_count' => $wedding->initial_guest_count,
+                'venue' => $wedding->venue,
+                'address' => $wedding->address,
+                'city' => $wedding->city,
+            ],
+            'expectedCycle' => (string) $wedding->planning_cycle_version,
         ]);
     }
 
-    public function completeOnboarding(CompleteWeddingOnboardingRequest $request, Wedding $wedding, CompleteWeddingOnboarding $completeWeddingOnboarding): RedirectResponse
+    public function completeOnboarding(CompleteWeddingOnboardingRequest $request, Wedding $wedding, CompleteWeddingOnboarding $completeWeddingOnboarding, ManageGuestInvitation $guestInvitation): RedirectResponse
     {
-        $completeWeddingOnboarding->handle($request->user(), $wedding, $request->weddingData());
+        $completed = $completeWeddingOnboarding->handle($request->user(), $wedding, $request->weddingData());
+        $this->provisionInvitation($request->user(), $completed, $guestInvitation);
 
         return to_route('weddings.show', $wedding);
     }
@@ -159,6 +223,20 @@ class WeddingController extends Controller
     {
         Gate::authorize('delete', $wedding);
         abort(410, 'Wedding deletion is no longer available.');
+    }
+
+    /**
+     * First-cycle invitation provisioning. Never rolls back an otherwise valid
+     * Wedding; failures leave a recoverable path via the ordinary
+     * generate/regenerate operations. Logs are sanitized (no credentials).
+     */
+    private function provisionInvitation(User $user, Wedding $wedding, ManageGuestInvitation $guestInvitation): void
+    {
+        try {
+            $guestInvitation->provision($user, $wedding);
+        } catch (Throwable $exception) {
+            Log::warning('Guest invitation provisioning failed.', ['wedding_id' => $wedding->id, 'exception' => $exception::class]);
+        }
     }
 
     public function invitedIndex(Request $request, ListInvitedWeddings $listInvitedWeddings, AuthenticationEntryContext $context): Response

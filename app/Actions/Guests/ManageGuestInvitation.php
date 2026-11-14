@@ -13,6 +13,8 @@ use Throwable;
 
 class ManageGuestInvitation
 {
+    private const ENCRYPTION_UNAVAILABLE = 'Invitation encryption is unavailable.';
+
     public function __construct(
         private AuthorizeGuestOwner $authorize,
         private GuestRsvpEligibility $eligibility,
@@ -63,22 +65,14 @@ class ManageGuestInvitation
                 if (($operation === 'generate') !== ($wedding->guest_invitation_generation === 0)) {
                     return 'Invitation changed. Reload before trying again.';
                 }
-                $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
                 try {
-                    $encrypted = Crypt::encryptString($token);
-                } catch (Throwable) {
-                    return 'Invitation encryption is unavailable.';
-                }
-                // Eloquent decrypts encrypted originals when comparing changes; explicit recovery must not require the old key or ciphertext.
-                $wedding->setRawAttributes(array_replace($wedding->getAttributes(), ['guest_invitation_token_encrypted' => null]));
-                $wedding->syncOriginalAttribute('guest_invitation_token_encrypted');
-                $wedding->setRawAttributes(array_replace($wedding->getAttributes(), ['guest_invitation_token_encrypted' => $encrypted]));
-                $wedding->guest_invitation_token_hash = hash('sha256', $token);
-                $wedding->guest_invitation_generation++;
-                $wedding->guest_invitation_expires_at = $this->eligibility->invitationCutoff($wedding);
-                $wedding->guest_invitation_invalidated_at = null;
-                if (! $wedding->save()) {
-                    throw new \RuntimeException('Invitation credential could not be saved.');
+                    $token = $this->generateCredential($wedding);
+                } catch (\RuntimeException $exception) {
+                    if ($exception->getMessage() === self::ENCRYPTION_UNAVAILABLE) {
+                        return 'Invitation encryption is unavailable.';
+                    }
+
+                    throw $exception;
                 }
             }
 
@@ -90,6 +84,72 @@ class ManageGuestInvitation
         }
 
         return $result;
+    }
+
+    /**
+     * Provision missing invitation credentials after Wedding creation or a
+     * completed re-onboarding. Bounded: only a cleared credential slot is
+     * filled; an existing credential is never rotated here. Returns a
+     * truthful outcome; callers decide how to report it.
+     *
+     * @return array{provisioned: bool, reason: string|null, generation: int|null}
+     */
+    public function provision(User $actor, Wedding $parent): array
+    {
+        return DB::transaction(function () use ($actor, $parent): array {
+            $user = User::query()->lockForUpdate()->findOrFail($actor->id);
+            if (! $user->isEligibleForWeddingInvitation()) {
+                throw new AuthorizationException;
+            }
+            $wedding = Wedding::query()->lockForUpdate()->findOrFail($parent->id);
+            $this->authorize->handle($user, $wedding);
+            $now = now('UTC');
+            $this->expiry->handle($wedding, $now);
+            if ($wedding->isDirty()) {
+                if (! $wedding->save()) {
+                    throw new \RuntimeException('Invitation expiry could not be saved.');
+                }
+            }
+            if ($wedding->onboarding_status !== 'completed') {
+                return ['provisioned' => false, 'reason' => 'unavailable', 'generation' => $wedding->guest_invitation_generation];
+            }
+            if ($wedding->guest_invitation_token_hash !== null) {
+                return ['provisioned' => false, 'reason' => 'exists', 'generation' => $wedding->guest_invitation_generation];
+            }
+            if (! $this->eligibility->viewEligible($wedding) || $now->gte($this->eligibility->invitationCutoff($wedding))) {
+                return ['provisioned' => false, 'reason' => 'unavailable', 'generation' => $wedding->guest_invitation_generation];
+            }
+            $this->generateCredential($wedding);
+
+            return ['provisioned' => true, 'reason' => null, 'generation' => $wedding->guest_invitation_generation];
+        }, 3);
+    }
+
+    /**
+     * Rotate/create the credential in place. Callers own the decision to call this;
+     * it never checks expected-generation semantics, which belong to handle().
+     */
+    private function generateCredential(Wedding $wedding): string
+    {
+        $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        try {
+            $encrypted = Crypt::encryptString($token);
+        } catch (Throwable) {
+            throw new \RuntimeException(self::ENCRYPTION_UNAVAILABLE);
+        }
+        // Eloquent decrypts encrypted originals when comparing changes; explicit recovery must not require the old key or ciphertext.
+        $wedding->setRawAttributes(array_replace($wedding->getAttributes(), ['guest_invitation_token_encrypted' => null]));
+        $wedding->syncOriginalAttribute('guest_invitation_token_encrypted');
+        $wedding->setRawAttributes(array_replace($wedding->getAttributes(), ['guest_invitation_token_encrypted' => $encrypted]));
+        $wedding->guest_invitation_token_hash = hash('sha256', $token);
+        $wedding->guest_invitation_generation++;
+        $wedding->guest_invitation_expires_at = $this->eligibility->invitationCutoff($wedding);
+        $wedding->guest_invitation_invalidated_at = null;
+        if (! $wedding->save()) {
+            throw new \RuntimeException('Invitation credential could not be saved.');
+        }
+
+        return $token;
     }
 
     /** @return array{state: string, generation: int, expires_at: string|null, can_generate: bool, can_copy: bool, can_regenerate: bool} */

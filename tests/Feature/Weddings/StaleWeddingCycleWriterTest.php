@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Appointment;
 use App\Models\Budget;
 use App\Models\BudgetCategory;
@@ -14,6 +15,7 @@ use App\Models\WeddingMember;
 use App\Models\WeddingVendor;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Inertia\Support\SessionKey;
 
 /** @return array{User, Wedding} */
 function staleCycleOwnerContext(): array
@@ -36,6 +38,84 @@ test('stale cycle refuses a budget creation and persists nothing', function () {
 
     expect($wedding->budgets()->count())->toBe(0);
 });
+
+test('an inertia stale budget edit returns to the same page with a form error and no success', function () {
+    [$user, $wedding] = staleCycleOwnerContext();
+    $budget = Budget::factory()->for($wedding)->create(['name' => 'Original']);
+    $target = route('weddings.budgets.show', [$wedding, $budget]);
+
+    $this->actingAs($user)->from($target)->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Error-Bag' => 'budgetEdit'])
+        ->patch(route('weddings.budgets.update', [$wedding, $budget]), ['expected_cycle' => '1', 'name' => 'Unsaved draft'])
+        ->assertStatus(303)->assertRedirect($target)
+        ->assertSessionHasErrors('expected_cycle')
+        ->assertSessionHas(SessionKey::FLASH_DATA.'.toast.type', 'error')
+        ->assertSessionMissing('_old_input');
+
+    $this->withCookie(config('session.cookie'), session()->getId())
+        ->withHeader('X-Inertia-Version', app(HandleInertiaRequests::class)->version(request()) ?? '')
+        ->get($target)->assertOk()
+        ->assertJsonPath('props.errors.budgetEdit.expected_cycle', 'The planning cycle has changed. Reload before trying again.')
+        ->assertJsonPath('props.navigationContext.planningCycleVersion', '2');
+    expect($budget->fresh()->name)->toBe('Original');
+});
+
+test('an inertia stale appointment write uses a scoped fallback for an untrusted return page', function (string $origin) {
+    [$user, $wedding] = staleCycleOwnerContext();
+    $appointment = Appointment::factory()->for($wedding)->create(['title' => 'Original']);
+    $previous = match ($origin) {
+        'foreign wedding' => route('weddings.appointments.index', Wedding::factory()->create()),
+        'external origin' => 'https://elsewhere.example.test/weddings/'.$wedding->id.'/appointments',
+    };
+
+    $this->actingAs($user)->from($previous)->withHeader('X-Inertia', 'true')
+        ->patch(route('weddings.appointments.update', [$wedding, $appointment]), ['expected_cycle' => '1', 'title' => 'Draft'])
+        ->assertStatus(303)->assertRedirect(route('weddings.appointments.index', $wedding))
+        ->assertSessionHasErrors('expected_cycle');
+    expect($appointment->fresh()->title)->toBe('Original');
+})->with(['foreign wedding', 'external origin']);
+
+test('a json stale budget edit returns only the conflict message', function () {
+    [$user, $wedding] = staleCycleOwnerContext();
+    $budget = Budget::factory()->for($wedding)->create(['name' => 'Original']);
+
+    $this->actingAs($user)->patchJson(route('weddings.budgets.update', [$wedding, $budget]), ['expected_cycle' => '1', 'name' => 'Draft'])
+        ->assertConflict()->assertExactJson(['message' => 'The planning cycle has changed.']);
+    expect($budget->fresh()->name)->toBe('Original');
+});
+
+test('an inertia current cycle budget edit persists normally', function () {
+    [$user, $wedding] = staleCycleOwnerContext();
+    $budget = Budget::factory()->for($wedding)->create(['name' => 'Original']);
+
+    $this->actingAs($user)->withHeader('X-Inertia', 'true')
+        ->patch(route('weddings.budgets.update', [$wedding, $budget]), ['expected_cycle' => '2', 'name' => 'Saved'])
+        ->assertRedirect(route('weddings.budgets.show', [$wedding, $budget]))->assertSessionHasNoErrors();
+    expect($budget->fresh()->name)->toBe('Saved');
+});
+
+test('missing and malformed epochs are rejected before updating a budget', function (array $cycle) {
+    [$user, $wedding] = staleCycleOwnerContext();
+    $budget = Budget::factory()->for($wedding)->create(['name' => 'Original']);
+
+    $this->actingAs($user)->patchJson(route('weddings.budgets.update', [$wedding, $budget]), ['name' => 'Draft', ...$cycle])
+        ->assertUnprocessable()->assertJsonValidationErrors('expected_cycle');
+    expect($budget->fresh()->name)->toBe('Original');
+})->with(['missing' => [[]], 'malformed' => [['expected_cycle' => '01']]]);
+
+test('inertia budget edits still deny unauthorized actors and foreign children', function (string $scope) {
+    [$owner, $wedding] = staleCycleOwnerContext();
+    $budget = Budget::factory()->for($wedding)->create(['name' => 'Original']);
+    $actor = $scope === 'foreign child' ? $owner : User::factory()->create();
+    if ($scope === 'member') {
+        WeddingMember::factory()->for($actor)->for($wedding)->create(['role' => 'member']);
+    }
+    $parent = $scope === 'foreign child' ? Wedding::factory()->create() : $wedding;
+
+    $this->actingAs($actor)->withHeader('X-Inertia', 'true')
+        ->patch(route('weddings.budgets.update', [$parent, $budget]), ['expected_cycle' => '1', 'name' => 'Draft'])
+        ->assertStatus($scope === 'foreign child' ? 404 : 403)->assertSessionHasNoErrors();
+    expect($budget->fresh()->name)->toBe('Original');
+})->with(['member', 'outsider', 'foreign child']);
 
 test('stale cycle refuses a budget update and preserves the row', function () {
     [$user, $wedding] = staleCycleOwnerContext();

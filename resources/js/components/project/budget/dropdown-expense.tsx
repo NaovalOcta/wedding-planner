@@ -1,3 +1,4 @@
+import { withStringRouteIds } from '@/lib/wayfinder-route-ids';
 import { Button } from '@/components/ui/button';
 import type {
     BudgetDTO,
@@ -60,7 +61,7 @@ export default function DropdownExpense({
         onPendingChange(true);
         setError('');
         router.delete(
-            destroy.url({
+            withStringRouteIds(destroy.url)({
                 wedding: weddingId,
                 budget: budget.id,
                 expense: expense.id,

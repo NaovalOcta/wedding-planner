@@ -3,6 +3,8 @@
 namespace App\Actions\Guests;
 
 use App\Actions\Weddings\DetermineWeddingLifecycleStatus;
+use App\Models\Guest;
+use App\Models\Rsvp;
 use App\Models\Wedding;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -29,6 +31,27 @@ class GuestRsvpEligibility
 
         return CarbonImmutable::parse($wedding->wedding_date->format('Y-m-d'), 'Asia/Jakarta')
             ->subDays($wedding->rsvp_deadline_days_before)->addDay()->startOfDay()->utc();
+    }
+
+    /**
+     * Whether the stored response is eligible for an Owner override right now.
+     * Read-only predicate shared by the internal listings.
+     */
+    public function overrideEligible(Guest $guest, ?Rsvp $response): bool
+    {
+        return $guest->removed_at === null && ! $guest->requires_reconfirmation && $guest->phone_verified_at !== null && $guest->phone_normalized !== null
+            && $response !== null && in_array($response->change_count, [0, 1], true) && $response->confirmed_at !== null && $response->pax_confirmed !== null
+            && in_array($response->attendance_status, ['hadir', 'tidak_hadir'], true);
+    }
+
+    /**
+     * Owner management authority: owner role, Planning/In Progress lifecycle, dates set, not Completed.
+     */
+    public function manageable(bool $owner, Wedding $wedding): bool
+    {
+        return $owner && in_array($wedding->status, ['Planning', 'In Progress'], true)
+            && $wedding->wedding_date !== null && $wedding->wedding_end_date !== null
+            && $this->lifecycle->handle($wedding->wedding_date, $wedding->wedding_end_date, now('UTC')) !== 'Completed';
     }
 
     public function viewEligible(Wedding $wedding): bool

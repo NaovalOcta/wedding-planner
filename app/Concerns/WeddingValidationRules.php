@@ -24,7 +24,7 @@ trait WeddingValidationRules
             'wedding_date' => ['required', 'date_format:Y-m-d'],
             'wedding_end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:wedding_date'],
             'description' => ['nullable', 'string'],
-            'initial_guest_count' => ['nullable', 'integer', 'min:0'],
+            'initial_guest_count' => ['nullable', 'integer', 'min:0', 'max:4294967295'],
             'venue' => ['required', 'string', 'max:255'],
             'address' => ['required', 'string', 'max:255'],
             'city' => ['required', 'string', 'max:255'],

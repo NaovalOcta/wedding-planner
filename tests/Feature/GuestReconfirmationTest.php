@@ -57,12 +57,12 @@ test('reconfirmation same dormant values consumes once preserves counter and upd
     [$c,$p] = reconfirmProof($w, $g);
     $id = (string) Str::uuid();
     $input = ['attendance_status' => 'hadir', 'pax_confirmed' => 2];
-    $result = app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', $id, $input);
+    $result = app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', $id, $input, '1');
     expect($result['state'])->toBe('accepted')->and($r->fresh()->change_count)->toBe($count)->and($g->fresh()->requires_reconfirmation)->toBeFalse()
         ->and($g->fresh()->reconfirmation_consumed_at)->not->toBeNull()->and($r->fresh()->responded_at->toDateTimeString())->toBe('2026-10-23 10:01:00')
         ->and($r->fresh()->confirmed_at->toDateTimeString())->toBe('2026-10-23 10:01:00');
-    expect(app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', $id, $input)['state'])->toBe('recovered');
-    expect(fn () => app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', (string) Str::uuid(), $input))->toThrow(ValidationException::class);
+    expect(app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', $id, $input, '1')['state'])->toBe('recovered');
+    expect(fn () => app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', (string) Str::uuid(), $input, '1'))->toThrow(ValidationException::class);
     expect(fn () => app(ManageGuestModeration::class)->handle($o, $w, $g, 'reissue'))->toThrow(ValidationException::class);
 })->with([0, 1]);
 test('exclusive expiry refuses then explicit reissue invalidates old authority without changing response', function () {
@@ -72,12 +72,12 @@ test('exclusive expiry refuses then explicit reissue invalidates old authority w
     [$c,$p] = reconfirmProof($w, $g);
     $this->travelTo(now()->parse('2026-10-24 10:00:00 UTC'));
     $input = ['attendance_status' => 'hadir', 'pax_confirmed' => 2];
-    expect(fn () => app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', (string) Str::uuid(), $input))->toThrow(ValidationException::class);
+    expect(fn () => app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', (string) Str::uuid(), $input, '1'))->toThrow(ValidationException::class);
     app(ManageGuestModeration::class)->handle($o, $w, $g, 'reissue');
     expect($g->fresh()->reconfirmation_expires_at->toDateTimeString())->toBe('2026-10-25 10:00:00')->and($r->fresh()->getAttributes())->toBe($before);
-    expect(fn () => app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', (string) Str::uuid(), $input))->toThrow(ValidationException::class);
+    expect(fn () => app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', (string) Str::uuid(), $input, '1'))->toThrow(ValidationException::class);
     [$fresh,$proof] = reconfirmProof($w, $g->fresh());
-    expect(app(ReconfirmGuestRsvp::class)->handle($w, $t, $fresh->id, $proof, 'guest-session', (string) Str::uuid(), $input)['state'])->toBe('accepted');
+    expect(app(ReconfirmGuestRsvp::class)->handle($w, $t, $fresh->id, $proof, 'guest-session', (string) Str::uuid(), $input, '1')['state'])->toBe('accepted');
 });
 test('failed capacity and failed persistence preserve pending grant proof response and count', function (string $failure) {
     [$o,$w,$t,$g,$r] = reconfirmContext();
@@ -90,7 +90,7 @@ test('failed capacity and failed persistence preserve pending grant proof respon
         Rsvp::updating(fn () => false);
     }
     try {
-        expect(fn () => app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 2]))->toThrow($failure === 'capacity' ? ValidationException::class : RuntimeException::class);
+        expect(fn () => app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 2], '1'))->toThrow($failure === 'capacity' ? ValidationException::class : RuntimeException::class);
     } finally {
         Rsvp::flushEventListeners();
     }
@@ -104,7 +104,7 @@ test('grant caps at Jakarta wedding start and cannot resurrect after postponemen
     app(UpdateWedding::class)->handle($o, $w, guestWeddingDates('2026-11-30', '2026-11-30'));
     expect($g->fresh()->reconfirmation_expires_at->toDateTimeString())->toBe('2026-10-23 17:00:00');
     [$c,$p] = reconfirmProof($w, $g->fresh());
-    expect(fn () => app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1]))->toThrow(ValidationException::class);
+    expect(fn () => app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1], '1'))->toThrow(ValidationException::class);
 });
 test('remove rollback on required intent failure preserves response and identity', function () {
     [$o,$w] = guestRsvpContext();
@@ -132,8 +132,8 @@ test('fresh reconfirm OTP is allowed after ordinary deadline and remains generat
     $c->forceFill(['reconfirmation_guest_id' => $g->id, 'reconfirmation_generation' => $g->fresh()->reconfirmation_generation])->saveOrFail();
     $c->otp_digest = app(GuestProofDigests::class)->otp($c, '012345');
     $c->saveOrFail();
-    $proof = app(VerifyGuestPhone::class)->handle($w, $t, $c->id, 'guest-session', 'reconfirm', '012345');
-    expect(app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $proof['proof'], 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1])['state'])->toBe('accepted');
+    $proof = app(VerifyGuestPhone::class)->handle($w, $t, $c->id, 'guest-session', 'reconfirm', '012345', '1');
+    expect(app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $proof['proof'], 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1], '1')['state'])->toBe('accepted');
 });
 
 test('reconfirmation rejects stale scope invalid invitation and ineligible lifecycle without consumption', function (string $condition) {
@@ -152,7 +152,7 @@ test('reconfirmation rejects stale scope invalid invitation and ineligible lifec
         'started' => $w->forceFill(['wedding_date' => '2026-10-23'])->saveOrFail(),
         'inactive-owner' => $o->forceFill(['account_status' => 'deactivated', 'deactivated_at' => now()])->saveOrFail(),
     };
-    expect(fn () => app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, $session, (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1]))->toThrow(ValidationException::class);
+    expect(fn () => app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, $session, (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1], '1'))->toThrow(ValidationException::class);
     expect($g->fresh()->reconfirmation_consumed_at)->toBeNull()->and($c->fresh()->consumed_at)->toBeNull()->and($r->fresh()->getAttributes())->toBe($before);
 })->with(['session', 'proof', 'invitation', 'grant-generation', 'guest-binding', 'moderation', 'removed', 'proof-expired', 'cancelled', 'started', 'inactive-owner']);
 test('reconfirmation creates a first current response only when absent and preserves ordinary allowance', function () {
@@ -161,7 +161,7 @@ test('reconfirmation creates a first current response only when absent and prese
     app(ManageGuestModeration::class)->handle($o, $w, $g, 'remove', 'UNCLEAR_IDENTITY');
     app(ManageGuestModeration::class)->handle($o, $w, $g, 'restore');
     [$c,$p] = reconfirmProof($w, $g->fresh());
-    app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'tidak_hadir', 'pax_confirmed' => 0]);
+    app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'tidak_hadir', 'pax_confirmed' => 0], '1');
     expect($g->rsvp()->count())->toBe(1)->and($g->rsvp->change_count)->toBe(0)->and($g->rsvp->confirmed_at)->not->toBeNull();
 });
 
@@ -178,7 +178,7 @@ test('grant date ceiling remains monotonic even before the first shared invitati
     app(UpdateWedding::class)->handle($owner, $wedding, guestWeddingDates('2026-11-30', '2026-11-30'));
     $credential = app(ManageGuestInvitation::class)->handle($owner, $wedding, 'generate', 0);
     [$challenge,$proof] = reconfirmProof($wedding->fresh(), $guest->fresh());
-    expect(fn () => app(ReconfirmGuestRsvp::class)->handle($wedding, $credential['token'], $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1]))->toThrow(ValidationException::class);
+    expect(fn () => app(ReconfirmGuestRsvp::class)->handle($wedding, $credential['token'], $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1], '1'))->toThrow(ValidationException::class);
 });
 
 test('occupancy reports empty facts for a fresh wedding', function () {
@@ -384,7 +384,7 @@ test('accepted reconfirmation consumes the reservation and marks the response co
     $this->travel(1)->minutes();
     [$c,$p] = reconfirmProof($w, $g);
 
-    $result = app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 2]);
+    $result = app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 2], '1');
 
     $fresh = $g->fresh();
     expect($result['state'])->toBe('accepted')->and($fresh->requires_reconfirmation)->toBeFalse()
@@ -397,7 +397,7 @@ test('declined reconfirmation releases the reservation and the response contribu
     $this->travel(1)->minutes();
     [$c,$p] = reconfirmProof($w, $g);
 
-    $result = app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'tidak_hadir', 'pax_confirmed' => 0]);
+    $result = app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'tidak_hadir', 'pax_confirmed' => 0], '1');
 
     $fresh = $g->fresh();
     expect($result['state'])->toBe('accepted')->and($fresh->requires_reconfirmation)->toBeFalse()
@@ -420,7 +420,7 @@ test('legacy pending grant without reserved pax cannot reconfirm or consume auth
 
     $exception = null;
     try {
-        app(ReconfirmGuestRsvp::class)->handle($w, $t, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 2]);
+        app(ReconfirmGuestRsvp::class)->handle($w, $t, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 2], '1');
     } catch (ValidationException $e) {
         $exception = $e;
     }

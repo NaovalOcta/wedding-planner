@@ -120,7 +120,7 @@ test('management independent processes serialize on current root and preserve do
             'submit-first-settings' => app(SubmitGuestRsvp::class)->handle($wedding, $token, ...(function () use ($wedding) {
                 [$c,$p] = guestVerifiedProof($wedding, phone: '+6281234567891');
 
-                return [$c->id, $p, 'guest-session', (string) Str::uuid(), ['name' => 'New', 'attendance_status' => 'hadir', 'pax_confirmed' => 2]];
+                return [$c->id, $p, 'guest-session', (string) Str::uuid(), ['name' => 'New', 'attendance_status' => 'hadir', 'pax_confirmed' => 2], '1'];
             })()),
             'override-first-submit' => app(OverrideGuestRsvp::class)->handle($owner, $wedding, $guest, ['attendance_status' => 'hadir', 'pax_confirmed' => 2]),
             'remove-first-change','remove-first-reconfirm' => $moderation->handle($owner, $wedding, $guest, 'remove', 'ADMIN_CORRECTION'),
@@ -129,9 +129,9 @@ test('management independent processes serialize on current root and preserve do
             'submit-first-restore' => (function () use ($wedding, $token) {
                 [$c,$p] = guestVerifiedProof($wedding, phone: '+6281234567893');
 
-                app(SubmitGuestRsvp::class)->handle($wedding, $token, $c->id, $p, 'guest-session', (string) Str::uuid(), ['name' => 'Submit Guest', 'attendance_status' => 'hadir', 'pax_confirmed' => 2]);
+                app(SubmitGuestRsvp::class)->handle($wedding, $token, $c->id, $p, 'guest-session', (string) Str::uuid(), ['name' => 'Submit Guest', 'attendance_status' => 'hadir', 'pax_confirmed' => 2], '1');
             })(),
-            'reconfirm-first-reconfirm' => app(ReconfirmGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), $input),
+            'reconfirm-first-reconfirm' => app(ReconfirmGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), $input, '1'),
             'settings-first-reissue' => app(UpdateGuestRsvpSettings::class)->handle($owner, $wedding, $data['settings']),
             'reissue-first-settings' => $moderation->handle($owner, $wedding, $guest, 'reissue'),
             'boundary-reconfirm' => null,
@@ -143,7 +143,7 @@ test('management independent processes serialize on current root and preserve do
                 $owner->forceFill(['account_status' => 'deactivated', 'deactivated_at' => now()->subDays(31)])->saveOrFail();
                 app(PermanentlyDeleteAccount::class)->handle($owner);
             })(),
-            'reconfirm-first-remove','reconfirm-first-cleanup' => app(ReconfirmGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), $input),
+            'reconfirm-first-remove','reconfirm-first-cleanup' => app(ReconfirmGuestRsvp::class)->handle($wedding, $token, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), $input, '1'),
             'date-first-reconfirm' => app(UpdateWedding::class)->handle($owner, $wedding, guestWeddingDates('2026-10-23', '2026-11-30')),
         };
         DB::commit();

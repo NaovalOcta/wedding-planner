@@ -1,3 +1,4 @@
+import { withStringRouteIds } from '@/lib/wayfinder-route-ids';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { router } from '@inertiajs/react';
@@ -346,15 +347,15 @@ export default function AppointmentForm({
 
         const route = appointment
             ? cancellation
-                ? cancel(
+                ? withStringRouteIds(cancel)(
                       { wedding, appointment: resourceId(appointment.id) },
                       { query },
                   )
-                : update.patch(
+                : withStringRouteIds(update.patch)(
                       { wedding, appointment: resourceId(appointment.id) },
                       { query },
                   )
-            : store({ wedding }, { query });
+            : withStringRouteIds(store)({ wedding }, { query });
 
         const mutation = startMutation(
             cancellation ? 'cancel' : appointment ? 'update' : 'create',

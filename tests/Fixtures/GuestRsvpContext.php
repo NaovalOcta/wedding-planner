@@ -40,9 +40,9 @@ function guestVerifiedProof(Wedding $wedding, string $purpose = 'initial', strin
     return [$challenge, $proof];
 }
 
-/** @return array{wedding_name: string, bride_name: string, groom_name: string, wedding_date: string, wedding_end_date: string, venue: string, address: string, city: string} */
-function guestWeddingDates(string $start, string $end): array
+/** @return array{wedding_name: string, bride_name: string, groom_name: string, wedding_date: string, wedding_end_date: string, venue: string, address: string, city: string, initial_guest_count?: int|null} */
+function guestWeddingDates(string $start, string $end, array $overrides = []): array
 {
-    return ['wedding_name' => 'Current wedding', 'bride_name' => 'Bride', 'groom_name' => 'Groom', 'wedding_date' => $start,
-        'wedding_end_date' => $end, 'venue' => 'Current venue', 'address' => 'Current address', 'city' => 'Jakarta'];
+    return array_merge(['wedding_name' => 'Current wedding', 'bride_name' => 'Bride', 'groom_name' => 'Groom', 'wedding_date' => $start,
+        'wedding_end_date' => $end, 'venue' => 'Current venue', 'address' => 'Current address', 'city' => 'Jakarta', 'expected_cycle' => '1'], $overrides);
 }

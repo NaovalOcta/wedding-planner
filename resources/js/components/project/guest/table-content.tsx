@@ -1,170 +1,138 @@
 import { Button } from "@/components/ui/button";
-import { usePage } from "@inertiajs/react";
-import { Pencil, Trash2Icon, Undo2Icon } from "lucide-react";
+import { Pencil, Trash2Icon, Undo2Icon, RefreshCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { useDrawerForm } from "@/hooks/use-drawer-form";
+import { Link } from "@inertiajs/react";
 import { Fragment } from "react/jsx-runtime";
-import { GuestItem, guestRelationship } from "@/types/project/guest";
-import GuestForm from "./guest-form";
+import { GuestManagementRow } from "@/types/project/guest";
 import { GuestTableContentProps, SingleGuestTableContentProps } from "@/types/project/table-content";
+import { guestRoute } from "@/lib/guest-route";
+import { formatIndonesiaDate, stateColor, stateLabel } from "@/lib/guest-display";
 
-export default function GuestTableContent({ guests, selectedIds, toggleSelect }: GuestTableContentProps) {
-  // Check if User is Admin
-  const { url } = usePage();
-  const isAdmin = url.startsWith("/admin");
-  // Used as global state to open drawer for all components
-  const { open } = useDrawerForm();
-
-  const handleDelete = (id: number) => {
-    if (window.confirm("Apakah kamu yakin ingin menghapus data ini?")) {
-      // TODO: Panggil router.delete() Inertia
-    }
-  };
-
-  // Handle Edit Guest Form with Drawer
-  const handleEditGuestForm = (guest: GuestItem): void => {
-    open<GuestItem>({
-      title: guest.name,
-      description: "Silahkan isi dan ubah data dibawah ini untuk mengubah data Guest",
-      render: ({ close }) => (
-        <GuestForm
-          close={close}
-          guest={guest}
-        />
-      )
-    })
-  }
-
-  /**
-   * Format Date to Indonesia Date format
-   * Example: 09 Jan 2026
-   */
-  const handleDateFormat = (date: Date) => {
-    return date.toLocaleDateString("id-ID", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    })
-  }
-
-  const handleSoftDelete = (guest_id: number): void => {
-    if (window.confirm("Apakah anda yakin ingin menghapus data ini?")) {
-    }
-    // TODO: Panggil fungsi soft delete
-  }
-
-  const handleRestore = (guest_id: number): void => {
-    if (window.confirm("Apakah anda yakin ingin mengembalikan data ini?")) {
-    }
-    // TODO: Panggil fungsi restore
-  }
-
+export default function GuestTableContent({ guests, selectedIds, toggleSelect, showTemplate, actions }: GuestTableContentProps) {
   const tableGuestContent = (
-    { guest, selectedIds, toggleSelect }: SingleGuestTableContentProps
+    { guest, selectedIds, toggleSelect, showTemplate, actions }: SingleGuestTableContentProps
   ) => {
+    const email = guest.email ?? null;
+    const notes = guest.notes ?? null;
+
     return (
-      <Fragment key={guest.guest_id}>
+      <Fragment key={guest.id}>
         <tr
           className={
             `divide-x divide-border text-xs transition-colors hover:bg-muted/30`}
         >
-          {/* Empty Checkbox */}
+          {/* Checkbox */}
           <td className="w-15 px-5 py-3.5 font-semibold">
             <Input
               type="checkbox"
               className="max-w-4 h-4 accent-primary cursor-pointer"
-              checked={selectedIds.includes(Number(guest.guest_id))}
-              onChange={() => toggleSelect(Number(guest.guest_id))}
+              checked={selectedIds.includes(guest.id)}
+              onChange={() => toggleSelect(guest.id)}
+              aria-label={`Pilih ${guest.name}`}
             />
           </td>
           {/* Name */}
-          <td className="group max-w-45 truncate whitespace-nowrap px-5 py-4 font-semibold cursor-pointer">
+          <td className="group max-w-45 truncate whitespace-nowrap px-5 py-4 font-semibold">
             <div className="gap-5 flex flex-row justify-between items-center">
               <div className="flex flex-col item-start truncate">
-                {guest.name}
+                <Link
+                  href={guestRoute(showTemplate, guest.id)}
+                  className="hover:text-accent focus-visible:outline-accent focus-visible:outline focus-visible:outline-2 rounded-sm"
+                >
+                  {guest.name}
+                </Link>
               </div>
               <div className="gap-2 flex flex-row">
-                {/* Edit Button */}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="invisible group-hover:visible hover:text-accent text-muted-foreground cursor-pointer"
-                  onClick={() => handleEditGuestForm(guest)}
-                  title="Edit Guest"
-                >
-                  <Pencil className="size-4.5" />
-                </Button>
-                {guest.removed_at
-                  ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="invisible group-hover:visible hover:text-green-500 text-muted-foreground cursor-pointer"
-                      onClick={() => handleRestore(guest.guest_id)}
-                      title="Kembalikan Guest"
-                    >
-                      <Undo2Icon className="size-4.5" />
-                    </Button>
-                  )
-                  : (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="invisible group-hover:visible hover:text-red-500 text-muted-foreground cursor-pointer"
-                      onClick={() => handleSoftDelete(guest.guest_id)}
-                      title="Hapus Guest"
-                    >
-                      <Trash2Icon className="size-4.5" />
-                    </Button>
-                  )
-                }
+                {/* Edit Name */}
+                {guest.capabilities.correctName && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="invisible group-hover:visible group-focus-within:visible focus-visible:visible hover:text-accent text-muted-foreground cursor-pointer"
+                    onClick={() => actions.onEdit(guest)}
+                    title="Ubah nama Guest"
+                    aria-label={`Ubah nama ${guest.name}`}
+                  >
+                    <Pencil className="size-4.5" />
+                  </Button>
+                )}
+                {guest.capabilities.restore ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="invisible group-hover:visible group-focus-within:visible focus-visible:visible hover:text-green-500 text-muted-foreground cursor-pointer"
+                    onClick={() => actions.onRestore(guest)}
+                    title="Kembalikan Guest"
+                    aria-label={`Kembalikan ${guest.name}`}
+                  >
+                    <Undo2Icon className="size-4.5" />
+                  </Button>
+                ) : guest.capabilities.remove ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="invisible group-hover:visible group-focus-within:visible focus-visible:visible hover:text-red-500 text-muted-foreground cursor-pointer"
+                    onClick={() => actions.onRemove(guest)}
+                    title="Hapus Guest"
+                    aria-label={`Hapus ${guest.name}`}
+                  >
+                    <Trash2Icon className="size-4.5" />
+                  </Button>
+                ) : null}
+                {guest.capabilities.reissue && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="invisible group-hover:visible group-focus-within:visible focus-visible:visible hover:text-amber-600 text-muted-foreground cursor-pointer"
+                    onClick={() => actions.onReissue(guest)}
+                    title="Terbitkan ulang grant konfirmasi"
+                    aria-label={`Terbitkan ulang grant ${guest.name}`}
+                  >
+                    <RefreshCw className="size-4.5" />
+                  </Button>
+                )}
               </div>
             </div>
           </td>
 
           {/* Relationship */}
           <td className="max-w-45 truncate whitespace-nowrap px-5 py-4">
-            <div className={`py-0.5 gap-2 flex items-center justify-center text-white bg-accent rounded-sm border border-border shadow-sm capitalize`}>
-              {guest.relationship || guestRelationship[0]}
-            </div>
+            {guest.relationship ? (
+              <div className="py-0.5 gap-2 flex items-center justify-center text-white bg-accent rounded-sm border border-border shadow-sm capitalize">
+                {guest.relationship}
+              </div>
+            ) : (
+              <span className="text-muted-foreground">—</span>
+            )}
           </td>
 
-          {/* Email */}
+          {/* Email (Owner-only; absent for members) */}
           <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground">
-            {guest.guest_contact.email || ""}
+            {email ?? '—'}
           </td>
 
           {/* Phone Number */}
           <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground">
-            {guest.guest_contact.phone_number || ""}
+            {guest.phone ?? '—'}
           </td>
 
-          {/* Notes */}
+          {/* Guest State */}
+          <td className="max-w-45 truncate whitespace-nowrap px-5 py-4">
+            <div className={`py-0.5 gap-2 flex items-center justify-center text-white ${stateColor(guest.state)} rounded-sm border border-border shadow-sm`}>
+              {stateLabel(guest.state)}
+            </div>
+          </td>
+
+          {/* Notes (Owner-only; absent for members) */}
           <td className="max-w-45 truncate whitespace-nowrap px-5 py-4 text-muted-foreground">
-            {guest.notes || ""}
+            {notes ?? '—'}
           </td>
 
           {/* Date Created */}
           <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
             <div className="flex items-center gap-2">
-              <i className="fa-regular fa-calendar-days fa-fw text-xs" />
-              <span>
-                {guest.created_at
-                  ? handleDateFormat(guest.created_at)
-                  : handleDateFormat(new Date())}
-              </span>
-            </div>
-          </td>
-
-          {/* Updated At */}
-          <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
-            <div className="flex items-center gap-2">
-              <i className="fa-regular fa-calendar-days fa-fw text-xs" />
-              <span>
-                {guest.updated_at
-                  ? handleDateFormat(guest.updated_at)
-                  : handleDateFormat(new Date())}
-              </span>
+              <i className="fa-regular fa-calendar-days fa-fw text-xs" aria-hidden="true" />
+              <span>{formatIndonesiaDate(guest.created_at)}</span>
             </div>
           </td>
         </tr>
@@ -177,13 +145,13 @@ export default function GuestTableContent({ guests, selectedIds, toggleSelect }:
       {guests.length > 0 ? (
         guests.map((guest) => {
           return tableGuestContent(
-            { guest, selectedIds, toggleSelect }
+            { guest, selectedIds, toggleSelect, showTemplate, actions }
           )
         })
       ) : (
         <tr>
           <td
-            colSpan={6}
+            colSpan={8}
             className="px-5 py-8 text-center text-muted-foreground"
           >
             Tidak ada data Guest.

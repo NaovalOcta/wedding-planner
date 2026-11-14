@@ -1,3 +1,4 @@
+import { withStringRouteIds } from '@/lib/wayfinder-route-ids';
 import { useEffect, useRef, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { useDrawerForm } from '@/hooks/use-drawer-form';
@@ -176,7 +177,7 @@ export function useAppointmentManagement(props: AppointmentManagementProps) {
         if ('classification' in patch) next.status = 'all';
         else if (patch.status === 'all') next.classification = 'active';
         visit(
-            index.url({ wedding }, { query: appointmentQuery(next) }),
+            withStringRouteIds(index.url)({ wedding }, { query: appointmentQuery(next) }),
             false,
             replace,
         );
@@ -225,11 +226,11 @@ export function useAppointmentManagement(props: AppointmentManagementProps) {
         )
             return;
         const route = recurring
-            ? groupDestroy(
+            ? withStringRouteIds(groupDestroy)(
                   { wedding, recurrenceGroup: resourceId(targetId) },
                   { query },
               )
-            : destroy(
+            : withStringRouteIds(destroy)(
                   {
                       wedding,
                       appointment: resourceId(targetId),
@@ -280,7 +281,7 @@ export function useAppointmentManagement(props: AppointmentManagementProps) {
             const marker = appointmentMutation(window.sessionStorage, wedding);
             if (!marker || mutationPending.current) return;
             router.get(
-                index.url({ wedding }, { query }),
+                withStringRouteIds(index.url)({ wedding }, { query }),
                 {},
                 {
                     preserveScroll: true,
@@ -326,14 +327,14 @@ export function useAppointmentManagement(props: AppointmentManagementProps) {
         remove,
         edit: (id: string) =>
             visit(
-                show.url({ wedding, appointment: resourceId(id) }, { query }),
+                withStringRouteIds(show.url)({ wedding, appointment: resourceId(id) }, { query }),
                 true,
             ),
         expand: (id: string | null) =>
             visit(
                 id === null
-                    ? index.url({ wedding }, { query })
-                    : groupShow.url(
+                    ? withStringRouteIds(index.url)({ wedding }, { query })
+                    : withStringRouteIds(groupShow.url)(
                           { wedding, recurrenceGroup: resourceId(id) },
                           { query },
                       ),

@@ -1,3 +1,4 @@
+import { withStringRouteIds } from '@/lib/wayfinder-route-ids';
 import { Head, router } from '@inertiajs/react';
 import { useCallback, useEffect, useRef } from 'react';
 import { index } from '@/actions/App/Http/Controllers/WeddingVendorController';
@@ -47,7 +48,7 @@ export default function ManageVendor(props: WeddingVendorIndexProps) {
             if (timer.current) clearTimeout(timer.current);
             cancel.current?.();
             router.get(
-                index.url({ wedding: weddingId }),
+                withStringRouteIds(index.url)({ wedding: weddingId }),
                 { ...filters, page: 1, ...changes },
                 {
                     preserveState: true,

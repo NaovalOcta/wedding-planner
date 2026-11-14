@@ -4,6 +4,9 @@ namespace App\Providers;
 
 use App\Actions\Guests\FakeGuestOtpTransport;
 use App\Actions\Guests\GuestOtpTransport;
+use App\Actions\Guests\GuestRemovalTransport;
+use App\Actions\Guests\MetaGuestOtpTransport;
+use App\Actions\Guests\MetaGuestRemovalTransport;
 use App\Actions\Guests\UnavailableGuestOtpTransport;
 use App\Models\Wedding;
 use Carbon\CarbonImmutable;
@@ -22,8 +25,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->singleton(GuestOtpTransport::class, fn () => config('guest-rsvp.transport') === 'fake' && $this->app->environment('local', 'testing')
-            ? new FakeGuestOtpTransport : new UnavailableGuestOtpTransport);
+        $this->app->singleton(GuestOtpTransport::class, fn () => match (config('guest-rsvp.transport')) {
+            'fake' => $this->app->environment('local', 'testing') ? new FakeGuestOtpTransport : new UnavailableGuestOtpTransport,
+            'meta' => new MetaGuestOtpTransport,
+            default => new UnavailableGuestOtpTransport,
+        });
+        $this->app->singleton(GuestRemovalTransport::class, fn () => config('guest-rsvp.transport') === 'meta'
+            ? new MetaGuestRemovalTransport : new GuestRemovalTransport);
     }
 
     /**
