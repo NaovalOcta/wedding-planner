@@ -1,8 +1,10 @@
 <?php
 
+use App\Actions\Weddings\StaleWeddingCycle;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Models\Guest;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -26,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo(fn () => route('login.owner'));
+        $middleware->trimStrings(except: ['expected_cycle', fn (Request $request): bool => $request->is('weddings/*/reset')]);
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $middleware->web(append: [
@@ -51,9 +54,25 @@ return Application::configure(basePath: dirname(__DIR__))
             if (! $isGuestRequest($request) || $exception instanceof AuthenticationException) {
                 return null;
             }
+            $guestErrorTarget = function () use ($request): string {
+                $wedding = $request->route('wedding');
+                $guest = $request->route('guest');
+                if ($guest instanceof Guest && ! $request->query->has('return_to')) {
+                    return route('weddings.guests.show', [$wedding, $guest]);
+                }
+
+                return route('weddings.guests.index', $wedding);
+            };
+            if ($exception instanceof StaleWeddingCycle && $request->routeIs('weddings.guests.*') && $request->header('X-Inertia')) {
+                return redirect()->to($guestErrorTarget())->withErrors(['expected_cycle' => 'The planning cycle has changed. Reload before trying again.']);
+            }
             if ($exception instanceof ValidationException) {
                 if ($request->expectsJson() && ! $request->header('X-Inertia')) {
                     return response()->json(['message' => 'The submitted data is invalid.', 'errors' => $exception->errors()], 422);
+                }
+
+                if ($request->routeIs('weddings.guests.*')) {
+                    return redirect()->to($guestErrorTarget())->withErrors($exception->errors());
                 }
 
                 return redirect()->to($request->routeIs('weddings.*') ? route('weddings.show', $request->route('wedding')) : route('guest-rsvp.show'))->withErrors($exception->errors());

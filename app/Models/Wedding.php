@@ -123,6 +123,7 @@ class Wedding extends Model
     protected function casts(): array
     {
         return [
+            'planning_cycle_version' => 'string',
             'wedding_date' => 'date',
             'wedding_end_date' => 'date',
             'rsvp_deadline_days_before' => 'integer',

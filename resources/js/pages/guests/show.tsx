@@ -1,38 +1,39 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
-import {
-    index,
-    name,
-    override,
-    remove,
-    restore,
-    reissue,
-} from '@/routes/weddings/guests';
+import { guestRoute } from '@/lib/guest-route';
 import type { GuestManagementProps } from './index';
 type Props = GuestManagementProps & {
     removalReasons: Record<string, { label: string; message: string }>;
 };
 export default function GuestDetail({
-    weddingId,
+    planningCycleVersion,
+    guestRouteTemplates,
     guests,
     permissions,
     removalReasons,
 }: Props) {
     const guest = guests.data[0];
-    const correction = useForm({ name: guest.name });
+    const correction = useForm({
+        name: guest.name,
+        expected_cycle: planningCycleVersion,
+    });
     const response = useForm({
+        expected_cycle: planningCycleVersion,
         attendance_status: guest.rsvp?.attendance_status ?? 'hadir',
         pax_confirmed: guest.rsvp?.pax_confirmed ?? 1,
     });
-    const moderation = useForm({ reason_code: '' });
-    const restoration = useForm({});
-    const reissuance = useForm({});
+    const moderation = useForm({
+        reason_code: '',
+        expected_cycle: planningCycleVersion,
+    });
+    const restoration = useForm({ expected_cycle: planningCycleVersion });
+    const reissuance = useForm({ expected_cycle: planningCycleVersion });
     const [preview, setPreview] = useState(false);
-    const args: [number, number] = [weddingId, guest.id];
+
     return (
         <>
             <Head title={guest.name} />
-            <Link href={index(weddingId)}>Tamu dan RSVP</Link>
+            <Link href={guestRouteTemplates.index}>Tamu dan RSVP</Link>
             <h1>{guest.name}</h1>
             <p>
                 {guest.phone} — {guest.state}
@@ -43,33 +44,48 @@ export default function GuestDetail({
             </p>
             {permissions.manage && (
                 <>
-                    <form
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            correction.patch(name.url(args));
-                        }}
-                    >
-                        <label>
-                            Koreksi nama
-                            <input
-                                value={correction.data.name}
-                                onChange={(e) =>
-                                    correction.setData('name', e.target.value)
-                                }
-                            />
-                        </label>
-                        <p role="alert">
-                            {Object.values(correction.errors).join(' ')}
-                        </p>
-                        <button disabled={correction.processing}>
-                            Simpan nama
-                        </button>
-                    </form>
-                    {guest.state === 'active' && (
+                    {guest.capabilities.correctName && (
                         <form
                             onSubmit={(e) => {
                                 e.preventDefault();
-                                response.patch(override.url(args));
+                                correction.patch(
+                                    guestRoute(
+                                        guestRouteTemplates.name,
+                                        guest.id,
+                                    ),
+                                );
+                            }}
+                        >
+                            <label>
+                                Koreksi nama
+                                <input
+                                    value={correction.data.name}
+                                    onChange={(e) =>
+                                        correction.setData(
+                                            'name',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                            </label>
+                            <p role="alert">
+                                {Object.values(correction.errors).join(' ')}
+                            </p>
+                            <button disabled={correction.processing}>
+                                Simpan nama
+                            </button>
+                        </form>
+                    )}
+                    {guest.capabilities.overrideRsvp && (
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                response.patch(
+                                    guestRoute(
+                                        guestRouteTemplates.override,
+                                        guest.id,
+                                    ),
+                                );
                             }}
                         >
                             <label>
@@ -117,11 +133,16 @@ export default function GuestDetail({
                         </form>
                     )}
                     <p>Status notifikasi: {guest.delivery_status}</p>
-                    {guest.state === 'removed' ? (
+                    {guest.capabilities.restore ? (
                         <form
                             onSubmit={(event) => {
                                 event.preventDefault();
-                                restoration.post(restore.url(args));
+                                restoration.post(
+                                    guestRoute(
+                                        guestRouteTemplates.restore,
+                                        guest.id,
+                                    ),
+                                );
                             }}
                         >
                             <p role="alert">
@@ -131,12 +152,17 @@ export default function GuestDetail({
                                 Restore dan izinkan konfirmasi ulang
                             </button>
                         </form>
-                    ) : (
+                    ) : guest.capabilities.remove ? (
                         <form
                             onSubmit={(e) => {
                                 e.preventDefault();
                                 if (preview) {
-                                    moderation.post(remove.url(args));
+                                    moderation.post(
+                                        guestRoute(
+                                            guestRouteTemplates.remove,
+                                            guest.id,
+                                        ),
+                                    );
                                 } else {
                                     setPreview(true);
                                 }
@@ -181,26 +207,35 @@ export default function GuestDetail({
                                 {preview ? 'Konfirmasi Remove' : 'Lihat pesan'}
                             </button>
                         </form>
-                    )}
+                    ) : null}
                     {guest.state === 'pending' && (
                         <>
                             <p>
                                 Konfirmasi ulang sebelum:{' '}
                                 {guest.reconfirmation_expires_at}
                             </p>
-                            <form
-                                onSubmit={(event) => {
-                                    event.preventDefault();
-                                    reissuance.post(reissue.url(args));
-                                }}
-                            >
-                                <p role="alert">
-                                    {Object.values(reissuance.errors).join(' ')}
-                                </p>
-                                <button disabled={reissuance.processing}>
-                                    Terbitkan ulang grant yang kedaluwarsa
-                                </button>
-                            </form>
+                            {guest.capabilities.reissue && (
+                                <form
+                                    onSubmit={(event) => {
+                                        event.preventDefault();
+                                        reissuance.post(
+                                            guestRoute(
+                                                guestRouteTemplates.reissue,
+                                                guest.id,
+                                            ),
+                                        );
+                                    }}
+                                >
+                                    <p role="alert">
+                                        {Object.values(reissuance.errors).join(
+                                            ' ',
+                                        )}
+                                    </p>
+                                    <button disabled={reissuance.processing}>
+                                        Terbitkan ulang grant yang kedaluwarsa
+                                    </button>
+                                </form>
+                            )}
                         </>
                     )}
                 </>

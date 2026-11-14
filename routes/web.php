@@ -51,7 +51,20 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('weddings/{wedding}/guest-invitation/regenerate', [GuestInvitationController::class, 'regenerate'])->name('weddings.guest-invitation.regenerate');
         Route::patch('weddings/{wedding}/rsvp-deadline', [GuestRsvpDeadlineController::class, 'update'])->name('weddings.rsvp-deadline.update');
     });
-    Route::middleware(GuestRsvpWeb::class)->scopeBindings()->group(function (): void {
+    $maximumGuestId = (string) PHP_INT_MAX;
+    $guestIdPatterns = ['[1-9][0-9]{0,'.(strlen($maximumGuestId) - 2).'}'];
+    for ($index = 0; $index < strlen($maximumGuestId); $index++) {
+        $digit = (int) $maximumGuestId[$index];
+        $minimum = $index === 0 ? 1 : 0;
+        if ($digit > $minimum) {
+            $remaining = strlen($maximumGuestId) - $index - 1;
+            $guestIdPatterns[] = substr($maximumGuestId, 0, $index).'['.$minimum.'-'.($digit - 1).']'.($remaining > 0 ? '[0-9]{'.$remaining.'}' : '');
+        }
+    }
+    $guestIdPatterns[] = $maximumGuestId;
+    $guestIdPattern = '(?:'.implode('|', $guestIdPatterns).')';
+
+    Route::middleware(GuestRsvpWeb::class)->scopeBindings()->where(['guest' => $guestIdPattern, 'wedding' => $guestIdPattern])->group(function (): void {
         Route::get('weddings/{wedding}/guests', [GuestManagementController::class, 'index'])->name('weddings.guests.index');
         Route::patch('weddings/{wedding}/guest-capacity', [GuestManagementController::class, 'capacity'])->name('weddings.guests.capacity');
         Route::get('weddings/{wedding}/guests/{guest}', [GuestManagementController::class, 'show'])->name('weddings.guests.show');

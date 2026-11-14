@@ -27,3 +27,11 @@ export type RsvpSettingItem = {
 export type RsvpArrayProps = {
   rsvps: RsvpItem[]
 }
+
+export type RsvpManagementData = {
+    id: string;
+    attendance_status: string;
+    pax_confirmed: number | null;
+    responded_at: string | null;
+    confirmed_at: string | null;
+};

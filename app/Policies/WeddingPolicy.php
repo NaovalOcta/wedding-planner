@@ -104,8 +104,16 @@ class WeddingPolicy
     }
 
     /**
-     * Determine whether the user has the required contextual Wedding role.
+     * Determine whether the user may initiate a Wedding reset.
      */
+    public function reset(User $user, Wedding $wedding): bool
+    {
+        return $user->isEligibleForWeddingInvitation()
+            && ! $wedding->trashed()
+            && $wedding->status !== 'Cancelled'
+            && $this->hasRole($user, $wedding, 'owner');
+    }
+
     private function hasRole(User $user, Wedding $wedding, string $role): bool
     {
         return $this->resolveWeddingMembership->handle($user, $wedding)?->role === $role;

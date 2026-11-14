@@ -23,7 +23,7 @@ abstract class GuestOperationRequest extends FormRequest
     public function after(): array
     {
         return [function (Validator $validator): void {
-            if (array_diff(array_keys($this->all()), [...array_keys($this->rules()), '_token', '_method']) !== []) {
+            if (array_diff(array_keys($this->validationData()), [...array_keys($this->rules()), '_token', '_method']) !== []) {
                 $validator->errors()->add('request', 'Unsupported input fields.');
             }
         }];

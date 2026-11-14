@@ -1,41 +1,69 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { index, show, capacity } from '@/routes/weddings/guests';
-export type GuestRow = {
-    id: number;
-    name: string;
-    phone: string | null;
-    state: string;
-    rsvp: { attendance_status: string; pax_confirmed: number | null } | null;
-    removal_reason?: string | null;
-    delivery_status?: string;
-    reconfirmation_expires_at?: string | null;
-};
+import { guestRoute } from '@/lib/guest-route';
+import type { GuestManagementRow } from '@/types/project/guest';
 export type GuestManagementProps = {
-    weddingId: number;
+    weddingId: string;
+    planningCycleVersion: string;
+    guestRouteTemplates: Record<
+        | 'index'
+        | 'capacity'
+        | 'show'
+        | 'name'
+        | 'override'
+        | 'preview'
+        | 'remove'
+        | 'restore'
+        | 'reissue',
+        string
+    >;
     guests: {
-        data: GuestRow[];
+        data: GuestManagementRow[];
         current_page: number;
         last_page: number;
         total: number;
     };
     statistics: Record<string, number | boolean | null>;
-    permissions: { manage: boolean };
+    permissions: {
+        manage: boolean;
+        capabilities: {
+            view: boolean;
+            updateSettings: boolean;
+            copyLink: boolean;
+            regenerateLink: boolean;
+            bulkRemove: boolean;
+            export: boolean;
+        };
+    };
     settings: {
         max_pax_per_rsvp: number;
         capacity_enabled: boolean;
         capacity: number | null;
     };
-    filters?: Record<string, string | number>;
+    filters?: Record<string, string | number | null>;
 };
+function guestPageUrl(
+    base: string,
+    filters: Record<string, string | number | null>,
+    page: number,
+): string {
+    const query = new URLSearchParams(
+        Object.entries({ ...filters, page })
+            .filter(([, value]) => value !== null)
+            .map(([key, value]) => [key, String(value)]),
+    );
+    return `${base}?${query.toString()}`;
+}
+
 export default function Guests({
-    weddingId,
+    planningCycleVersion,
+    guestRouteTemplates,
     guests,
     statistics,
     permissions,
     settings,
     filters = {},
 }: GuestManagementProps) {
-    const form = useForm({ ...settings });
+    const form = useForm({ ...settings, expected_cycle: planningCycleVersion });
     return (
         <>
             <Head title="Tamu dan RSVP" />
@@ -54,7 +82,7 @@ export default function Guests({
                     const data = new FormData(e.currentTarget);
                     const search = data.get('search');
                     const state = data.get('state');
-                    router.get(index.url(weddingId), {
+                    router.get(guestRouteTemplates.index, {
                         search: typeof search === 'string' ? search : '',
                         state: typeof state === 'string' ? state : '',
                     });
@@ -85,7 +113,14 @@ export default function Guests({
                 <ul>
                     {guests.data.map((g) => (
                         <li key={g.id}>
-                            <Link href={show([weddingId, g.id])}>{g.name}</Link>{' '}
+                            <Link
+                                href={guestRoute(
+                                    guestRouteTemplates.show,
+                                    g.id,
+                                )}
+                            >
+                                {g.name}
+                            </Link>{' '}
                             — {g.phone} — {g.state} —{' '}
                             {g.rsvp?.attendance_status ?? 'Belum RSVP'} (
                             {g.rsvp?.pax_confirmed ?? 0})
@@ -95,27 +130,31 @@ export default function Guests({
             )}
             {guests.current_page > 1 && (
                 <Link
-                    href={index(weddingId, {
-                        query: { ...filters, page: guests.current_page - 1 },
-                    })}
+                    href={guestPageUrl(
+                        guestRouteTemplates.index,
+                        filters,
+                        guests.current_page - 1,
+                    )}
                 >
                     Sebelumnya
                 </Link>
             )}
             {guests.current_page < guests.last_page && (
                 <Link
-                    href={index(weddingId, {
-                        query: { ...filters, page: guests.current_page + 1 },
-                    })}
+                    href={guestPageUrl(
+                        guestRouteTemplates.index,
+                        filters,
+                        guests.current_page + 1,
+                    )}
                 >
                     Berikutnya
                 </Link>
             )}
-            {permissions.manage && (
+            {permissions.capabilities.updateSettings && (
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();
-                        form.patch(capacity.url(weddingId));
+                        form.patch(guestRouteTemplates.capacity);
                     }}
                 >
                     <h2>Kapasitas</h2>

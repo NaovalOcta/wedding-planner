@@ -19,7 +19,13 @@ function guestRsvpWorker(string $operation, Wedding $wedding, array $data, bool 
     while (true) {
         $running = $process->isRunning();
         if (str_contains($output, 'ATTEMPT') && preg_match('/CONNECTION:(\d+)/', $output, $matches)) {
-            $waiting = DB::selectOne('SELECT COUNT(*) AS waiting FROM performance_schema.data_lock_waits AS w JOIN performance_schema.threads AS t ON t.THREAD_ID = w.REQUESTING_THREAD_ID WHERE t.PROCESSLIST_ID = ?', [(int) $matches[1]]);
+            try {
+                $waiting = DB::selectOne('SELECT COUNT(*) AS waiting FROM performance_schema.data_lock_waits AS w JOIN performance_schema.threads AS t ON t.THREAD_ID = w.REQUESTING_THREAD_ID WHERE t.PROCESSLIST_ID = ?', [(int) $matches[1]]);
+            } catch (Throwable $exception) {
+                $process->stop();
+
+                throw new RuntimeException('Guest RSVP worker lock wait could not be verified via performance_schema: '.$exception->getMessage(), 0, $exception);
+            }
             if ((int) $waiting->waiting > 0) {
                 return $process;
             }

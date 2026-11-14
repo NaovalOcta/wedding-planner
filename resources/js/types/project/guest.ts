@@ -31,3 +31,26 @@ export type GuestItem = {
 export type GuestArrayProps = {
   guests: GuestItem[]
 }
+
+export type GuestManagementRow = {
+    id: string;
+    name: string;
+    relationship: string | null;
+    created_at: string | null;
+    phone: string | null;
+    state: string;
+    rsvp: import('./rsvp').RsvpManagementData | null;
+    email?: string | null;
+    notes?: string | null;
+    removal_reason?: string | null;
+    delivery_status?: string;
+    reconfirmation_expires_at?: string | null;
+    capabilities: {
+        correctName: boolean;
+        overrideRsvp: boolean;
+        previewRemoval: boolean;
+        remove: boolean;
+        restore: boolean;
+        reissue: boolean;
+    };
+};

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Guests;
 
+use App\Actions\Weddings\DetermineWeddingLifecycleStatus;
 use App\Models\Guest;
 use App\Models\User;
 use App\Models\Wedding;
@@ -36,6 +37,18 @@ class ListWeddingGuests
                 throw new AuthorizationException;
             }
             $owner = $this->membership->handle($actor, $wedding)?->role === 'owner';
+            $manageable = $owner && in_array($wedding->status, ['Planning', 'In Progress'], true)
+                && $wedding->wedding_date !== null && $wedding->wedding_end_date !== null
+                && app(DetermineWeddingLifecycleStatus::class)->handle($wedding->wedding_date, $wedding->wedding_end_date, now('UTC')) !== 'Completed';
+            $reconfirmationAllowed = false;
+            if ($manageable) {
+                try {
+                    app(GuestReconfirmationGrant::class)->eligible($wedding, now('UTC'));
+                    $reconfirmationAllowed = true;
+                } catch (ValidationException) {
+                    $reconfirmationAllowed = false;
+                }
+            }
             $all = Guest::query()->where('wedding_id', $wedding->id)->with(['rsvp', 'messageDeliveries'])->orderBy('id')->get();
             $stats = ['registered_groups' => $all->count(), 'attending_groups' => 0, 'declining_groups' => 0, 'without_rsvp' => 0, 'removed_groups' => 0, 'pending_reconfirmation' => 0, 'attending_people' => 0];
             foreach ($all as $guest) {
@@ -84,22 +97,36 @@ class ListWeddingGuests
             $selected = $selected->sortBy($filters['sort'] ?? 'id', SORT_REGULAR, ($filters['direction'] ?? 'asc') === 'desc')->values();
             $page = $guestId === null ? (int) ($filters['page'] ?? 1) : 1;
             $perPage = $guestId === null ? (int) ($filters['per_page'] ?? 25) : 1;
-            $rows = $selected->slice(($page - 1) * $perPage, $perPage)->map(fn (Guest $guest): array => $this->serialize($guest, $owner))->values()->all();
+            $rows = $selected->slice(($page - 1) * $perPage, $perPage)->map(fn (Guest $guest): array => $this->serialize($guest, $owner, $manageable, $reconfirmationAllowed))->values()->all();
 
-            return ['guests' => ['data' => $rows, 'total' => $selected->count(), 'current_page' => $page, 'per_page' => $perPage, 'last_page' => max(1, (int) ceil($selected->count() / $perPage))],
+            return ['planningCycleVersion' => $wedding->planning_cycle_version, 'guests' => ['data' => $rows, 'total' => $selected->count(), 'current_page' => $page, 'per_page' => $perPage, 'last_page' => max(1, (int) ceil($selected->count() / $perPage))],
                 'statistics' => $stats, 'settings' => ['max_pax_per_rsvp' => $wedding->rsvp_max_pax, 'capacity_enabled' => $wedding->rsvp_capacity_enabled, 'capacity' => $wedding->rsvp_capacity],
-                'permissions' => ['manage' => $owner], 'filters' => $filters];
+                'permissions' => ['manage' => $owner, 'capabilities' => ['view' => true, 'updateSettings' => $manageable, 'copyLink' => false, 'regenerateLink' => false, 'bulkRemove' => false, 'export' => false]], 'filters' => $filters];
         }, 3);
     }
 
     /** @return array<string,mixed> */
-    private function serialize(Guest $guest, bool $owner): array
+    private function serialize(Guest $guest, bool $owner, bool $manageable, bool $reconfirmationAllowed): array
     {
         $r = $guest->rsvp;
-        $data = ['id' => $guest->id, 'name' => $guest->name, 'phone' => $owner ? ($guest->phone_normalized ?? $guest->phone_number) : ($guest->phone_normalized === null ? null : GuestReadData::mask($guest->phone_normalized)),
+        $overrideEligible = $guest->removed_at === null && ! $guest->requires_reconfirmation && $guest->phone_verified_at !== null && $guest->phone_normalized !== null
+            && $r !== null && in_array($r->change_count, [0, 1], true) && $r->confirmed_at !== null && $r->pax_confirmed !== null
+            && in_array($r->attendance_status, ['hadir', 'tidak_hadir'], true);
+        $capabilities = [
+            'correctName' => $manageable,
+            'overrideRsvp' => $manageable && $overrideEligible,
+            'previewRemoval' => $manageable && $guest->removed_at === null,
+            'remove' => $manageable && $guest->removed_at === null,
+            'restore' => $reconfirmationAllowed && $guest->removed_at !== null,
+            'reissue' => $reconfirmationAllowed && $guest->removed_at === null && $guest->requires_reconfirmation && $guest->reconfirmation_consumed_at === null
+                && $guest->reconfirmation_expires_at !== null && now('UTC')->greaterThanOrEqualTo($guest->reconfirmation_expires_at),
+        ];
+        $data = ['capabilities' => $capabilities, 'id' => (string) $guest->id, 'name' => $guest->name, 'relationship' => $guest->relationship, 'created_at' => $guest->created_at?->toIso8601String(), 'phone' => $owner ? ($guest->phone_normalized ?? $guest->phone_number) : ($guest->phone_normalized === null ? null : GuestReadData::mask($guest->phone_normalized)),
             'state' => $guest->removed_at !== null ? 'removed' : ($guest->requires_reconfirmation ? 'pending' : ($r === null ? 'without_rsvp' : (GuestRsvpCapacity::active($guest, $r) ? 'active' : 'requires_review'))),
-            'rsvp' => $r === null ? null : ['attendance_status' => $r->attendance_status, 'pax_confirmed' => $r->pax_confirmed, 'responded_at' => $r->responded_at->toIso8601String(), 'confirmed_at' => $r->confirmed_at?->toIso8601String()]];
+            'rsvp' => $r === null ? null : ['id' => (string) $r->id, 'attendance_status' => $r->attendance_status, 'pax_confirmed' => $r->pax_confirmed, 'responded_at' => $r->responded_at->toIso8601String(), 'confirmed_at' => $r->confirmed_at?->toIso8601String()]];
         if ($owner) {
+            $data['email'] = $guest->email;
+            $data['notes'] = $guest->notes;
             $data['removal_reason'] = $guest->removal_reason_code;
             $data['moderation_version'] = $guest->moderation_version;
             $data['delivery_status'] = $guest->messageDeliveries->firstWhere('moderation_version', $guest->moderation_version)->state ?? 'not_configured';
