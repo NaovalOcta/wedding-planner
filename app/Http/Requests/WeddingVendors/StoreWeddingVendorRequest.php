@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\WeddingVendors;
 
+use App\Concerns\ExpectsPlanningCycle;
 use App\Concerns\WeddingVendorValidationRules;
 use App\Models\Wedding;
 use App\Models\WeddingVendor;
@@ -9,6 +10,7 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class StoreWeddingVendorRequest extends FormRequest
 {
+    use ExpectsPlanningCycle;
     use WeddingVendorValidationRules;
 
     public function authorize(): bool
@@ -29,6 +31,6 @@ class StoreWeddingVendorRequest extends FormRequest
         $wedding = $this->route('wedding');
         abort_unless($wedding instanceof Wedding, 404);
 
-        return $this->vendorRules($wedding, false);
+        return [...$this->planningCycleRules(), ...$this->vendorRules($wedding, false)];
     }
 }

@@ -254,15 +254,15 @@ test('D14 Owner and Member projections exclude legacy profile fields and isolate
     expect($memberData)->not->toHaveKeys(['moderation_reason', 'delivery_status', 'email', 'relationship', 'notes', 'guest_group']);
     expect(array_keys($memberData))->toHaveCount(5)->toContain('id', 'name', 'phone', 'rsvp', 'permissions');
     expect($memberData['permissions'])->toBe(['generate_invitation' => false, 'copy_invitation' => false, 'regenerate_invitation' => false]);
-    $this->actingAs($member)->patchJson(route('weddings.rsvp-deadline.update', $wedding), ['rsvp_deadline_days_before' => 1])->assertForbidden();
+    $this->actingAs($member)->patchJson(route('weddings.rsvp-settings.update', $wedding), ['expected_cycle' => '1', 'capacity' => 0, 'max_pax_per_rsvp' => 2, 'rsvp_deadline_days_before' => 15])->assertForbidden();
 });
 
-test('G03 Owner deadline HTTP updates enforce integer range and preserve credential generation', function (mixed $offset, bool $valid) {
+test('G03 Owner RSVP settings HTTP updates enforce integer range and preserve credential generation', function (mixed $offset, bool $valid) {
     [$owner, $wedding] = guestRsvpContext();
-    $response = $this->actingAs($owner)->patchJson(route('weddings.rsvp-deadline.update', $wedding), ['rsvp_deadline_days_before' => $offset]);
+    $response = $this->actingAs($owner)->patchJson(route('weddings.rsvp-settings.update', $wedding), ['expected_cycle' => $wedding->planning_cycle_version, 'capacity' => 0, 'max_pax_per_rsvp' => 2, 'rsvp_deadline_days_before' => $offset]);
 
     if ($valid) {
-        $response->assertRedirect(route('weddings.show', $wedding));
+        $response->assertOk()->assertJsonPath('state', 'saved');
         expect($wedding->fresh()->rsvp_deadline_days_before)->toBe($offset);
     } else {
         $response->assertUnprocessable()->assertJsonValidationErrors('rsvp_deadline_days_before');

@@ -25,7 +25,7 @@ test('the same owner and member switches authentication entries through logout w
         $this->get(route('login.'.$entry))->assertOk()
             ->assertSessionHas('authentication_entry.pending', ['entry' => $entry, 'user_id' => null])
             ->assertSessionMissing('authentication_entry.handoff');
-        $response = $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+        $response = $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password', 'expected_cycle' => '1'])
             ->assertSessionHasNoErrors()
             ->assertSessionMissing('authentication_entry.pending');
         Auth::forgetGuards();
@@ -94,7 +94,7 @@ test('the same account enters its owned project or its two invited projects acco
     WeddingMember::factory()->for($user)->for($second)->create();
 
     $this->get(route('login.'.$entry))->assertOk();
-    $response = $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+    $response = $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password', 'expected_cycle' => '1']);
 
     if ($entry === 'owner') {
         $response->assertRedirect(route('weddings.show', $owned))->assertSessionHas('authentication_entry.handoff.entry', 'owner');
@@ -157,7 +157,7 @@ test('navigation context preserves independent owner member and unrelated permis
     foreach ([$first, $second, $unrelated] as $wedding) {
         $before = $wedding->fresh()->getAttributes();
         $this->put(route('weddings.update', $wedding), $payload)->assertForbidden();
-        $this->post(route('weddings.invitations.store', $wedding), ['email' => 'invitee@example.test'])->assertForbidden();
+        $this->post(route('weddings.invitations.store', $wedding), ['email' => 'invitee@example.test', 'expected_cycle' => '1'])->assertForbidden();
         expect($wedding->fresh()->getAttributes())->toBe($before);
     }
     $this->assertDatabaseCount('wedding_invitations', 0);

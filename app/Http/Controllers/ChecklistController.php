@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Tasks\ResolveTaskOrigin;
+use App\Concerns\LocksWeddingCycle;
 use App\Concerns\PresentsChecklistTasks;
+use App\Http\Requests\Checklists\DeleteChecklistRequest;
 use App\Http\Requests\Checklists\StoreChecklistRequest;
 use App\Http\Requests\Checklists\UpdateChecklistRequest;
 use App\Models\Checklist;
@@ -13,7 +15,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -21,6 +22,7 @@ use Inertia\Response;
 
 class ChecklistController extends Controller
 {
+    use LocksWeddingCycle;
     use PresentsChecklistTasks;
 
     public function __construct(private ResolveTaskOrigin $origin) {}
@@ -154,7 +156,7 @@ class ChecklistController extends Controller
         $this->exactId($wedding, 'id');
         $origin = $this->origin;
         $destination = $origin->handle($request, $wedding);
-        $checklist = $wedding->checklists()->create($request->checklistData());
+        $checklist = $this->writer($request, $wedding, fn (Wedding $locked) => $locked->checklists()->create($request->checklistData()));
 
         return $origin->afterMutation($request, $wedding, $destination) ?? to_route('weddings.checklists.show', [$wedding, $checklist]);
     }
@@ -165,23 +167,22 @@ class ChecklistController extends Controller
         $this->exactId($checklist, 'id');
         $origin = $this->origin;
         $destination = $origin->handle($request, $wedding);
-        $checklist->update($request->checklistData());
+        $this->writer($request, $wedding, fn (Wedding $locked) => $locked->checklists()->lockForUpdate()->findOrFail($checklist->id)->update($request->checklistData()));
 
         return $origin->afterMutation($request, $wedding, $destination) ?? to_route('weddings.checklists.show', [$wedding, $checklist]);
     }
 
-    public function destroy(Request $request, Wedding $wedding, Checklist $checklist): RedirectResponse
+    public function destroy(DeleteChecklistRequest $request, Wedding $wedding, Checklist $checklist): RedirectResponse
     {
         $this->exactId($wedding, 'id');
         $this->exactId($checklist, 'id');
         $origin = $this->origin;
         $destination = $origin->handle($request, $wedding);
-        DB::transaction(function () use ($wedding, $checklist): void {
-            $parent = Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
-            $current = $parent->checklists()->lockForUpdate()->findOrFail($checklist->id);
+        $this->writer($request, $wedding, function (Wedding $locked) use ($checklist): void {
+            $current = $locked->checklists()->lockForUpdate()->findOrFail($checklist->id);
             Gate::authorize('delete', $current);
 
-            if ($current->tasks()->where('wedding_id', '!=', $parent->id)->exists()) {
+            if ($current->tasks()->where('wedding_id', '!=', $locked->id)->exists()) {
                 throw ValidationException::withMessages([
                     'checklist' => __('Checklist ownership integrity could not be verified.'),
                 ]);

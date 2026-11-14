@@ -10,7 +10,9 @@ use App\Actions\Budgets\GetWeddingBudgetSummary;
 use App\Actions\Budgets\UpdateBudget;
 use App\Actions\Weddings\ResolveNavigationContext;
 use App\Actions\WeddingVendors\ListWeddingVendors;
+use App\Concerns\LocksWeddingCycle;
 use App\Http\Requests\Budgets\BulkDeleteBudgetsRequest;
+use App\Http\Requests\Budgets\DeleteBudgetRequest;
 use App\Http\Requests\Budgets\StoreBudgetRequest;
 use App\Http\Requests\Budgets\UpdateBudgetRequest;
 use App\Http\Requests\WeddingVendors\VendorSelectorRequest;
@@ -29,6 +31,8 @@ use Inertia\Response;
 
 class BudgetController extends Controller
 {
+    use LocksWeddingCycle;
+
     public function index(Request $request, Wedding $wedding, GetWeddingBudgetSummary $getWeddingBudgetSummary): Response
     {
         Gate::authorize('viewAny', [Budget::class, $wedding]);
@@ -95,29 +99,29 @@ class BudgetController extends Controller
 
     public function store(StoreBudgetRequest $request, Wedding $wedding, CreateBudget $createBudget): RedirectResponse
     {
-        $budget = $createBudget->handle($request->user(), $wedding, $request->validated());
+        $budget = $this->writer($request, $wedding, fn (Wedding $locked) => $createBudget->handle($request->user(), $locked, $request->validated()));
 
         return to_route('weddings.budgets.show', [$wedding, $budget]);
     }
 
     public function update(UpdateBudgetRequest $request, Wedding $wedding, Budget $budget, UpdateBudget $updateBudget): RedirectResponse
     {
-        $updateBudget->handle($request->user(), $budget, $request->validated());
+        $this->writer($request, $wedding, fn (Wedding $locked) => $updateBudget->handle($request->user(), $budget, $request->validated()));
 
         return to_route('weddings.budgets.show', [$wedding, $budget]);
     }
 
-    public function destroy(Request $request, Wedding $wedding, Budget $budget, DeleteBudget $deleteBudget): RedirectResponse
+    public function destroy(DeleteBudgetRequest $request, Wedding $wedding, Budget $budget, DeleteBudget $deleteBudget): RedirectResponse
     {
         Gate::authorize('delete', $budget);
-        $deleteBudget->handle($request->user(), $budget);
+        $this->writer($request, $wedding, fn () => $deleteBudget->handle($request->user(), $budget));
 
         return to_route('weddings.budgets.index', $wedding);
     }
 
     public function bulkDestroy(BulkDeleteBudgetsRequest $request, Wedding $wedding, DeleteBudgets $deleteBudgets): RedirectResponse
     {
-        $deleteBudgets->handle($request->user(), $wedding, $request->validated('budget_ids'));
+        $this->writer($request, $wedding, fn (Wedding $locked) => $deleteBudgets->handle($request->user(), $locked, $request->validated('budget_ids')));
 
         return to_route('weddings.budgets.index', $wedding);
     }

@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Actions\BudgetCategories\DeleteBudgetCategory;
 use App\Actions\BudgetCategories\UpdateBudgetCategory;
 use App\Actions\WeddingVendors\ResolveWeddingVendorIndexContext;
+use App\Concerns\LocksWeddingCycle;
+use App\Http\Requests\BudgetCategories\DeleteBudgetCategoryRequest;
 use App\Http\Requests\BudgetCategories\UpdateBudgetCategoryRequest;
 use App\Models\BudgetCategory;
 use App\Models\Wedding;
@@ -15,10 +17,12 @@ use Illuminate\Validation\ValidationException;
 
 class BudgetCategoryController extends Controller
 {
+    use LocksWeddingCycle;
+
     public function update(UpdateBudgetCategoryRequest $request, Wedding $wedding, BudgetCategory $budgetCategory, UpdateBudgetCategory $updateBudgetCategory): RedirectResponse
     {
         try {
-            $updateBudgetCategory->handle($request->user(), $budgetCategory, $request->validated());
+            $this->writer($request, $wedding, fn () => $updateBudgetCategory->handle($request->user(), $budgetCategory, $request->validated()));
         } catch (ValidationException $exception) {
             $this->redirectVendorValidation($request, $wedding, $exception);
         }
@@ -26,11 +30,11 @@ class BudgetCategoryController extends Controller
         return $this->redirectToBudgetPage($request, $wedding);
     }
 
-    public function destroy(Request $request, Wedding $wedding, BudgetCategory $budgetCategory, DeleteBudgetCategory $deleteBudgetCategory): RedirectResponse
+    public function destroy(DeleteBudgetCategoryRequest $request, Wedding $wedding, BudgetCategory $budgetCategory, DeleteBudgetCategory $deleteBudgetCategory): RedirectResponse
     {
         Gate::authorize('delete', $budgetCategory);
         try {
-            $deleteBudgetCategory->handle($request->user(), $budgetCategory);
+            $this->writer($request, $wedding, fn () => $deleteBudgetCategory->handle($request->user(), $budgetCategory));
         } catch (ValidationException $exception) {
             $this->redirectVendorValidation($request, $wedding, $exception);
         }

@@ -19,6 +19,7 @@ import {
     reviewAppointmentMutation,
 } from '@/lib/appointment';
 import { resourceId } from '@/lib/budget';
+import { usePlanningCycleVersion } from '@/lib/planning-cycle';
 import type {
     AppointmentCard,
     AppointmentManagementProps,
@@ -37,6 +38,7 @@ export function useAppointmentManagement(props: AppointmentManagementProps) {
     const readCancel = useRef<{ cancel: () => void } | null>(null);
     const scope = useRef(props.weddingId);
     scope.current = props.weddingId;
+    const expectedCycle = usePlanningCycleVersion();
     const query = appointmentQuery(props.filters);
     const wedding = resourceId(props.weddingId);
     const notify = () =>
@@ -242,6 +244,7 @@ export function useAppointmentManagement(props: AppointmentManagementProps) {
         let rejected = false;
         router.delete(route.url, {
             preserveScroll: true,
+            data: { expected_cycle: expectedCycle },
             onSuccess: (page) => {
                 confirmed =
                     page.props.weddingId === wedding &&

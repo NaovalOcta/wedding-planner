@@ -14,6 +14,7 @@ import type {
 } from '@/types/project/budget';
 import type { DrawerControls } from '@/hooks/use-drawer-form';
 import { expensePayload, localDate } from '@/lib/budget';
+import { usePlanningCycleVersion } from '@/lib/planning-cycle';
 
 export default function ExpensesForm({
     budget,
@@ -31,7 +32,9 @@ export default function ExpensesForm({
         weddingId === wedding &&
         !!budgets.find((row) => row.id === budget.id)?.permissions.update &&
         (!expense || expense.permissions.update);
+    const expectedCycle = usePlanningCycleVersion();
     const form = useForm({
+        expected_cycle: expectedCycle,
         vendor_name: expense?.vendor_name ?? '',
         description: expense?.description ?? '',
         amount: expense?.amount ?? '',
@@ -56,7 +59,7 @@ export default function ExpensesForm({
         event.preventDefault();
         if (!editable || pendingRef.current || !isCurrent()) return;
         try {
-            const payload = expensePayload(form.data, expense);
+            const payload = expensePayload(form.data, expense, expectedCycle);
             form.transform(() => payload);
         } catch (error) {
             form.setError(

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Tasks;
 
 use App\Actions\Tasks\ParseChecklistTaskIdentifier;
+use App\Concerns\ExpectsPlanningCycle;
 use App\Concerns\TaskValidationRules;
 use App\Models\Task;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,7 @@ use Illuminate\Validation\Rules\In;
 
 class UpdateTaskRequest extends FormRequest
 {
+    use ExpectsPlanningCycle;
     use TaskValidationRules;
 
     public function authorize(): bool
@@ -35,6 +37,6 @@ class UpdateTaskRequest extends FormRequest
     /** @return array<string, array<int, string|Exists|In>> */
     public function rules(): array
     {
-        return $this->taskRules();
+        return [...$this->planningCycleRules(), ...$this->taskRules()];
     }
 }

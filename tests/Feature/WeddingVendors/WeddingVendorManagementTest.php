@@ -26,7 +26,7 @@ test('Owner creates name only vendor using global Venue and server defaults', fu
     $venue = BudgetCategory::query()->whereNull('wedding_id')->where('name', 'Venue')->sole();
     BudgetCategory::factory()->custom($wedding)->create(['name' => 'Venue']);
 
-    $response = $this->actingAs($user)->post(route('weddings.vendors.store', $wedding), ['vendor_name' => "\u{00a0}Gedung Melati\u{3000}"]);
+    $response = $this->actingAs($user)->post(route('weddings.vendors.store', $wedding), ['expected_cycle' => '1', 'vendor_name' => "\u{00a0}Gedung Melati\u{3000}"]);
 
     $vendor = $wedding->weddingVendors()->sole();
     $response->assertRedirect(route('weddings.vendors.index', $wedding));
@@ -51,7 +51,7 @@ test('full Unicode vendor creation and partial updates preserve exact price and 
     $this->assertDatabaseHas('wedding_vendors', ['id' => $vendor->id, 'vendor_name' => 'Renamed', 'notes' => 'Latest',
         'budget_category_id' => $category->id, 'booking_status' => 'booked', 'priority' => 'urgent',
         'payment_status' => 'legacy-paid', 'agreed_price' => '999999999999999']);
-    $this->actingAs($user)->patch(route('weddings.vendors.update', [$wedding, $vendor]), [
+    $this->actingAs($user)->patch(route('weddings.vendors.update', [$wedding, $vendor]), ['expected_cycle' => '1',
         'contact_person' => null, 'phone_number' => null, 'email' => null, 'agreed_price' => null, 'notes' => null,
     ])->assertSessionHasNoErrors()->assertRedirect(route('weddings.vendors.index', $wedding));
     $this->assertDatabaseHas('wedding_vendors', ['id' => $vendor->id, 'agreed_price' => null, 'notes' => null, 'priority' => 'urgent']);
@@ -66,7 +66,7 @@ test('missing global Venue refuses name only creation without falling back to a 
     [$user, $wedding] = vendorManagementContext();
     BudgetCategory::factory()->custom($wedding)->create(['name' => 'Venue']);
 
-    $this->actingAs($user)->post(route('weddings.vendors.store', $wedding), ['vendor_name' => 'Vendor'])
+    $this->actingAs($user)->post(route('weddings.vendors.store', $wedding), ['expected_cycle' => '1', 'vendor_name' => 'Vendor'])
         ->assertSessionHasErrors('budget_category_id');
 
     $this->assertDatabaseCount('wedding_vendors', 0);

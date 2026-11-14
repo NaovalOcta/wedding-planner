@@ -12,11 +12,13 @@ class RevokeWeddingInvitation
     /**
      * Revoke a usable invitation belonging to the supplied Wedding.
      */
-    public function handle(Wedding $wedding, WeddingInvitation $invitation): void
+    public function handle(Wedding $wedding, WeddingInvitation $invitation, string $expectedCycle): void
     {
-        DB::transaction(function () use ($wedding, $invitation): void {
+        DB::transaction(function () use ($wedding, $invitation, $expectedCycle): void {
+            $locked = Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
+            app(RequireCurrentWeddingCycle::class)->handle($locked, $expectedCycle);
             $lockedInvitation = WeddingInvitation::query()
-                ->where('wedding_id', $wedding->id)
+                ->where('wedding_id', $locked->id)
                 ->lockForUpdate()
                 ->findOrFail($invitation->id);
 

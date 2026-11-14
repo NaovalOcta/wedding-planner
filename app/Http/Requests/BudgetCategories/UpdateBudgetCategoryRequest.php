@@ -4,6 +4,7 @@ namespace App\Http\Requests\BudgetCategories;
 
 use App\Actions\WeddingVendors\ResolveWeddingVendorIndexContext;
 use App\Concerns\BudgetCategoryValidationRules;
+use App\Concerns\ExpectsPlanningCycle;
 use App\Concerns\FinancialValidationRules;
 use App\Models\BudgetCategory;
 use Illuminate\Contracts\Validation\Validator;
@@ -13,6 +14,7 @@ use Illuminate\Validation\ValidationException;
 class UpdateBudgetCategoryRequest extends FormRequest
 {
     use BudgetCategoryValidationRules;
+    use ExpectsPlanningCycle;
     use FinancialValidationRules;
 
     protected function failedValidation(Validator $validator): void
@@ -40,6 +42,6 @@ class UpdateBudgetCategoryRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return ['name' => $this->categoryNameRules(), ...$this->financialAuthorityRules()];
+        return [...$this->planningCycleRules(), 'name' => $this->categoryNameRules(), ...$this->financialAuthorityRules()];
     }
 }

@@ -12,6 +12,7 @@ import {
 import type { BudgetDTO, BudgetPageProps } from '@/types/project/budget';
 import type { DrawerControls } from '@/hooks/use-drawer-form';
 import { normalizeMoneyInput, categoryMutationTarget } from '@/lib/budget';
+import { usePlanningCycleVersion } from '@/lib/planning-cycle';
 
 export default function BudgetForm({
     budget,
@@ -27,6 +28,7 @@ export default function BudgetForm({
         permissions,
         budgets,
     } = usePage<BudgetPageProps>().props;
+    const expectedCycle = usePlanningCycleVersion();
     const [wedding] = useState(weddingId);
     const editable =
         weddingId === wedding &&
@@ -91,7 +93,7 @@ export default function BudgetForm({
             deleting ? destroyCategory.url(args) : renameCategory.url(args),
             {
                 method: deleting ? 'delete' : 'patch',
-                data: deleting ? {} : { name: editCategory },
+                data: deleting ? { expected_cycle: expectedCycle } : { expected_cycle: expectedCycle, name: editCategory },
                 preserveState: true,
                 preserveScroll: true,
                 preserveErrors: true,
@@ -137,6 +139,7 @@ export default function BudgetForm({
             return;
         }
         form.transform((data) => ({
+            expected_cycle: expectedCycle,
             name: data.name,
             notes: data.notes || null,
             estimated_amount: amount,

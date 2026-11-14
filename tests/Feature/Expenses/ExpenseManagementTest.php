@@ -22,7 +22,7 @@ function expenseOwnerContext(): array
 
 test('Owner creates a plain text vendor Expense with optional null fields and immutable parent', function () {
     [$user, $wedding, $budget] = expenseOwnerContext();
-    $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), [
+    $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), ['expected_cycle' => '1',
         'paid_amount' => '0', 'vendor_name' => "\u{00a0}Vendor without marketplace record\u{3000}", 'amount' => 0, 'expense_date' => '2030-01-01', 'description' => 'Service invoice',
     ])->assertRedirect(route('weddings.budgets.show', [$wedding, $budget]));
     $expense = $budget->expenses()->sole();
@@ -39,7 +39,7 @@ test('Expense partial updates preserve omitted values and legacy payment while n
     $expense = Expense::factory()->for($budget)->create([
         'vendor_name' => 'Original', 'description' => 'Invoice', 'notes' => 'Private', 'payment_status' => 'legacy-status',
     ]);
-    $this->actingAs($user)->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), [
+    $this->actingAs($user)->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), ['expected_cycle' => '1',
         'amount' => '999999999999999', 'notes' => null,
     ])->assertRedirect(route('weddings.budgets.show', [$wedding, $budget]));
     $expense->refresh();
@@ -48,12 +48,12 @@ test('Expense partial updates preserve omitted values and legacy payment while n
     expect($expense->notes)->toBeNull();
     expect($expense->vendor_name)->toBe('Original');
     expect($expense->payment_status)->toBe('legacy-status');
-    $this->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), [
+    $this->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), ['expected_cycle' => '1',
         'vendor_name' => '  New vendor  ', 'expense_date' => '2020-02-29',
     ])->assertSessionHasNoErrors();
     expect($expense->fresh()->vendor_name)->toBe('New vendor');
     expect($expense->fresh()->expense_date->toDateString())->toBe('2020-02-29');
-    $this->delete(route('weddings.budgets.expenses.destroy', [$wedding, $budget, $expense]))
+    $this->delete(route('weddings.budgets.expenses.destroy', [$wedding, $budget, $expense]), ['expected_cycle' => '1'])
         ->assertRedirect(route('weddings.budgets.show', [$wedding, $budget]));
     $this->assertModelMissing($expense);
     $this->assertModelExists($budget);
@@ -61,14 +61,14 @@ test('Expense partial updates preserve omitted values and legacy payment while n
 
 test('Expense create rejects missing required fields', function () {
     [$user, $wedding, $budget] = expenseOwnerContext();
-    $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), [])
+    $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), ['expected_cycle' => '1'])
         ->assertSessionHasErrors(['description', 'amount', 'expense_date']);
     $this->assertDatabaseCount('expenses', 0);
 });
 
 test('Expense normalizes blank manual names and rejects invalid name types and length', function (mixed $vendor, bool $accepted) {
     [$user, $wedding, $budget] = expenseOwnerContext();
-    $response = $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), [
+    $response = $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), ['expected_cycle' => '1',
         'paid_amount' => '0', 'vendor_name' => $vendor, 'amount' => 100, 'expense_date' => '2027-01-15', 'description' => 'Invoice',
     ]);
     if ($accepted) {
@@ -96,7 +96,7 @@ test('Expense rejects invalid amount dates and optional field types', function (
 test('Expense rejects inactive payment parent category and role controls including null payment', function (string $field, mixed $value) {
     [$user, $wedding, $budget] = expenseOwnerContext();
     $expense = Expense::factory()->for($budget)->create(['payment_status' => 'legacy']);
-    $this->actingAs($user)->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), [
+    $this->actingAs($user)->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), ['expected_cycle' => '1',
         'amount' => 100, $field => $value,
     ])->assertSessionHasErrors($field);
     expect($expense->fresh()->payment_status)->toBe('legacy');
@@ -109,7 +109,7 @@ test('Expense rejects inactive payment parent category and role controls includi
 test('Expense exceeding estimate persists with negative remaining and an over budget indicator', function () {
     [$user, $wedding, $budget] = expenseOwnerContext();
     Expense::factory()->for($budget)->create(['amount' => 45000000]);
-    $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), [
+    $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), ['expected_cycle' => '1',
         'paid_amount' => '0', 'vendor_name' => 'Another vendor', 'amount' => 10000000, 'expense_date' => '2027-01-15', 'description' => 'Additional invoice',
     ])->assertSessionHasNoErrors();
     $this->get(route('weddings.budgets.show', [$wedding, $budget]))->assertInertia(fn (Assert $page) => $page
@@ -118,7 +118,7 @@ test('Expense exceeding estimate persists with negative remaining and an over bu
         ->where('budget.expenses_count', 2)->has('expenses', 2)->missing('expenses.0.payment_status'));
     expect($budget->fresh()->estimated_amount)->toBe('50000000');
     expect($budget->expenses()->whereNotNull('payment_status')->count())->toBe(0);
-    $this->patch(route('weddings.budgets.update', [$wedding, $budget]), ['estimated_amount' => 0])->assertSessionHasNoErrors();
+    $this->patch(route('weddings.budgets.update', [$wedding, $budget]), ['expected_cycle' => '1', 'estimated_amount' => 0])->assertSessionHasNoErrors();
     $this->get(route('weddings.budgets.show', [$wedding, $budget]))->assertInertia(fn (Assert $page) => $page
         ->component('project/budget/budget-manage')->where('budget.remaining_budget', '-55000000'));
 });
@@ -145,9 +145,9 @@ test('Member and unrelated users cannot mutate Expenses', function (string $role
         WeddingMember::factory()->for($user)->for($wedding)->create();
     }
     $expense = Expense::factory()->for($budget)->create();
-    $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), [])->assertForbidden();
-    $this->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), ['amount' => 1])->assertForbidden();
-    $this->delete(route('weddings.budgets.expenses.destroy', [$wedding, $budget, $expense]))->assertForbidden();
+    $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), ['expected_cycle' => '1'])->assertForbidden();
+    $this->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), ['expected_cycle' => '1', 'amount' => 1])->assertForbidden();
+    $this->delete(route('weddings.budgets.expenses.destroy', [$wedding, $budget, $expense]), ['expected_cycle' => '1'])->assertForbidden();
     $this->assertModelExists($expense);
     expect($expense->fresh()->amount)->toBe($expense->amount);
 })->with(['member', 'unrelated']);
@@ -158,10 +158,10 @@ test('three level scoped bindings reject foreign Budget and wrong Budget Expense
     $siblingExpense = Expense::factory()->for($sibling)->create();
     $foreign = Budget::factory()->create();
     $foreignExpense = Expense::factory()->for($foreign)->create();
-    $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $foreign]), [])->assertNotFound();
+    $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $foreign]), ['expected_cycle' => '1'])->assertNotFound();
     foreach ([$siblingExpense, $foreignExpense] as $expense) {
-        $this->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), ['amount' => 1])->assertNotFound();
-        $this->delete(route('weddings.budgets.expenses.destroy', [$wedding, $budget, $expense]))->assertNotFound();
+        $this->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), ['expected_cycle' => '1', 'amount' => 1])->assertNotFound();
+        $this->delete(route('weddings.budgets.expenses.destroy', [$wedding, $budget, $expense]), ['expected_cycle' => '1'])->assertNotFound();
         $this->assertModelExists($expense);
     }
 });

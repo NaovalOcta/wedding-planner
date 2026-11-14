@@ -77,7 +77,15 @@ test('partial payload preserves omitted fields and sends explicit null and zero'
     };
     assert.deepEqual(
         vendorPayload({ ...original, notes: '', agreed_price: '0' }, original),
-        { agreed_price: '0', notes: null },
+        { expected_cycle: '', agreed_price: '0', notes: null },
+    );
+    assert.deepEqual(
+        vendorPayload(
+            { ...original, notes: '', agreed_price: '0' },
+            original,
+            '7',
+        ),
+        { expected_cycle: '7', agreed_price: '0', notes: null },
     );
     assert.deepEqual(
         vendorPayload(
@@ -88,7 +96,7 @@ test('partial payload preserves omitted fields and sends explicit null and zero'
             },
             original,
         ),
-        { custom_category_name: 'Music' },
+        { expected_cycle: '', custom_category_name: 'Music' },
     );
 });
 

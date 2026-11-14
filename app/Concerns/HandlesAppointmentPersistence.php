@@ -2,6 +2,7 @@
 
 namespace App\Concerns;
 
+use App\Actions\Weddings\StaleWeddingCycle;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -19,7 +20,7 @@ trait HandlesAppointmentPersistence
     {
         try {
             return $operation();
-        } catch (AuthorizationException|ModelNotFoundException|ValidationException $exception) {
+        } catch (AuthorizationException|ModelNotFoundException|ValidationException|StaleWeddingCycle $exception) {
             throw $exception;
         } catch (Throwable) {
             report(new RuntimeException('Appointment persistence failed and was rolled back.'));

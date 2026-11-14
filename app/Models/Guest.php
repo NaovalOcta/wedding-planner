@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable|null $reconfirmation_issued_at
  * @property CarbonImmutable|null $reconfirmation_expires_at
  * @property CarbonImmutable|null $reconfirmation_consumed_at
+ * @property int|null $reconfirmation_reserved_pax
  */
 #[Fillable(['name'])]
 class Guest extends Model
@@ -48,6 +49,7 @@ class Guest extends Model
         return [
             'phone_verified_at' => 'immutable_datetime',
             'reconfirmation_generation' => 'integer', 'reconfirmation_issued_at' => 'immutable_datetime', 'reconfirmation_expires_at' => 'immutable_datetime', 'reconfirmation_consumed_at' => 'immutable_datetime',
+            'reconfirmation_reserved_pax' => 'integer',
             'removed_at' => 'immutable_datetime',
             'moderation_version' => 'integer',
             'requires_reconfirmation' => 'boolean',

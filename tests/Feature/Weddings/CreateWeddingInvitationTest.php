@@ -28,7 +28,7 @@ test('creates an invitation for an eligible registered user and sends its raw to
     $ownership = $owner->weddingMemberships()->sole()->getAttributes();
 
     $this->actingAs($owner)
-        ->post(route('weddings.invitations.store', $wedding), ['email' => $target->email])
+        ->post(route('weddings.invitations.store', $wedding), ['email' => $target->email, 'expected_cycle' => '1'])
         ->assertRedirect(route('dashboard'));
 
     $invitation = WeddingInvitation::query()->sole();
@@ -74,6 +74,7 @@ test('derives audit and lifecycle fields from the server instead of invitation i
         'role' => 'owner',
         'accepted_at' => now()->toDateTimeString(),
         'revoked_at' => now()->toDateTimeString(),
+        'expected_cycle' => '1',
     ])->assertRedirect(route('dashboard'));
 
     $invitation = WeddingInvitation::query()->sole();
@@ -89,7 +90,7 @@ test('revokes the prior usable invitation and rejects its token when an owner re
     $target = User::factory()->create();
 
     $this->actingAs($owner)
-        ->post(route('weddings.invitations.store', $wedding), ['email' => $target->email])
+        ->post(route('weddings.invitations.store', $wedding), ['email' => $target->email, 'expected_cycle' => '1'])
         ->assertRedirect(route('dashboard'));
     $firstInvitation = WeddingInvitation::query()->sole();
     $firstToken = null;
@@ -100,7 +101,7 @@ test('revokes the prior usable invitation and rejects its token when an owner re
     });
 
     $this->actingAs($owner)
-        ->post(route('weddings.invitations.store', $wedding), ['email' => $target->email])
+        ->post(route('weddings.invitations.store', $wedding), ['email' => $target->email, 'expected_cycle' => '1'])
         ->assertRedirect(route('dashboard'));
 
     $invitations = WeddingInvitation::query()->orderBy('id')->get();
@@ -110,7 +111,7 @@ test('revokes the prior usable invitation and rejects its token when an owner re
 
     $this->actingAs($target)
         ->from(route('dashboard'))
-        ->post(route('wedding-invitations.redeem'), ['code' => $firstToken])
+        ->post(route('wedding-invitations.redeem'), ['code' => $firstToken, 'expected_cycle' => '1'])
         ->assertRedirect(route('dashboard'))
         ->assertSessionHasErrors('code');
 });
@@ -129,7 +130,7 @@ test('rejects unavailable invitation targets without creating an invitation or s
         $targetBefore = $target?->getAttributes();
         $this->actingAs($owner)
             ->from(route('dashboard'))
-            ->post(route('weddings.invitations.store', $wedding), ['email' => $email])
+            ->post(route('weddings.invitations.store', $wedding), ['email' => $email, 'expected_cycle' => '1'])
             ->assertRedirect(route('dashboard'))
             ->assertSessionHasErrors('email');
 
@@ -169,7 +170,7 @@ test('rejects a resend after the target loses verification without changing the 
     $ownership = $owner->weddingMemberships()->sole()->getAttributes();
     expect($target->hasVerifiedEmail())->toBeTrue();
     $this->actingAs($owner)
-        ->post(route('weddings.invitations.store', $wedding), ['email' => $target->email])
+        ->post(route('weddings.invitations.store', $wedding), ['email' => $target->email, 'expected_cycle' => '1'])
         ->assertRedirect(route('dashboard'))->assertSessionHasNoErrors();
     $invitation = WeddingInvitation::query()->sole();
     expect($invitation->isUsable())->toBeTrue();
@@ -181,7 +182,7 @@ test('rejects a resend after the target loses verification without changing the 
     Mail::fake();
 
     $this->actingAs($owner)->from(route('dashboard'))
-        ->post(route('weddings.invitations.store', $wedding), ['email' => $target->email])
+        ->post(route('weddings.invitations.store', $wedding), ['email' => $target->email, 'expected_cycle' => '1'])
         ->assertRedirect(route('dashboard'))->assertSessionHasErrors('email');
 
     $this->assertDatabaseCount('wedding_invitations', 1);
@@ -213,7 +214,7 @@ test('rejects invitations for an existing owner or member', function () {
     foreach ([$owner->email, $member->email] as $email) {
         $this->actingAs($owner)
             ->from(route('dashboard'))
-            ->post(route('weddings.invitations.store', $wedding), ['email' => $email])
+            ->post(route('weddings.invitations.store', $wedding), ['email' => $email, 'expected_cycle' => '1'])
             ->assertRedirect(route('dashboard'))
             ->assertSessionHasErrors('email');
     }
@@ -231,10 +232,10 @@ test('returns 403 when a member or non-member attempts to invite', function () {
     WeddingMember::factory()->for($member)->for($wedding)->create();
 
     $this->actingAs($member)
-        ->post(route('weddings.invitations.store', $wedding), ['email' => $target->email])
+        ->post(route('weddings.invitations.store', $wedding), ['email' => $target->email, 'expected_cycle' => '1'])
         ->assertForbidden();
     $this->actingAs($outsider)
-        ->post(route('weddings.invitations.store', $wedding), ['email' => $target->email])
+        ->post(route('weddings.invitations.store', $wedding), ['email' => $target->email, 'expected_cycle' => '1'])
         ->assertForbidden();
 
     expect(WeddingInvitation::query()->count())->toBe(0);
@@ -244,7 +245,7 @@ test('returns 403 when a member or non-member attempts to invite', function () {
 test('redirects guests away from invitation creation', function () {
     $wedding = Wedding::factory()->create();
 
-    $this->post(route('weddings.invitations.store', $wedding), ['email' => 'target@example.test'])
+    $this->post(route('weddings.invitations.store', $wedding), ['email' => 'target@example.test', 'expected_cycle' => '1'])
         ->assertRedirect(route('login.owner'));
 });
 
@@ -255,16 +256,16 @@ test('throttles only the same owner Wedding and normalized target email combinat
     $otherTarget = User::factory()->create(['email' => 'other@example.test']);
 
     $this->actingAs($owner)
-        ->post(route('weddings.invitations.store', $wedding), ['email' => ' TARGET@example.test '])
+        ->post(route('weddings.invitations.store', $wedding), ['email' => ' TARGET@example.test ', 'expected_cycle' => '1'])
         ->assertRedirect(route('dashboard'));
     $this->actingAs($owner)
-        ->post(route('weddings.invitations.store', $wedding), ['email' => $target->email])
+        ->post(route('weddings.invitations.store', $wedding), ['email' => $target->email, 'expected_cycle' => '1'])
         ->assertRedirect(route('dashboard'));
     $this->actingAs($owner)
-        ->post(route('weddings.invitations.store', $wedding), ['email' => $target->email])
+        ->post(route('weddings.invitations.store', $wedding), ['email' => $target->email, 'expected_cycle' => '1'])
         ->assertTooManyRequests();
     $this->actingAs($owner)
-        ->post(route('weddings.invitations.store', $wedding), ['email' => $otherTarget->email])
+        ->post(route('weddings.invitations.store', $wedding), ['email' => $otherTarget->email, 'expected_cycle' => '1'])
         ->assertRedirect(route('dashboard'));
 
     expect(WeddingInvitation::query()->count())->toBe(3);

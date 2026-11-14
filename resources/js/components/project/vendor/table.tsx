@@ -8,6 +8,7 @@ import type {
 } from '@/types/project/vendor';
 import { router, usePage } from '@inertiajs/react';
 import { vendorSelection, vendorQuery } from '@/lib/wedding-vendor';
+import { usePlanningCycleVersion } from '@/lib/planning-cycle';
 import {
     destroy,
     bulkDestroy,
@@ -22,6 +23,7 @@ export default function VendorTable({
     // State to save Vendor ID
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const { props } = usePage<WeddingVendorIndexProps>();
+    const expectedCycle = usePlanningCycleVersion();
     const key = JSON.stringify([
         props.weddingId,
         props.filters,
@@ -111,7 +113,9 @@ export default function VendorTable({
                 : bulkDestroy.url({ wedding }),
             {
                 method: 'delete',
-                data: single ? { confirmed: true } : { ids, confirmed: true },
+                data: single
+                    ? { confirmed: true, expected_cycle: expectedCycle }
+                    : { ids, confirmed: true, expected_cycle: expectedCycle },
                 headers: { 'X-WV-Index-Query': vendorQuery(props.filters) },
                 replace: true,
                 preserveState: true,

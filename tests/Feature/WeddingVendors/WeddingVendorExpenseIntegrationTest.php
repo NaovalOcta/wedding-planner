@@ -84,7 +84,7 @@ test('Expense rejects foreign missing Vendor and conflicting client snapshots th
     [$user, $budget] = vendorExpenseContext();
     $vendor = WeddingVendor::factory()->for($budget->wedding)->create();
     $foreign = WeddingVendor::factory()->create();
-    $base = ['paid_amount' => '0', 'amount' => 10, 'expense_date' => '2027-01-15', 'description' => 'Invoice'];
+    $base = ['expected_cycle' => '1', 'paid_amount' => '0', 'amount' => 10, 'expense_date' => '2027-01-15', 'description' => 'Invoice'];
     $url = route('weddings.budgets.expenses.store', [$budget->wedding, $budget]);
     $this->actingAs($user)->post($url, [...$base, 'wedding_vendor_id' => $foreign->id])->assertSessionHasErrors('wedding_vendor_id');
     $this->post($url, [...$base, 'wedding_vendor_id' => 99999999])->assertSessionHasErrors('wedding_vendor_id');
@@ -97,10 +97,10 @@ test('Expense rejects foreign missing Vendor and conflicting client snapshots th
 test('Expense purpose is required and nonblank on create and explicit update', function (mixed $purpose) {
     [$user, $budget] = vendorExpenseContext();
     $expense = Expense::factory()->for($budget)->create();
-    $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$budget->wedding, $budget]), [
+    $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$budget->wedding, $budget]), ['expected_cycle' => '1',
         'description' => $purpose, 'amount' => 1, 'expense_date' => '2027-01-15',
     ])->assertSessionHasErrors('description');
-    $this->patch(route('weddings.budgets.expenses.update', [$budget->wedding, $budget, $expense]), ['description' => $purpose])->assertSessionHasErrors('description');
+    $this->patch(route('weddings.budgets.expenses.update', [$budget->wedding, $budget, $expense]), ['expected_cycle' => '1', 'description' => $purpose])->assertSessionHasErrors('description');
     expect($expense->fresh()->description)->toBe($expense->description);
 })->with(['null' => [null], 'empty' => [''], 'Unicode spaces' => ["\u{00a0}\u{3000}"]]);
 
@@ -121,7 +121,7 @@ test('unrelated Expense PATCH refuses a persisted blank legacy purpose until a r
     $expense = Expense::factory()->for($budget)->create(['amount' => 5, 'description' => "\u{00a0}\u{3000}"]);
     expect(fn () => app(UpdateExpense::class)->handle($user, $expense, ['amount' => 10]))->toThrow(ValidationException::class);
     expect($expense->fresh()->amount)->toBe('5');
-    $this->actingAs($user)->patch(route('weddings.budgets.expenses.update', [$budget->wedding, $budget, $expense]), ['amount' => 10])->assertSessionHasErrors('description');
-    $this->patch(route('weddings.budgets.expenses.update', [$budget->wedding, $budget, $expense]), ['amount' => 10, 'description' => 'Reviewed real invoice purpose'])->assertSessionHasNoErrors();
+    $this->actingAs($user)->patch(route('weddings.budgets.expenses.update', [$budget->wedding, $budget, $expense]), ['expected_cycle' => '1', 'amount' => 10])->assertSessionHasErrors('description');
+    $this->patch(route('weddings.budgets.expenses.update', [$budget->wedding, $budget, $expense]), ['expected_cycle' => '1', 'amount' => 10, 'description' => 'Reviewed real invoice purpose'])->assertSessionHasNoErrors();
     $this->assertDatabaseHas('expenses', ['id' => $expense->id, 'amount' => '10', 'description' => 'Reviewed real invoice purpose']);
 });

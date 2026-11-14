@@ -3,6 +3,7 @@
 use App\Actions\Guests\FakeGuestOtpTransport;
 use App\Actions\Guests\GuestOtpTransport;
 use App\Actions\Guests\GuestProofDigests;
+use App\Actions\Guests\GuestRsvpCapacity;
 use App\Actions\Guests\ManageGuestInvitation;
 use App\Actions\Guests\ManageGuestModeration;
 use App\Actions\Guests\ReconfirmGuestRsvp;
@@ -93,7 +94,7 @@ test('failed capacity and failed persistence preserve pending grant proof respon
     } finally {
         Rsvp::flushEventListeners();
     }
-    expect($g->fresh()->requires_reconfirmation)->toBeTrue()->and($g->fresh()->reconfirmation_consumed_at)->toBeNull()->and($c->fresh()->consumed_at)->toBeNull()->and($r->fresh()->getAttributes())->toBe($before);
+    expect($g->fresh()->requires_reconfirmation)->toBeTrue()->and($g->fresh()->reconfirmation_consumed_at)->toBeNull()->and($g->fresh()->reconfirmation_reserved_pax)->toBe(2)->and($c->fresh()->consumed_at)->toBeNull()->and($r->fresh()->getAttributes())->toBe($before);
 })->with(['capacity', 'persistence']);
 test('grant caps at Jakarta wedding start and cannot resurrect after postponement', function () {
     [$o,$w,$t,$g] = reconfirmContext();
@@ -178,4 +179,298 @@ test('grant date ceiling remains monotonic even before the first shared invitati
     $credential = app(ManageGuestInvitation::class)->handle($owner, $wedding, 'generate', 0);
     [$challenge,$proof] = reconfirmProof($wedding->fresh(), $guest->fresh());
     expect(fn () => app(ReconfirmGuestRsvp::class)->handle($wedding, $credential['token'], $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1]))->toThrow(ValidationException::class);
+});
+
+test('occupancy reports empty facts for a fresh wedding', function () {
+    [$owner, $wedding] = guestRsvpContext();
+
+    expect(app(GuestRsvpCapacity::class)->occupancy($wedding, now('UTC')))->toBe(['confirmed' => 0, 'reserved' => 0, 'review' => false]);
+});
+
+test('occupancy counts confirmed attendance and ignores removed and non-attending rows', function () {
+    [$owner, $wedding] = guestRsvpContext();
+    $first = Guest::factory()->verified('+62811000001')->for($wedding)->create();
+    Rsvp::factory()->for($first)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 2, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+    $second = Guest::factory()->verified('+62811000002')->for($wedding)->create();
+    Rsvp::factory()->for($second)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 3, 'change_count' => 1, 'responded_at' => now(), 'confirmed_at' => now()]);
+    $absent = Guest::factory()->verified('+62811000003')->for($wedding)->create();
+    Rsvp::factory()->for($absent)->create(['attendance_status' => 'tidak_hadir', 'pax_confirmed' => 0, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+    $removed = Guest::factory()->verified('+62811000004')->for($wedding)->create();
+    Rsvp::factory()->for($removed)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 2, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+    app(ManageGuestModeration::class)->handle($owner, $wedding, $removed, 'remove', 'ADMIN_CORRECTION');
+
+    expect(app(GuestRsvpCapacity::class)->occupancy($wedding, now('UTC')))->toBe(['confirmed' => 5, 'reserved' => 0, 'review' => false]);
+});
+
+test('occupancy counts only pending unconsumed reservations whose expiry is in the future', function () {
+    [$owner, $wedding] = guestRsvpContext();
+    Guest::factory()->verified('+62811000005')->for($wedding)->create([
+        'requires_reconfirmation' => true, 'moderation_version' => 2, 'reconfirmation_generation' => 1,
+        'reconfirmation_issued_at' => now()->subHour(), 'reconfirmation_expires_at' => now()->addHours(2),
+        'reconfirmation_consumed_at' => null, 'reconfirmation_reserved_pax' => 3,
+    ]);
+    Guest::factory()->verified('+62811000006')->for($wedding)->create([
+        'requires_reconfirmation' => true, 'moderation_version' => 2, 'reconfirmation_generation' => 1,
+        'reconfirmation_issued_at' => now()->subDays(2), 'reconfirmation_expires_at' => now()->subHour(),
+        'reconfirmation_reserved_pax' => 2,
+    ]);
+    Guest::factory()->verified('+62811000007')->for($wedding)->create([
+        'requires_reconfirmation' => false, 'moderation_version' => 2, 'reconfirmation_generation' => 1,
+        'reconfirmation_issued_at' => now()->subHour(), 'reconfirmation_expires_at' => now()->addHours(2),
+        'reconfirmation_consumed_at' => now(), 'reconfirmation_reserved_pax' => null,
+    ]);
+
+    expect(app(GuestRsvpCapacity::class)->occupancy($wedding, now('UTC')))->toBe(['confirmed' => 0, 'reserved' => 3, 'review' => false]);
+});
+
+test('reservation boundary at the exact expiry instant no longer occupies capacity', function () {
+    [$owner, $wedding] = guestRsvpContext();
+    Guest::factory()->verified('+62811000008')->for($wedding)->create([
+        'requires_reconfirmation' => true, 'moderation_version' => 2, 'reconfirmation_generation' => 1,
+        'reconfirmation_issued_at' => now()->subHour(), 'reconfirmation_expires_at' => now()->addHour(),
+        'reconfirmation_reserved_pax' => 3,
+    ]);
+
+    expect(app(GuestRsvpCapacity::class)->occupancy($wedding, now('UTC')->addHour()->subSecond()))->toBe(['confirmed' => 0, 'reserved' => 3, 'review' => false]);
+    expect(app(GuestRsvpCapacity::class)->occupancy($wedding, now('UTC')->addHour()))->toBe(['confirmed' => 0, 'reserved' => 0, 'review' => false]);
+});
+
+test('pending reservation without reserved pax does not occupy capacity', function () {
+    [$owner, $wedding] = guestRsvpContext();
+    Guest::factory()->verified('+62811000009')->for($wedding)->create([
+        'requires_reconfirmation' => true, 'moderation_version' => 2, 'reconfirmation_generation' => 1,
+        'reconfirmation_issued_at' => now()->subHour(), 'reconfirmation_expires_at' => now()->addHours(2),
+        'reconfirmation_consumed_at' => null, 'reconfirmation_reserved_pax' => null,
+    ]);
+
+    expect(app(GuestRsvpCapacity::class)->occupancy($wedding, now('UTC')))->toBe(['confirmed' => 0, 'reserved' => 0, 'review' => false]);
+});
+
+test('malformed confirmed and reservation rows flag review rather than being normalized', function (string $row) {
+    [$owner, $wedding] = guestRsvpContext();
+    if ($row === 'pax-out-of-structural-bound') {
+        $guest = Guest::factory()->verified('+62811000010')->for($wedding)->create();
+        Rsvp::factory()->for($guest)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 6, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+    } elseif ($row === 'reserved-out-of-bound') {
+        Guest::factory()->verified('+62811000011')->for($wedding)->create([
+            'requires_reconfirmation' => true, 'moderation_version' => 2, 'reconfirmation_generation' => 1,
+            'reconfirmation_issued_at' => now()->subHour(), 'reconfirmation_expires_at' => now()->addHours(2),
+            'reconfirmation_consumed_at' => null, 'reconfirmation_reserved_pax' => 6,
+        ]);
+    } elseif ($row === 'pending-without-expiry') {
+        Guest::factory()->verified('+62811000012')->for($wedding)->create([
+            'requires_reconfirmation' => true, 'moderation_version' => 2, 'reconfirmation_generation' => 1,
+            'reconfirmation_issued_at' => now()->subHour(), 'reconfirmation_expires_at' => null,
+            'reconfirmation_consumed_at' => null, 'reconfirmation_reserved_pax' => 1,
+        ]);
+    }
+
+    expect(app(GuestRsvpCapacity::class)->occupancy($wedding, now('UTC'))['review'])->toBeTrue();
+})->with(['pax-out-of-structural-bound', 'reserved-out-of-bound', 'pending-without-expiry']);
+
+test('bounded admission rejects a public allocation when confirmed occupancy meets the limit', function () {
+    [$owner, $wedding] = guestRsvpContext();
+    $wedding->forceFill(['rsvp_capacity_enabled' => true, 'rsvp_capacity' => 2])->saveOrFail();
+    $guest = Guest::factory()->verified('+62811000013')->for($wedding)->create();
+    Rsvp::factory()->for($guest)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 2, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+
+    expect(fn () => app(GuestRsvpCapacity::class)->handle($wedding, null, 'hadir', 1))->toThrow(ValidationException::class);
+});
+
+test('bounded admission rejects a public allocation when confirmed plus reserved occupancy meets the limit', function () {
+    [$owner, $wedding] = guestRsvpContext();
+    $wedding->forceFill(['rsvp_capacity_enabled' => true, 'rsvp_capacity' => 5])->saveOrFail();
+    $first = Guest::factory()->verified('+62811000014')->for($wedding)->create();
+    Rsvp::factory()->for($first)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 2, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+    $second = Guest::factory()->verified('+62811000015')->for($wedding)->create();
+    Rsvp::factory()->for($second)->create(['attendance_status' => 'tidak_hadir', 'pax_confirmed' => 0, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+    Guest::factory()->verified('+62811000016')->for($wedding)->create([
+        'requires_reconfirmation' => true, 'moderation_version' => 2, 'reconfirmation_generation' => 1,
+        'reconfirmation_issued_at' => now()->subHour(), 'reconfirmation_expires_at' => now()->addHours(2),
+        'reconfirmation_consumed_at' => null, 'reconfirmation_reserved_pax' => 3,
+    ]);
+
+    expect(fn () => app(GuestRsvpCapacity::class)->handle($wedding, null, 'hadir', 1))->toThrow(ValidationException::class);
+});
+
+test('restore reserves the historical confirmed pax before anyone else', function () {
+    [$owner, $wedding] = guestRsvpContext();
+    $wedding->forceFill(['rsvp_capacity_enabled' => true, 'rsvp_capacity' => 5])->saveOrFail();
+    $other = Guest::factory()->verified('+62811000017')->for($wedding)->create();
+    Rsvp::factory()->for($other)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 2, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+    $target = Guest::factory()->verified('+62811000018')->for($wedding)->create();
+    Rsvp::factory()->for($target)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 3, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+    app(ManageGuestModeration::class)->handle($owner, $wedding, $target, 'remove', 'ADMIN_CORRECTION');
+
+    $restored = app(ManageGuestModeration::class)->handle($owner, $wedding, $target, 'restore');
+
+    expect($restored->reconfirmation_reserved_pax)->toBe(3)
+        ->and(app(GuestRsvpCapacity::class)->occupancy($wedding, now('UTC')))->toBe(['confirmed' => 2, 'reserved' => 3, 'review' => false]);
+});
+
+test('restore falls back to one pax when no valid historical hadir response exists', function () {
+    [$owner, $wedding] = guestRsvpContext();
+    $wedding->forceFill(['rsvp_capacity_enabled' => true, 'rsvp_capacity' => 5])->saveOrFail();
+    $target = Guest::factory()->verified('+62811000019')->for($wedding)->create();
+    Rsvp::factory()->for($target)->create(['attendance_status' => 'tidak_hadir', 'pax_confirmed' => 0, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+    app(ManageGuestModeration::class)->handle($owner, $wedding, $target, 'remove', 'ADMIN_CORRECTION');
+
+    $restored = app(ManageGuestModeration::class)->handle($owner, $wedding, $target, 'restore');
+
+    expect($restored->reconfirmation_reserved_pax)->toBe(1);
+});
+
+test('restore refuses when the reservation does not fit and preserves guest and absence of grant', function () {
+    [$owner, $wedding] = guestRsvpContext();
+    $wedding->forceFill(['rsvp_capacity_enabled' => true, 'rsvp_capacity' => 4])->saveOrFail();
+    foreach (range(1, 4) as $index) {
+        $other = Guest::factory()->verified('+6281100020'.$index)->for($wedding)->create();
+        Rsvp::factory()->for($other)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 1, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+    }
+    $target = Guest::factory()->verified('+62811000205')->for($wedding)->create();
+    Rsvp::factory()->for($target)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 2, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+    app(ManageGuestModeration::class)->handle($owner, $wedding, $target, 'remove', 'ADMIN_CORRECTION');
+    $version = $target->fresh()->moderation_version;
+
+    expect(fn () => app(ManageGuestModeration::class)->handle($owner, $wedding, $target, 'restore'))->toThrow(ValidationException::class);
+
+    $fresh = $target->fresh();
+    expect($fresh->removed_at)->not->toBeNull()->and($fresh->moderation_version)->toBe($version)
+        ->and($fresh->reconfirmation_issued_at)->toBeNull()->and($fresh->reconfirmation_reserved_pax)->toBeNull();
+});
+
+test('unbounded capacity still records the reservation on restore', function () {
+    [$owner, $wedding] = guestRsvpContext();
+    expect($wedding->rsvp_capacity_enabled)->toBeFalse();
+    $target = Guest::factory()->verified('+62811000025')->for($wedding)->create();
+    Rsvp::factory()->for($target)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 2, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+    app(ManageGuestModeration::class)->handle($owner, $wedding, $target, 'remove', 'ADMIN_CORRECTION');
+
+    $restored = app(ManageGuestModeration::class)->handle($owner, $wedding, $target, 'restore');
+
+    expect($restored->reconfirmation_reserved_pax)->toBe(2)
+        ->and(app(GuestRsvpCapacity::class)->occupancy($wedding, now('UTC'))['reserved'])->toBe(2);
+});
+
+test('explicit reissue after expiry reserves through current admission and fails closed when full', function () {
+    [$owner, $wedding] = guestRsvpContext();
+    $wedding->forceFill(['rsvp_capacity_enabled' => true, 'rsvp_capacity' => 3])->saveOrFail();
+    $other = Guest::factory()->verified('+62811000026')->for($wedding)->create();
+    Rsvp::factory()->for($other)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 2, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+    $extra = Guest::factory()->verified('+62811000027')->for($wedding)->create();
+    Rsvp::factory()->for($extra)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 1, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+    $target = Guest::factory()->verified('+62811000028')->for($wedding)->create([
+        'requires_reconfirmation' => true, 'moderation_version' => 2, 'reconfirmation_generation' => 1,
+        'reconfirmation_issued_at' => now()->subDays(2), 'reconfirmation_expires_at' => now()->subDay(),
+        'reconfirmation_consumed_at' => null, 'reconfirmation_reserved_pax' => 1,
+    ]);
+
+    expect(fn () => app(ManageGuestModeration::class)->handle($owner, $wedding, $target, 'reissue'))->toThrow(ValidationException::class);
+    expect($target->fresh()->reconfirmation_expires_at->toDateTimeString())->toBe(now()->subDay()->toDateTimeString());
+});
+
+test('settings may keep historical confirmed pax above a newly reduced maximum', function () {
+    [$owner, $wedding] = guestRsvpContext();
+    $guest = Guest::factory()->verified('+62811000029')->for($wedding)->create();
+    Rsvp::factory()->for($guest)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 4, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+    $wedding->forceFill(['rsvp_max_pax' => 2, 'rsvp_capacity_enabled' => true, 'rsvp_capacity' => 4])->saveOrFail();
+
+    expect(fn () => app(GuestRsvpCapacity::class)->validateSettings($wedding))->not->toThrow(ValidationException::class);
+});
+
+test('accepted reconfirmation consumes the reservation and marks the response confirmed', function () {
+    [$o,$w,$t,$g,$r] = reconfirmContext();
+    expect($g->reconfirmation_reserved_pax)->toBe(2);
+    $this->travel(1)->minutes();
+    [$c,$p] = reconfirmProof($w, $g);
+
+    $result = app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 2]);
+
+    $fresh = $g->fresh();
+    expect($result['state'])->toBe('accepted')->and($fresh->requires_reconfirmation)->toBeFalse()
+        ->and($fresh->reconfirmation_consumed_at)->not->toBeNull()->and($fresh->reconfirmation_reserved_pax)->toBeNull();
+    expect(app(GuestRsvpCapacity::class)->occupancy($w, now('UTC')))->toBe(['confirmed' => 2, 'reserved' => 0, 'review' => false]);
+});
+
+test('declined reconfirmation releases the reservation and the response contributes zero', function () {
+    [$o,$w,$t,$g,$r] = reconfirmContext();
+    $this->travel(1)->minutes();
+    [$c,$p] = reconfirmProof($w, $g);
+
+    $result = app(ReconfirmGuestRsvp::class)->handle($w, $t, $c->id, $p, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'tidak_hadir', 'pax_confirmed' => 0]);
+
+    $fresh = $g->fresh();
+    expect($result['state'])->toBe('accepted')->and($fresh->requires_reconfirmation)->toBeFalse()
+        ->and($fresh->reconfirmation_consumed_at)->not->toBeNull()->and($fresh->reconfirmation_reserved_pax)->toBeNull();
+    expect($r->fresh()->attendance_status)->toBe('tidak_hadir')->and($r->fresh()->pax_confirmed)->toBe(0);
+    expect(app(GuestRsvpCapacity::class)->occupancy($w, now('UTC')))->toBe(['confirmed' => 0, 'reserved' => 0, 'review' => false]);
+});
+
+test('legacy pending grant without reserved pax cannot reconfirm or consume authority', function () {
+    [$o,$w,$t] = guestRsvpContext();
+    $g = Guest::factory()->verified('+62811001001')->for($w)->create([
+        'requires_reconfirmation' => true, 'moderation_version' => 2, 'reconfirmation_generation' => 1,
+        'reconfirmation_issued_at' => now()->subHours(2), 'reconfirmation_expires_at' => now()->addHours(2),
+        'reconfirmation_consumed_at' => null, 'reconfirmation_reserved_pax' => null,
+    ]);
+    Rsvp::factory()->for($g)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 2, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+    $challenge = guestPhoneChallenge($w, 'reconfirm', phone: '+62811001001', version: 2);
+    $proof = str_repeat('a', 43);
+    $challenge->forceFill(['reconfirmation_guest_id' => $g->id, 'reconfirmation_generation' => 1, 'verified_at' => now(), 'proof_expires_at' => now()->addMinutes(10), 'proof_digest' => app(GuestProofDigests::class)->proof($proof)])->saveOrFail();
+
+    $exception = null;
+    try {
+        app(ReconfirmGuestRsvp::class)->handle($w, $t, $challenge->id, $proof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 2]);
+    } catch (ValidationException $e) {
+        $exception = $e;
+    }
+    expect($exception)->toBeInstanceOf(ValidationException::class)->and($exception?->errors())->toHaveKeys(['reconfirmation']);
+
+    expect($challenge->fresh()->consumed_at)->toBeNull()->and($g->fresh()->requires_reconfirmation)->toBeTrue()
+        ->and($g->fresh()->reconfirmation_reserved_pax)->toBeNull();
+});
+
+test('bounded admission allows the reserved seat for its owner and clamps by remaining space', function () {
+    [$o,$w] = guestRsvpContext();
+    $w->forceFill(['rsvp_capacity_enabled' => true, 'rsvp_capacity' => 5])->saveOrFail();
+    foreach (range(1, 3) as $index) {
+        $other = Guest::factory()->verified('+6281100101'.$index)->for($w)->create();
+        Rsvp::factory()->for($other)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 1, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+    }
+    $target = Guest::factory()->verified('+62811001020')->for($w)->create([
+        'requires_reconfirmation' => true, 'moderation_version' => 2, 'reconfirmation_generation' => 1,
+        'reconfirmation_issued_at' => now()->subHour(), 'reconfirmation_expires_at' => now()->addHour(),
+        'reconfirmation_reserved_pax' => 2,
+    ]);
+    Rsvp::factory()->for($target)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 2, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+
+    expect(fn () => app(GuestRsvpCapacity::class)->handle($w, null, 'hadir', 1))->toThrow(ValidationException::class);
+    app(GuestRsvpCapacity::class)->handle($w, $target->id, 'hadir', 2);
+    $unallocated = Guest::factory()->verified('+62811001030')->for($w)->create();
+    expect(fn () => app(GuestRsvpCapacity::class)->handle($w, $unallocated->id, 'hadir', 2))->toThrow(ValidationException::class);
+});
+
+test('override is admitted against occupancy excluding its own confirmed contribution', function () {
+    [$o,$w] = guestRsvpContext();
+    $w->forceFill(['rsvp_capacity_enabled' => true, 'rsvp_capacity' => 5])->saveOrFail();
+    $target = Guest::factory()->verified('+62811001040')->for($w)->create();
+    Rsvp::factory()->for($target)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 2, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+    $other = Guest::factory()->verified('+62811001041')->for($w)->create();
+    Rsvp::factory()->for($other)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 3, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+
+    app(GuestRsvpCapacity::class)->handle($w, $target->id, 'hadir', 2);
+    expect(fn () => app(GuestRsvpCapacity::class)->handle($w, $target->id, 'hadir', 3))->toThrow(ValidationException::class);
+});
+
+test('remove releases the confirmed contribution and admission afterwards', function () {
+    [$o,$w] = guestRsvpContext();
+    $w->forceFill(['rsvp_capacity_enabled' => true, 'rsvp_capacity' => 2])->saveOrFail();
+    $guest = Guest::factory()->verified('+62811001050')->for($w)->create();
+    Rsvp::factory()->for($guest)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 2, 'change_count' => 0, 'responded_at' => now(), 'confirmed_at' => now()]);
+    expect(app(GuestRsvpCapacity::class)->occupancy($w, now('UTC'))['confirmed'])->toBe(2);
+
+    app(ManageGuestModeration::class)->handle($o, $w, $guest, 'remove', 'ADMIN_CORRECTION');
+
+    expect(app(GuestRsvpCapacity::class)->occupancy($w, now('UTC')))->toBe(['confirmed' => 0, 'reserved' => 0, 'review' => false]);
+    app(GuestRsvpCapacity::class)->handle($w, null, 'hadir', 2);
 });

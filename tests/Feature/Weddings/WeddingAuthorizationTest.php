@@ -48,7 +48,7 @@ test('owner entry and forged identifiers cannot replace contextual relationships
         ])->assertForbidden();
         $this->post(route('weddings.onboarding.complete', $target), ['wedding_id' => $owned->id])->assertForbidden();
         $this->post(route('weddings.cancel', $target))->assertForbidden();
-        $this->post(route('weddings.invitations.store', $target), ['email' => 'invitee@example.test', 'user_id' => $user->id, 'role' => 'owner'])->assertForbidden();
+        $this->post(route('weddings.invitations.store', $target), ['email' => 'invitee@example.test', 'user_id' => $user->id, 'role' => 'owner', 'expected_cycle' => '1'])->assertForbidden();
         expect($target->fresh()->getAttributes())->toBe($before);
     }
     expect($user->weddingMemberships()->count())->toBe(2);
@@ -65,7 +65,7 @@ test('subsequent requests recheck removed and demoted relationships', function (
     $this->get(route('weddings.show', $member))->assertForbidden();
     $ownership->update(['role' => 'member']);
     $this->put(route('weddings.update', $owned), ['role' => 'owner'])->assertForbidden();
-    $this->post(route('weddings.invitations.store', $owned), ['email' => 'invitee@example.test', 'role' => 'owner'])->assertForbidden();
+    $this->post(route('weddings.invitations.store', $owned), ['email' => 'invitee@example.test', 'role' => 'owner', 'expected_cycle' => '1'])->assertForbidden();
     $this->get(route('weddings.onboarding.edit', $owned))->assertForbidden();
     $this->get(route('weddings.show', $owned))->assertOk();
     $owned->delete();

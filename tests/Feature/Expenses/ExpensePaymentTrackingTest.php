@@ -21,7 +21,7 @@ function paymentContext(): array
 
 test('invalid payment is rejected by HTTP and direct action', function (mixed $paid) {
     [$user, $wedding, $budget] = paymentContext();
-    $data = ['description' => 'Invoice', 'amount' => '100', 'expense_date' => '2020-02-29', 'paid_amount' => $paid];
+    $data = ['expected_cycle' => '1', 'description' => 'Invoice', 'amount' => '100', 'expense_date' => '2020-02-29', 'paid_amount' => $paid];
     $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), $data)->assertSessionHasErrors('paid_amount');
     expect(fn () => app(CreateExpense::class)->handle($user, $budget, $data))->toThrow(ValidationException::class);
     $this->assertDatabaseCount('expenses', 0);
@@ -29,7 +29,7 @@ test('invalid payment is rejected by HTTP and direct action', function (mixed $p
 
 test('payment requires explicit create and supports zero partial full and historical completion', function () {
     [$user, $wedding, $budget] = paymentContext();
-    $data = ['description' => 'Invoice', 'amount' => '100', 'expense_date' => '2020-02-29'];
+    $data = ['expected_cycle' => '1', 'description' => 'Invoice', 'amount' => '100', 'expense_date' => '2020-02-29'];
     $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), $data)->assertSessionHasErrors('paid_amount');
     foreach (['0', '25', '100'] as $paid) {
         $expense = app(CreateExpense::class)->handle($user, $budget, [...$data, 'paid_amount' => $paid]);
@@ -48,15 +48,15 @@ test('payment requires explicit create and supports zero partial full and histor
 test('amount reductions validate the effective payment pair', function () {
     [$user, $wedding, $budget] = paymentContext();
     $expense = Expense::factory()->for($budget)->create(['amount' => '100', 'paid_amount' => '75']);
-    $this->actingAs($user)->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), ['amount' => '50'])->assertSessionHasErrors('paid_amount');
+    $this->actingAs($user)->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), ['expected_cycle' => '1', 'amount' => '50'])->assertSessionHasErrors('paid_amount');
     expect($expense->fresh()->amount)->toBe('100');
-    $this->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), ['amount' => '50', 'paid_amount' => '25'])->assertSessionHasNoErrors();
+    $this->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), ['expected_cycle' => '1', 'amount' => '50', 'paid_amount' => '25'])->assertSessionHasNoErrors();
     expect($expense->fresh()->paid_amount)->toBe('25');
 });
 
 test('maximum explicit payments and paid aggregates above JavaScript precision remain exact', function () {
     [$user, $wedding, $budget] = paymentContext();
-    $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), [
+    $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), ['expected_cycle' => '1',
         'description' => 'Maximum invoice', 'amount' => '999999999999999', 'paid_amount' => '999999999999999', 'expense_date' => '2020-02-29',
     ])->assertSessionHasNoErrors();
     expect($budget->expenses()->sole()->paid_amount)->toBe('999999999999999');

@@ -21,7 +21,7 @@ function vendorValidationContext(): array
 
 test('Request and Action reject invalid Vendor values without persistence or numeric rounding', function (string $field, mixed $value) {
     [$user, $wedding, $category] = vendorValidationContext();
-    $data = ['vendor_name' => 'Vendor', 'budget_category_id' => $category->id, $field => $value];
+    $data = ['expected_cycle' => '1', 'vendor_name' => 'Vendor', 'budget_category_id' => $category->id, $field => $value];
 
     try {
         app(CreateWeddingVendor::class)->handle($user, $wedding, $data);
@@ -50,7 +50,7 @@ test('Request and Action reject invalid Vendor values without persistence or num
 
 test('agreed price accepts exact nullable integer boundaries in Request and Action and exact DTO', function (mixed $price, ?string $stored) {
     [$user, $wedding, $category] = vendorValidationContext();
-    $data = ['vendor_name' => 'Vendor', 'budget_category_id' => $category->id, 'agreed_price' => $price];
+    $data = ['expected_cycle' => '1', 'vendor_name' => 'Vendor', 'budget_category_id' => $category->id, 'agreed_price' => $price];
     $vendor = app(CreateWeddingVendor::class)->handle($user, $wedding, $data);
     expect($vendor->agreed_price)->toBe($stored);
     $this->actingAs($user)->json('POST', route('weddings.vendors.store', $wedding), $data, [], JSON_PRESERVE_ZERO_FRACTION)->assertRedirect();
@@ -75,14 +75,14 @@ test('every booking transition permits null optional fields without payment or f
 test('priority is manually writable without changing booking or inactive payment', function (string $priority) {
     [$user, $wedding] = vendorValidationContext();
     $vendor = WeddingVendor::factory()->for($wedding)->create();
-    $this->actingAs($user)->patch(route('weddings.vendors.update', [$wedding, $vendor]), ['priority' => $priority])->assertSessionHasNoErrors();
+    $this->actingAs($user)->patch(route('weddings.vendors.update', [$wedding, $vendor]), ['expected_cycle' => '1', 'priority' => $priority])->assertSessionHasNoErrors();
     $this->assertDatabaseHas('wedding_vendors', ['id' => $vendor->id, 'priority' => $priority, 'booking_status' => 'not_booked', 'payment_status' => 'unpaid']);
 })->with(['low', 'medium', 'high', 'urgent']);
 
 test('Request and direct Action reject authority payment and deferred fields including explicit null', function (string $field, mixed $value) {
     [$user, $wedding] = vendorValidationContext();
     $vendor = WeddingVendor::factory()->for($wedding)->create();
-    $data = [$field => $value, 'notes' => 'Must not persist'];
+    $data = ['expected_cycle' => '1', $field => $value, 'notes' => 'Must not persist'];
     expect(fn () => app(UpdateWeddingVendor::class)->handle($user, $vendor, $data))->toThrow(ValidationException::class);
     $this->actingAs($user)->patch(route('weddings.vendors.update', [$wedding, $vendor]), $data)->assertSessionHasErrors($field);
     expect($vendor->fresh()->notes)->toBeNull();

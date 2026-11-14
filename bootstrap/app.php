@@ -40,7 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $isGuestRequest = fn (Request $request): bool => $request->routeIs('guest-invitations.show', 'guest-rsvp.*', 'guest-phone-challenges.*', 'weddings.guest-invitation.*', 'weddings.rsvp-deadline.update', 'weddings.guests.*');
+        $isGuestRequest = fn (Request $request): bool => $request->routeIs('guest-invitations.show', 'guest-rsvp.*', 'guest-phone-challenges.*', 'weddings.guest-invitation.*', 'weddings.rsvp-settings.*', 'weddings.guests.*');
         $exceptions->report(function (Throwable $exception) use ($isGuestRequest): ?bool {
             if ($isGuestRequest(request())) {
                 Log::error('Guest RSVP operation failed.', ['exception' => $exception::class, 'route' => request()->route()?->getName()]);
@@ -63,7 +63,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
                 return route('weddings.guests.index', $wedding);
             };
-            if ($exception instanceof StaleWeddingCycle && $request->routeIs('weddings.guests.*') && $request->header('X-Inertia')) {
+            if ($exception instanceof StaleWeddingCycle && $request->routeIs('weddings.guests.*', 'weddings.rsvp-settings.*') && $request->header('X-Inertia')) {
                 return redirect()->to($guestErrorTarget())->withErrors(['expected_cycle' => 'The planning cycle has changed. Reload before trying again.']);
             }
             if ($exception instanceof ValidationException) {
@@ -71,7 +71,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     return response()->json(['message' => 'The submitted data is invalid.', 'errors' => $exception->errors()], 422);
                 }
 
-                if ($request->routeIs('weddings.guests.*')) {
+                if ($request->routeIs('weddings.guests.*', 'weddings.rsvp-settings.*')) {
                     return redirect()->to($guestErrorTarget())->withErrors($exception->errors());
                 }
 

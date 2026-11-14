@@ -41,7 +41,7 @@ test.each(['pending', 'removed'])(
                 planningCycleVersion={'1'}
                 guestRouteTemplates={{
                     index: '/index',
-                    capacity: '/capacity',
+                    rsvpSettings: '/rsvp-settings',
                     show: '/__GUEST__',
                     name: '/__GUEST__',
                     override: '/__GUEST__',
@@ -88,8 +88,8 @@ test.each(['pending', 'removed'])(
                 }}
                 settings={{
                     max_pax_per_rsvp: 2,
-                    capacity_enabled: false,
-                    capacity: null,
+                    capacity: 0,
+                    rsvp_deadline_days_before: 15,
                 }}
                 removalReasons={{}}
             />,
@@ -105,7 +105,7 @@ test('guest links preserve large decimal ids using server route templates', () =
             planningCycleVersion={'1'}
             guestRouteTemplates={{
                 index: '/index',
-                capacity: '/capacity',
+                rsvpSettings: '/rsvp-settings',
                 show: '/scoped-guests/__GUEST__',
                 name: '',
                 override: '',
@@ -152,8 +152,8 @@ test('guest links preserve large decimal ids using server route templates', () =
             }}
             settings={{
                 max_pax_per_rsvp: 2,
-                capacity_enabled: false,
-                capacity: null,
+                capacity: 0,
+                rsvp_deadline_days_before: 15,
             }}
         />,
     );
@@ -174,7 +174,7 @@ test('guest management forms retain the rendered planning cycle', () => {
     state.forms.length = 0;
     const templates = {
         index: '/index',
-        capacity: '/capacity',
+        rsvpSettings: '/rsvp-settings',
         show: '/__GUEST__',
         name: '/__GUEST__',
         override: '/__GUEST__',
@@ -225,8 +225,8 @@ test('guest management forms retain the rendered planning cycle', () => {
         },
         settings: {
             max_pax_per_rsvp: 2,
-            capacity_enabled: false,
-            capacity: null,
+            capacity: 0,
+            rsvp_deadline_days_before: 15,
         },
     };
     renderToStaticMarkup(<Guests {...props} />);
@@ -251,7 +251,7 @@ test('guest detail does not offer actions when server capabilities deny them', (
             planningCycleVersion="1"
             guestRouteTemplates={{
                 index: '/index',
-                capacity: '/capacity',
+                rsvpSettings: '/rsvp-settings',
                 show: '/__GUEST__',
                 name: '/__GUEST__',
                 override: '/__GUEST__',
@@ -291,8 +291,8 @@ test('guest detail does not offer actions when server capabilities deny them', (
             }}
             settings={{
                 max_pax_per_rsvp: 2,
-                capacity_enabled: false,
-                capacity: null,
+                capacity: 0,
+                rsvp_deadline_days_before: 15,
             }}
             removalReasons={{}}
         />,
@@ -308,7 +308,7 @@ test('guest navigation uses server wedding routes without numeric conversion', (
             planningCycleVersion="1"
             guestRouteTemplates={{
                 index: '/server-index',
-                capacity: '/server-capacity',
+                rsvpSettings: '/server-rsvp-settings',
                 show: '/__GUEST__',
                 name: '/__GUEST__',
                 override: '/__GUEST__',
@@ -355,8 +355,8 @@ test('guest navigation uses server wedding routes without numeric conversion', (
             }}
             settings={{
                 max_pax_per_rsvp: 2,
-                capacity_enabled: false,
-                capacity: null,
+                capacity: 0,
+                rsvp_deadline_days_before: 15,
             }}
             removalReasons={{}}
         />,
@@ -371,7 +371,7 @@ test('pending guest still shows grant expiry when reissue is not yet available',
             planningCycleVersion="1"
             guestRouteTemplates={{
                 index: '/index',
-                capacity: '/capacity',
+                rsvpSettings: '/rsvp-settings',
                 show: '/__GUEST__',
                 name: '/__GUEST__',
                 override: '/__GUEST__',
@@ -419,8 +419,8 @@ test('pending guest still shows grant expiry when reissue is not yet available',
             }}
             settings={{
                 max_pax_per_rsvp: 2,
-                capacity_enabled: false,
-                capacity: null,
+                capacity: 0,
+                rsvp_deadline_days_before: 15,
             }}
             removalReasons={{}}
         />,
@@ -436,7 +436,7 @@ test('guest pagination omits empty filters rather than serializing null', () => 
             planningCycleVersion="1"
             guestRouteTemplates={{
                 index: '/index',
-                capacity: '/capacity',
+                rsvpSettings: '/rsvp-settings',
                 show: '/__GUEST__',
                 name: '/__GUEST__',
                 override: '/__GUEST__',
@@ -461,8 +461,8 @@ test('guest pagination omits empty filters rather than serializing null', () => 
             }}
             settings={{
                 max_pax_per_rsvp: 2,
-                capacity_enabled: false,
-                capacity: null,
+                capacity: 0,
+                rsvp_deadline_days_before: 15,
             }}
         />,
     );

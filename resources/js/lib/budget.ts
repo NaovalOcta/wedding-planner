@@ -126,6 +126,7 @@ export type ExpenseDraft = {
 export function expensePayload(
     draft: ExpenseDraft,
     expense?: Pick<ExpenseDTO, 'wedding_vendor_id' | 'paid_amount'>,
+    expectedCycle = '',
 ): Record<string, string | null> {
     const amount = normalizeMoneyInput(draft.amount);
     const paid = normalizeMoneyInput(draft.paid_amount);
@@ -140,6 +141,7 @@ export function expensePayload(
     if (paid !== null && BigInt(paid) > BigInt(amount))
         throw new Error('Pembayaran tidak boleh melebihi jumlah pengeluaran.');
     return {
+        expected_cycle: expectedCycle,
         amount,
         description: draft.description,
         expense_date: draft.expense_date,

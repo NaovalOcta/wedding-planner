@@ -3,7 +3,7 @@
 use App\Actions\Guests\CorrectGuestName;
 use App\Actions\Guests\ListWeddingGuests;
 use App\Actions\Guests\OverrideGuestRsvp;
-use App\Actions\Guests\UpdateGuestCapacity;
+use App\Actions\Guests\UpdateGuestRsvpSettings;
 use App\Models\Guest;
 use App\Models\Rsvp;
 use App\Models\User;
@@ -16,16 +16,18 @@ beforeEach(function () {
     $this->travelTo(now()->parse('2026-10-23 10:00:00 UTC'));
 });
 
-test('capacity settings refuse incompatible lowering and preserve dormant responses', function () {
+test('capacity settings preserve grandfathered confirmed pax and dormant responses', function () {
     [$owner,$wedding] = guestRsvpContext();
     $guest = Guest::factory()->verified()->for($wedding)->create();
     $rsvp = Rsvp::factory()->for($guest)->create(['attendance_status' => 'hadir', 'pax_confirmed' => 2]);
-    foreach ([['max_pax_per_rsvp' => 1, 'capacity_enabled' => false, 'capacity' => null], ['max_pax_per_rsvp' => 2, 'capacity_enabled' => true, 'capacity' => 1]] as $input) {
-        expect(fn () => app(UpdateGuestCapacity::class)->handle($owner, $wedding, $input))->toThrow(ValidationException::class);
-    }
-    $guest->forceFill(['requires_reconfirmation' => true])->saveOrFail();
-    app(UpdateGuestCapacity::class)->handle($owner, $wedding, ['max_pax_per_rsvp' => 1, 'capacity_enabled' => true, 'capacity' => 1]);
+    // Lowering max_pax_per_rsvp must not reject grandfathered confirmed pax; capacity below confirmed occupancy is still refused.
+    $settings = fn (int $maxPax, int $capacity): array => ['max_pax_per_rsvp' => $maxPax, 'capacity' => $capacity, 'rsvp_deadline_days_before' => 15, 'expected_cycle' => $wedding->planning_cycle_version];
+    expect(fn () => app(UpdateGuestRsvpSettings::class)->handle($owner, $wedding, $settings(2, 1)))->toThrow(ValidationException::class);
+    app(UpdateGuestRsvpSettings::class)->handle($owner, $wedding->fresh(), $settings(1, 0));
     expect($wedding->fresh()->rsvp_max_pax)->toBe(1)->and($rsvp->fresh()->pax_confirmed)->toBe(2);
+    $guest->forceFill(['requires_reconfirmation' => true])->saveOrFail();
+    app(UpdateGuestRsvpSettings::class)->handle($owner, $wedding->fresh(), $settings(1, 1));
+    expect($wedding->fresh()->rsvp_max_pax)->toBe(1)->and($rsvp->fresh()->pax_confirmed)->toBe(2)->and($wedding->fresh()->rsvp_capacity)->toBe(1);
 });
 
 test('name correction refuses unsupported fields and preserves response', function (string $field) {
@@ -77,5 +79,5 @@ test('management writes deny completed lifecycle and revoked membership', functi
     expect(fn () => app(CorrectGuestName::class)->handle($owner, $wedding, $g, ['name' => 'Changed']))->toThrow(ValidationException::class);
     $this->travelTo(now()->parse('2026-10-23 UTC'));
     WeddingMember::query()->where('wedding_id', $wedding->id)->delete();
-    expect(fn () => app(CorrectGuestName::class)->handle($owner,$wedding,$g,['name' => 'Changed']))->toThrow(AuthorizationException::class);
+    expect(fn () => app(CorrectGuestName::class)->handle($owner, $wedding, $g, ['name' => 'Changed']))->toThrow(AuthorizationException::class);
 });

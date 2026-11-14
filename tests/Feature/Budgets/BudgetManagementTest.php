@@ -24,7 +24,7 @@ function budgetOwnerContext(): array
 
 test('Owner creates reads partially updates and deletes an individual Budget with expense cascade', function () {
     [$user, $wedding, $category] = budgetOwnerContext();
-    $this->actingAs($user)->post(route('weddings.budgets.store', $wedding), [
+    $this->actingAs($user)->post(route('weddings.budgets.store', $wedding), ['expected_cycle' => '1',
         'name' => '  Venue rental  ', 'estimated_amount' => '999999999999999',
         'budget_category_id' => $category->id, 'notes' => 'Preserve',
     ])->assertSessionHasNoErrors();
@@ -36,14 +36,14 @@ test('Owner creates reads partially updates and deletes an individual Budget wit
         ->component('project/budget/budget-manage')->has('budgets', 1)->where('budgets.0.estimated_amount', '999999999999999'));
     $this->get(route('weddings.budgets.show', [$wedding, $budget]))->assertInertia(fn (Assert $page) => $page
         ->component('project/budget/budget-manage')->where('budget.id', (string) $budget->id));
-    $this->patch(route('weddings.budgets.update', [$wedding, $budget]), ['name' => 'Updated'])
+    $this->patch(route('weddings.budgets.update', [$wedding, $budget]), ['expected_cycle' => '1', 'name' => 'Updated'])
         ->assertRedirect(route('weddings.budgets.show', [$wedding, $budget]));
     expect($budget->fresh()->notes)->toBe('Preserve');
-    $this->patch(route('weddings.budgets.update', [$wedding, $budget]), ['notes' => null, 'estimated_amount' => 0])->assertSessionHasNoErrors();
+    $this->patch(route('weddings.budgets.update', [$wedding, $budget]), ['expected_cycle' => '1', 'notes' => null, 'estimated_amount' => 0])->assertSessionHasNoErrors();
     expect($budget->fresh()->notes)->toBeNull();
     expect($budget->fresh()->estimated_amount)->toBe('0');
     $expense = Expense::factory()->for($budget)->create();
-    $this->delete(route('weddings.budgets.destroy', [$wedding, $budget]))
+    $this->delete(route('weddings.budgets.destroy', [$wedding, $budget]), ['expected_cycle' => '1'])
         ->assertRedirect(route('weddings.budgets.index', $wedding));
     $this->assertModelMissing($budget);
     $this->assertModelMissing($expense);
@@ -52,14 +52,14 @@ test('Owner creates reads partially updates and deletes an individual Budget wit
 
 test('Budget input requires a name amount and exactly one available category selector', function () {
     [$user, $wedding] = budgetOwnerContext();
-    $this->actingAs($user)->post(route('weddings.budgets.store', $wedding), [])
+    $this->actingAs($user)->post(route('weddings.budgets.store', $wedding), ['expected_cycle' => '1'])
         ->assertSessionHasErrors(['name', 'estimated_amount', 'budget_category_id', 'custom_category_name']);
     $this->assertDatabaseCount('budgets', 0);
 });
 
 test('Budget rejects invalid exact integer amounts', function (mixed $amount) {
     [$user, $wedding, $category] = budgetOwnerContext();
-    $this->actingAs($user)->post(route('weddings.budgets.store', $wedding), [
+    $this->actingAs($user)->post(route('weddings.budgets.store', $wedding), ['expected_cycle' => '1',
         'name' => 'Venue', 'estimated_amount' => $amount, 'budget_category_id' => $category->id,
     ])->assertSessionHasErrors('estimated_amount');
     $this->assertDatabaseCount('budgets', 0);
@@ -68,7 +68,7 @@ test('Budget rejects invalid exact integer amounts', function (mixed $amount) {
 
 test('Budget rejects client controlled financial authority fields', function (string $field) {
     [$user, $wedding, $category] = budgetOwnerContext();
-    $this->actingAs($user)->post(route('weddings.budgets.store', $wedding), [
+    $this->actingAs($user)->post(route('weddings.budgets.store', $wedding), ['expected_cycle' => '1',
         'name' => 'Venue', 'estimated_amount' => 100, 'budget_category_id' => $category->id, $field => 'forged',
     ])->assertSessionHasErrors($field);
     $this->assertDatabaseCount('budgets', 0);
@@ -79,11 +79,11 @@ test('Budget rejects foreign nonexistent and ambiguous category selection', func
     $foreign = BudgetCategory::factory()->custom(Wedding::factory()->create())->create();
     $this->actingAs($user);
     foreach ([$foreign->id, 99999999] as $id) {
-        $this->post(route('weddings.budgets.store', $wedding), [
+        $this->post(route('weddings.budgets.store', $wedding), ['expected_cycle' => '1',
             'name' => 'Venue', 'estimated_amount' => 100, 'budget_category_id' => $id,
         ])->assertSessionHasErrors('budget_category_id');
     }
-    $this->post(route('weddings.budgets.store', $wedding), [
+    $this->post(route('weddings.budgets.store', $wedding), ['expected_cycle' => '1',
         'name' => 'Venue', 'estimated_amount' => 100, 'budget_category_id' => $global->id, 'custom_category_name' => 'Transport',
     ])->assertSessionHasErrors(['budget_category_id', 'custom_category_name']);
     $this->assertDatabaseCount('budgets', 0);
@@ -96,7 +96,7 @@ test('Budget persistence failure rolls back the newly created inline category', 
         throw new RuntimeException('Injected persistence failure');
     });
     try {
-        $this->actingAs($user)->post(route('weddings.budgets.store', $wedding), [
+        $this->actingAs($user)->post(route('weddings.budgets.store', $wedding), ['expected_cycle' => '1',
             'name' => 'Venue', 'estimated_amount' => 100, 'custom_category_name' => 'Transport',
         ])->assertServerError();
     } finally {

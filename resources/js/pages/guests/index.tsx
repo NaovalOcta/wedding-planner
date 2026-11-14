@@ -6,7 +6,7 @@ export type GuestManagementProps = {
     planningCycleVersion: string;
     guestRouteTemplates: Record<
         | 'index'
-        | 'capacity'
+        | 'rsvpSettings'
         | 'show'
         | 'name'
         | 'override'
@@ -36,8 +36,9 @@ export type GuestManagementProps = {
     };
     settings: {
         max_pax_per_rsvp: number;
-        capacity_enabled: boolean;
-        capacity: number | null;
+        rsvp_deadline_days_before: number;
+        /** 0 means unlimited capacity. */
+        capacity: number;
     };
     filters?: Record<string, string | number | null>;
 };
@@ -154,7 +155,7 @@ export default function Guests({
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();
-                        form.patch(guestRouteTemplates.capacity);
+                        form.patch(guestRouteTemplates.rsvpSettings);
                     }}
                 >
                     <h2>Kapasitas</h2>
@@ -176,11 +177,13 @@ export default function Guests({
                     <label>
                         <input
                             type="checkbox"
-                            checked={form.data.capacity_enabled}
+                            checked={form.data.capacity !== 0}
                             onChange={(e) =>
                                 form.setData(
-                                    'capacity_enabled',
-                                    e.target.checked,
+                                    'capacity',
+                                    e.target.checked
+                                        ? Math.max(1, form.data.capacity)
+                                        : 0,
                                 )
                             }
                         />
@@ -191,13 +194,19 @@ export default function Guests({
                         <input
                             type="number"
                             min="1"
-                            value={form.data.capacity ?? ''}
+                            disabled={form.data.capacity === 0}
+                            value={
+                                form.data.capacity === 0
+                                    ? ''
+                                    : form.data.capacity
+                            }
+                            placeholder="Tidak terbatas"
                             onChange={(e) =>
                                 form.setData(
                                     'capacity',
                                     e.target.value === ''
-                                        ? null
-                                        : Number(e.target.value),
+                                        ? 0
+                                        : Math.max(1, Number(e.target.value)),
                                 )
                             }
                         />

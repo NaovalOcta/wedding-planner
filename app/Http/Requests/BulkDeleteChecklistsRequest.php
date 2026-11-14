@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Actions\Tasks\ParseChecklistTaskIdentifier;
+use App\Concerns\ExpectsPlanningCycle;
 use App\Models\Wedding;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +14,8 @@ use UnexpectedValueException;
 
 class BulkDeleteChecklistsRequest extends FormRequest
 {
+    use ExpectsPlanningCycle;
+
     public function authorize(): bool
     {
         foreach (['wedding'] as $key) {
@@ -36,7 +39,7 @@ class BulkDeleteChecklistsRequest extends FormRequest
     {
         $wedding = $this->route('wedding');
 
-        return [
+        return [...$this->planningCycleRules(),
             'ids' => ['required', 'array', 'min:1', 'max:100'],
             'ids.*' => ['bail', 'required', 'distinct', function (string $attribute, mixed $value, Closure $fail): void {
                 try {

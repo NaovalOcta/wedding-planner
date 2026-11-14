@@ -4,6 +4,7 @@ namespace App\Http\Requests\Checklists;
 
 use App\Actions\Tasks\ParseChecklistTaskIdentifier;
 use App\Concerns\ChecklistValidationRules;
+use App\Concerns\ExpectsPlanningCycle;
 use App\Models\Checklist;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\FormRequest;
@@ -11,6 +12,7 @@ use Illuminate\Foundation\Http\FormRequest;
 class UpdateChecklistRequest extends FormRequest
 {
     use ChecklistValidationRules;
+    use ExpectsPlanningCycle;
 
     public function authorize(): bool
     {
@@ -33,6 +35,6 @@ class UpdateChecklistRequest extends FormRequest
     /** @return array<string, array<int, string>> */
     public function rules(): array
     {
-        return $this->checklistRules();
+        return [...$this->planningCycleRules(), ...$this->checklistRules()];
     }
 }

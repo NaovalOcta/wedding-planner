@@ -27,7 +27,7 @@ test('Owner of one Wedding remains a read only Member in another Wedding', funct
         ->component('project/budget/budget-manage')->where('summary.total_estimated_budget', '100')->where('permissions.create_budget', true));
     $this->get(route('weddings.budgets.index', $joined))->assertInertia(fn (Assert $page) => $page
         ->component('project/budget/budget-manage')->where('summary.total_estimated_budget', '200')->where('permissions.create_budget', false));
-    $this->patch(route('weddings.budgets.update', [$joined, $joinedBudget]), ['estimated_amount' => 1])->assertForbidden();
+    $this->patch(route('weddings.budgets.update', [$joined, $joinedBudget]), ['expected_cycle' => '1', 'estimated_amount' => 1])->assertForbidden();
     $this->assertModelExists($ownedBudget);
     expect($joinedBudget->fresh()->estimated_amount)->toBe('200');
 });
@@ -46,14 +46,14 @@ test('Cancelled Wedding follows existing policy with Owner reads allowed and wri
     } else {
         $response->assertForbidden();
     }
-    $this->post(route('weddings.budgets.store', $wedding), [])->assertForbidden();
-    $this->patch(route('weddings.budgets.update', [$wedding, $budget]), [])->assertForbidden();
-    $this->delete(route('weddings.budgets.destroy', [$wedding, $budget]))->assertForbidden();
-    $this->patch(route('weddings.budget-categories.update', [$wedding, $category]), ['name' => 'Forged'])->assertForbidden();
-    $this->delete(route('weddings.budget-categories.destroy', [$wedding, $category]))->assertForbidden();
-    $this->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), [])->assertForbidden();
-    $this->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), [])->assertForbidden();
-    $this->delete(route('weddings.budgets.expenses.destroy', [$wedding, $budget, $expense]))->assertForbidden();
+    $this->post(route('weddings.budgets.store', $wedding), ['expected_cycle' => '1'])->assertForbidden();
+    $this->patch(route('weddings.budgets.update', [$wedding, $budget]), ['expected_cycle' => '1'])->assertForbidden();
+    $this->delete(route('weddings.budgets.destroy', [$wedding, $budget]), ['expected_cycle' => '1'])->assertForbidden();
+    $this->patch(route('weddings.budget-categories.update', [$wedding, $category]), ['expected_cycle' => '1', 'name' => 'Forged'])->assertForbidden();
+    $this->delete(route('weddings.budget-categories.destroy', [$wedding, $category]), ['expected_cycle' => '1'])->assertForbidden();
+    $this->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), ['expected_cycle' => '1'])->assertForbidden();
+    $this->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), ['expected_cycle' => '1'])->assertForbidden();
+    $this->delete(route('weddings.budgets.expenses.destroy', [$wedding, $budget, $expense]), ['expected_cycle' => '1'])->assertForbidden();
     $this->assertModelExists($budget);
     $this->assertModelExists($expense);
 })->with(['owner' => ['owner', true], 'member' => ['member', false]]);
@@ -67,7 +67,7 @@ test('soft deleted Wedding is not reachable through BM bindings or direct Action
     $wedding->delete();
     $this->actingAs($user)->get(route('weddings.budgets.index', $wedding))->assertNotFound();
     $this->get(route('weddings.budgets.show', [$wedding, $budget]))->assertNotFound();
-    $this->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), ['amount' => 1])->assertNotFound();
+    $this->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), ['expected_cycle' => '1', 'amount' => 1])->assertNotFound();
     expect(fn () => app(GetWeddingBudgetSummary::class)->handle($user, $wedding))->toThrow(ModelNotFoundException::class);
     expect(fn () => app(UpdateExpense::class)->handle($user, $expense, ['amount' => 1]))->toThrow(ModelNotFoundException::class);
     $this->assertModelExists($budget);
@@ -89,7 +89,7 @@ test('category names with SQL syntax remain bound data and do not widen uniquene
     $wedding = Wedding::factory()->create();
     WeddingMember::factory()->owner()->for($user)->for($wedding)->create();
     $global = BudgetCategory::factory()->create(['name' => 'Venue']);
-    $this->actingAs($user)->post(route('weddings.budgets.store', $wedding), [
+    $this->actingAs($user)->post(route('weddings.budgets.store', $wedding), ['expected_cycle' => '1',
         'name' => 'Injection fixture', 'estimated_amount' => 100, 'custom_category_name' => "Venue' OR 1=1 --",
     ])->assertSessionHasNoErrors();
     expect($wedding->budgetCategories()->sole()->name)->toBe("Venue' OR 1=1 --");

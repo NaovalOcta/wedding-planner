@@ -67,8 +67,11 @@ export type VendorDraft = {
 export function vendorPayload(
     draft: VendorDraft,
     original?: VendorDraft,
+    expectedCycle = '',
 ): Record<string, string | null> {
-    const result: Record<string, string | null> = {};
+    const result: Record<string, string | null> = {
+        expected_cycle: expectedCycle,
+    };
     for (const key of [
         'vendor_name',
         'booking_status',

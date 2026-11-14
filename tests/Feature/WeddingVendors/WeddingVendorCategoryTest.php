@@ -71,9 +71,9 @@ test('Vendor category selection rejects foreign scope conflicting input and dupl
     [$user, $wedding] = vendorCategoryContext();
     $global = BudgetCategory::factory()->create(['name' => 'Venue']);
     $foreign = BudgetCategory::factory()->custom(Wedding::factory()->create())->create();
-    $this->actingAs($user)->post(route('weddings.vendors.store', $wedding), ['vendor_name' => 'Vendor', 'budget_category_id' => $foreign->id])->assertSessionHasErrors('budget_category_id');
-    $this->post(route('weddings.vendors.store', $wedding), ['vendor_name' => 'Vendor', 'budget_category_id' => $global->id, 'custom_category_name' => 'Both'])->assertSessionHasErrors();
-    $this->post(route('weddings.vendors.store', $wedding), ['vendor_name' => 'Vendor', 'custom_category_name' => 'Venue'])->assertSessionHasErrors('custom_category_name');
+    $this->actingAs($user)->post(route('weddings.vendors.store', $wedding), ['expected_cycle' => '1', 'vendor_name' => 'Vendor', 'budget_category_id' => $foreign->id])->assertSessionHasErrors('budget_category_id');
+    $this->post(route('weddings.vendors.store', $wedding), ['expected_cycle' => '1', 'vendor_name' => 'Vendor', 'budget_category_id' => $global->id, 'custom_category_name' => 'Both'])->assertSessionHasErrors();
+    $this->post(route('weddings.vendors.store', $wedding), ['expected_cycle' => '1', 'vendor_name' => 'Vendor', 'custom_category_name' => 'Venue'])->assertSessionHasErrors('custom_category_name');
     $this->assertDatabaseCount('wedding_vendors', 0);
     $allowed = app(CreateWeddingVendor::class)->handle($user, $wedding, ['vendor_name' => 'Vendor', 'custom_category_name' => 'venue']);
     expect($allowed->budgetCategory->name)->toBe('venue');

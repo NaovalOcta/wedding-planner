@@ -10,6 +10,7 @@ use App\Actions\WeddingVendors\DeleteWeddingVendors;
 use App\Actions\WeddingVendors\ListWeddingVendors;
 use App\Actions\WeddingVendors\ResolveWeddingVendorIndexContext;
 use App\Actions\WeddingVendors\UpdateWeddingVendor;
+use App\Concerns\LocksWeddingCycle;
 use App\Http\Requests\WeddingVendors\BulkDestroyWeddingVendorRequest;
 use App\Http\Requests\WeddingVendors\DestroyWeddingVendorRequest;
 use App\Http\Requests\WeddingVendors\IndexWeddingVendorRequest;
@@ -28,6 +29,8 @@ use Inertia\Response;
 
 class WeddingVendorController extends Controller
 {
+    use LocksWeddingCycle;
+
     public static function identifierPattern(): string
     {
         $maximum = (string) PHP_INT_MAX;
@@ -84,7 +87,7 @@ class WeddingVendorController extends Controller
     public function store(StoreWeddingVendorRequest $request, Wedding $wedding, CreateWeddingVendor $create, ResolveWeddingVendorIndexContext $context): RedirectResponse
     {
         $filters = $context->filters($request, $wedding);
-        $create->handle($request->user(), $wedding, $request->validated());
+        $this->writer($request, $wedding, fn () => $create->handle($request->user(), $wedding, $request->validated()));
 
         return $context->destination($request->user(), $wedding, $filters, created: true);
     }
@@ -92,7 +95,7 @@ class WeddingVendorController extends Controller
     public function update(UpdateWeddingVendorRequest $request, Wedding $wedding, WeddingVendor $weddingVendor, UpdateWeddingVendor $update, ResolveWeddingVendorIndexContext $context): RedirectResponse
     {
         $filters = $context->filters($request, $wedding);
-        $update->handle($request->user(), $weddingVendor, $request->validated());
+        $this->writer($request, $wedding, fn () => $update->handle($request->user(), $weddingVendor, $request->validated()));
 
         return $context->destination($request->user(), $wedding, $filters);
     }
@@ -100,7 +103,7 @@ class WeddingVendorController extends Controller
     public function destroy(DestroyWeddingVendorRequest $request, Wedding $wedding, WeddingVendor $weddingVendor, DeleteWeddingVendor $delete, ResolveWeddingVendorIndexContext $context): RedirectResponse
     {
         $filters = $context->filters($request, $wedding);
-        $delete->handle($request->user(), $weddingVendor, $request->validated());
+        $this->writer($request, $wedding, fn () => $delete->handle($request->user(), $weddingVendor, $request->validated()));
 
         return $context->destination($request->user(), $wedding, $filters);
     }
@@ -108,7 +111,7 @@ class WeddingVendorController extends Controller
     public function bulkDestroy(BulkDestroyWeddingVendorRequest $request, Wedding $wedding, DeleteWeddingVendors $delete, ResolveWeddingVendorIndexContext $context): RedirectResponse
     {
         $filters = $context->filters($request, $wedding);
-        $delete->handle($request->user(), $wedding, $request->validated());
+        $this->writer($request, $wedding, fn (Wedding $locked) => $delete->handle($request->user(), $locked, $request->validated()));
 
         return $context->destination($request->user(), $wedding, $filters);
     }

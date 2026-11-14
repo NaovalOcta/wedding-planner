@@ -2,11 +2,14 @@
 
 namespace App\Http\Requests\Weddings;
 
+use App\Concerns\ExpectsPlanningCycle;
 use Illuminate\Foundation\Http\FormRequest;
 use UnexpectedValueException;
 
 class RedeemWeddingInvitationRequest extends FormRequest
 {
+    use ExpectsPlanningCycle;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -22,7 +25,7 @@ class RedeemWeddingInvitationRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
+        return [...$this->planningCycleRules(),
             'code' => ['required', 'string', 'max:255'],
         ];
     }

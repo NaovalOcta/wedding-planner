@@ -11,7 +11,7 @@ class ResolveNavigationContext
     public function __construct(private ResolveWeddingMembership $resolveWeddingMembership) {}
 
     /**
-     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string}|null
+     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, planningCycleVersion: ?string}|null
      */
     public function handle(Request $request): ?array
     {
@@ -25,7 +25,7 @@ class ResolveNavigationContext
                 return $this->account('unavailable');
             }
 
-            return $this->readyWedding((string) $seed->getRawOriginal('id'));
+            return $this->readyWedding((string) $seed->getRawOriginal('id'), (string) $seed->planning_cycle_version);
         }
         if ($seed === 'invited-projects') {
             return $this->invited();
@@ -61,7 +61,7 @@ class ResolveNavigationContext
             }
         }
 
-        return $this->readyWedding($id);
+        return $this->readyWedding($id, (string) $wedding->planning_cycle_version);
     }
 
     /**
@@ -125,7 +125,7 @@ class ResolveNavigationContext
     }
 
     /**
-     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string}
+     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, planningCycleVersion: ?string}
      */
     private function account(string $state, bool $fallback = true): array
     {
@@ -133,13 +133,14 @@ class ResolveNavigationContext
             'state' => $state, 'origin' => 'account', 'weddingId' => null,
             'dashboardTarget' => null, 'returnTarget' => null, 'checklistTarget' => null,
             'fallbackTarget' => $fallback ? route('dashboard', absolute: false) : null,
+            'planningCycleVersion' => null,
         ];
     }
 
     /**
-     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string}
+     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, planningCycleVersion: ?string}
      */
-    private function readyWedding(string $id): array
+    private function readyWedding(string $id, string $cycle): array
     {
         $target = route('weddings.show', $id, false);
 
@@ -147,11 +148,12 @@ class ResolveNavigationContext
             'state' => 'ready', 'origin' => 'wedding-dashboard', 'weddingId' => $id,
             'dashboardTarget' => $target, 'returnTarget' => $target, 'fallbackTarget' => null,
             'checklistTarget' => route('weddings.checklists.index', $id, false),
+            'planningCycleVersion' => $cycle,
         ];
     }
 
     /**
-     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string}
+     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, planningCycleVersion: ?string}
      */
     private function invited(): array
     {
@@ -160,6 +162,7 @@ class ResolveNavigationContext
         return [
             'state' => 'ready', 'origin' => 'invited-projects', 'weddingId' => null,
             'dashboardTarget' => null, 'returnTarget' => $target, 'fallbackTarget' => $target, 'checklistTarget' => null,
+            'planningCycleVersion' => null,
         ];
     }
 }

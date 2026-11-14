@@ -126,7 +126,7 @@ test('create returns to the first Index page with validated query metadata outsi
     BudgetCategory::factory()->create(['name' => 'Venue']);
 
     $this->actingAs($user)->withHeader('X-WV-Index-Query', 'q=Needle&priority=high&per_page=30&page=9')
-        ->post(route('weddings.vendors.store', $wedding), ['vendor_name' => 'Outside filter'])
+        ->post(route('weddings.vendors.store', $wedding), ['expected_cycle' => '1', 'vendor_name' => 'Outside filter'])
         ->assertSessionHasNoErrors()->assertRedirect(route('weddings.vendors.index', [
             'wedding' => $wedding, 'q' => 'Needle', 'priority' => 'high', 'per_page' => 30,
         ]));
@@ -139,7 +139,7 @@ test('structurally untrusted return metadata falls back without rejecting a vali
     $vendor = WeddingVendor::factory()->for($wedding)->create();
 
     $this->actingAs($user)->withHeader('X-WV-Index-Query', $header)
-        ->patch(route('weddings.vendors.update', [$wedding, $vendor]), ['notes' => 'Saved'])
+        ->patch(route('weddings.vendors.update', [$wedding, $vendor]), ['expected_cycle' => '1', 'notes' => 'Saved'])
         ->assertSessionHasNoErrors()->assertRedirect(route('weddings.vendors.index', $wedding));
 
     expect($vendor->fresh()->notes)->toBe('Saved');
@@ -152,9 +152,9 @@ test('update preserves a valid page and delete clamps a disappearing last page',
     $vendor = $vendors->first();
 
     $this->actingAs($user)->withHeader('X-WV-Index-Query', 'page=2')
-        ->patch(route('weddings.vendors.update', [$wedding, $vendor]), ['notes' => 'Updated'])
+        ->patch(route('weddings.vendors.update', [$wedding, $vendor]), ['expected_cycle' => '1', 'notes' => 'Updated'])
         ->assertRedirect(route('weddings.vendors.index', ['wedding' => $wedding, 'page' => 2]));
-    $this->delete(route('weddings.vendors.destroy', [$wedding, $vendor]), ['confirmed' => true])
+    $this->delete(route('weddings.vendors.destroy', [$wedding, $vendor]), ['expected_cycle' => '1', 'confirmed' => true])
         ->assertRedirect(route('weddings.vendors.index', $wedding));
 
     $this->assertModelMissing($vendor);
@@ -188,10 +188,10 @@ test('supported signed identifiers round trip exactly and unsigned overflow cann
                 ->where('weddingId', $maximum)->where('filters.budget_category_id', $maximum)
                 ->where('defaults.budget_category_id', $maximum)->where('availableCategories.0.id', $maximum)
                 ->where('vendors.data.0.budget_category.id', $maximum));
-        $this->post(route('weddings.vendors.store', $overflow), ['vendor_name' => 'Must not alias', 'budget_category_id' => $maximum])->assertNotFound();
+        $this->post(route('weddings.vendors.store', $overflow), ['expected_cycle' => '1', 'vendor_name' => 'Must not alias', 'budget_category_id' => $maximum])->assertNotFound();
         $this->assertDatabaseCount('wedding_vendors', 1);
-        $this->patch(route('weddings.vendors.update', [$overflow, $vendor]), ['notes' => 'Must not alias'])->assertNotFound();
-        $this->delete(route('weddings.vendors.destroy', [$overflow, $vendor]), ['confirmed' => true])->assertNotFound();
+        $this->patch(route('weddings.vendors.update', [$overflow, $vendor]), ['expected_cycle' => '1', 'notes' => 'Must not alias'])->assertNotFound();
+        $this->delete(route('weddings.vendors.destroy', [$overflow, $vendor]), ['expected_cycle' => '1', 'confirmed' => true])->assertNotFound();
 
         $maximumVendor = WeddingVendor::factory()->for($wedding)->for($category)->create(['id' => $maximum, 'vendor_name' => 'Maximum boundary vendor']);
         DB::table('wedding_vendors')->insert([...$maximumVendor->getAttributes(), 'id' => $overflow, 'vendor_name' => 'Overflow boundary vendor']);
@@ -199,13 +199,13 @@ test('supported signed identifiers round trip exactly and unsigned overflow cann
             ->assertInertia(fn (Assert $page) => $page->component('wedding-vendors/index')->where('vendors.data.0.id', $maximum));
         $this->get(route('weddings.vendors.show', [$maximum, $maximum]))->assertRedirect(route('weddings.vendors.index', $maximum));
         $this->get(route('weddings.vendors.show', [$maximum, $overflow]))->assertNotFound();
-        $this->patch(route('weddings.vendors.update', [$maximum, $overflow]), ['notes' => 'Must not alias'])->assertNotFound();
-        $this->delete(route('weddings.vendors.destroy', [$maximum, $overflow]), ['confirmed' => true])->assertNotFound();
+        $this->patch(route('weddings.vendors.update', [$maximum, $overflow]), ['expected_cycle' => '1', 'notes' => 'Must not alias'])->assertNotFound();
+        $this->delete(route('weddings.vendors.destroy', [$maximum, $overflow]), ['expected_cycle' => '1', 'confirmed' => true])->assertNotFound();
         $this->assertDatabaseHas('wedding_vendors', ['id' => $maximum, 'notes' => null]);
         $this->get(route('weddings.vendors.index', ['wedding' => $maximum, 'q' => 'Overflow boundary']))->assertNotFound();
-        $this->deleteJson(route('weddings.vendors.bulk-destroy', $maximum), ['ids' => [$maximum, $overflow], 'confirmed' => true])
+        $this->deleteJson(route('weddings.vendors.bulk-destroy', $maximum), ['expected_cycle' => '1', 'ids' => [$maximum, $overflow], 'confirmed' => true])
             ->assertUnprocessable()->assertJsonValidationErrors('ids.1');
-        $this->deleteJson(route('weddings.vendors.bulk-destroy', $maximum), ['ids' => [$maximum], 'confirmed' => true])
+        $this->deleteJson(route('weddings.vendors.bulk-destroy', $maximum), ['expected_cycle' => '1', 'ids' => [$maximum], 'confirmed' => true])
             ->assertRedirect(route('weddings.vendors.index', $maximum));
         $this->assertDatabaseMissing('wedding_vendors', ['id' => $maximum]);
         $this->assertDatabaseHas('wedding_vendors', ['id' => $overflow]);

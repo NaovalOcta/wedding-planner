@@ -7,8 +7,7 @@ use App\Actions\Guests\ManageGuestModeration;
 use App\Actions\Guests\ProcessGuestRemovalDelivery;
 use App\Actions\Guests\ReconfirmGuestRsvp;
 use App\Actions\Guests\SubmitGuestRsvp;
-use App\Actions\Guests\UpdateGuestCapacity;
-use App\Actions\Guests\UpdateGuestRsvpDeadline;
+use App\Actions\Guests\UpdateGuestRsvpSettings;
 use App\Actions\Guests\VerifyGuestPhone;
 use App\Actions\Weddings\UpdateWedding;
 use App\Models\Guest;
@@ -41,7 +40,7 @@ DB::connection()->beforeExecuting(function (string $sql): void {
 });
 try {
     match ($argv[1]) {
-        'settings' => app(UpdateGuestCapacity::class)->handle(User::findOrFail($data['owner']), $wedding, $data['settings']),
+        'settings' => app(UpdateGuestRsvpSettings::class)->handle(User::findOrFail($data['owner']), $wedding, $data['settings']),
         'moderate' => app(ManageGuestModeration::class)->handle(User::findOrFail($data['owner']), $wedding, Guest::findOrFail($data['guest']), $data['moderation'], $data['reason'] ?? null),
         'reconfirm' => app(ReconfirmGuestRsvp::class)->handle($wedding, $data['token'], $data['challenge'], $data['proof'], 'guest-session', $data['operation'], $data['input']),
         'delivery' => app(ProcessGuestRemovalDelivery::class)->handle($data['intent']),
@@ -56,7 +55,12 @@ try {
         'verify' => app(VerifyGuestPhone::class)->handle($wedding, $data['token'], $data['challenge'], 'guest-session', 'initial', '012345'),
         'rotate' => app(ManageGuestInvitation::class)->handle(User::query()->findOrFail($data['owner']), $wedding, 'regenerate', 1),
         'date' => app(UpdateWedding::class)->handle(User::query()->findOrFail($data['owner']), $wedding, $data['dates']),
-        'offset' => app(UpdateGuestRsvpDeadline::class)->handle(User::query()->findOrFail($data['owner']), $wedding, 365),
+        'offset' => app(UpdateGuestRsvpSettings::class)->handle(User::query()->findOrFail($data['owner']), $wedding, [
+            'max_pax_per_rsvp' => $wedding->rsvp_max_pax,
+            'capacity' => $wedding->rsvp_capacity_enabled ? (int) $wedding->rsvp_capacity : 0,
+            'rsvp_deadline_days_before' => 365,
+            'expected_cycle' => $wedding->planning_cycle_version,
+        ]),
         'cleanup' => DB::transaction(function () use ($data): void {
             $owner = User::query()->lockForUpdate()->findOrFail($data['owner']);
             $owner->forceFill(['account_status' => 'deactivated', 'deactivated_at' => now('UTC')->subDays(31)])->saveOrFail();

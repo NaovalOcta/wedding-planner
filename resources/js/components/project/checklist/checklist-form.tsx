@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import type { DrawerControls } from '@/hooks/use-drawer-form';
 import type { ChecklistTaskState } from '@/components/project/checklist/context';
 import type { ChecklistRead } from '@/types/project/checklist';
+import { usePlanningCycleVersion } from '@/lib/planning-cycle';
 
 type ChecklistFormProps = {
     close: () => void;
@@ -18,7 +19,9 @@ export default function ChecklistForm({
     ctm,
     checklist,
 }: ChecklistFormProps) {
+    const expectedCycle = usePlanningCycleVersion();
     const [initial] = useState(() => ({
+        expected_cycle: expectedCycle,
         title: checklist?.title ?? '',
         description: checklist?.description ?? '',
     }));

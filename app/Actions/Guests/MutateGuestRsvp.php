@@ -104,6 +104,9 @@ class MutateGuestRsvp
                 }
                 $this->eligibility->invitation($wedding, $invitation, $now);
                 if ($purpose === 'reconfirm') {
+                    if ($this->capacity->reservedContribution($wedding, $guest->id, $now) < 1) {
+                        throw ValidationException::withMessages(['reconfirmation' => 'Reconfirmation authority is unavailable or expired.']);
+                    }
                     app(GuestReconfirmationGrant::class)->validate($wedding, $guest, $now);
                 } else {
                     $this->eligibility->ordinary($wedding, $now);
@@ -154,6 +157,7 @@ class MutateGuestRsvp
                 if ($purpose === 'reconfirm') {
                     $guest->requires_reconfirmation = false;
                     $guest->reconfirmation_consumed_at = $acceptedAt;
+                    $guest->reconfirmation_reserved_pax = null;
                     if (! $guest->save()) {
                         throw new \RuntimeException('Reconfirmation could not be saved.');
                     }

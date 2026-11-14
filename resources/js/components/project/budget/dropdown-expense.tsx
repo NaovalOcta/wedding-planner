@@ -11,6 +11,7 @@ import { useRef, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import { destroy } from '@/actions/App/Http/Controllers/ExpenseController';
 import { displayDate, formatMoney } from '@/lib/budget';
+import { usePlanningCycleVersion } from '@/lib/planning-cycle';
 import type { ExpenseEntry } from '@/hooks/use-budget-expenses';
 
 interface DropdownExpenseProps {
@@ -32,6 +33,7 @@ export default function DropdownExpense({
 }: DropdownExpenseProps) {
     const { open } = useDrawerForm();
     const { weddingId } = usePage<BudgetPageProps>().props;
+    const expectedCycle = usePlanningCycleVersion();
     const [error, setError] = useState('');
     const deleting = useRef(false);
     const payments =
@@ -66,6 +68,7 @@ export default function DropdownExpense({
             {
                 preserveState: true,
                 preserveScroll: true,
+                data: { expected_cycle: expectedCycle },
                 onError: (errors) => setError(Object.values(errors).join(' ')),
                 onFinish: () => {
                     deleting.current = false;

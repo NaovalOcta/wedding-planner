@@ -17,6 +17,7 @@ import {
     type TaskRead,
 } from '@/types/project/task';
 import { statusLabel } from '@/lib/checklist-task';
+import { usePlanningCycleVersion } from '@/lib/planning-cycle';
 
 type TaskFormProps = {
     close: () => void;
@@ -32,7 +33,9 @@ export default function TaskForm({
     task,
     checklistId,
 }: TaskFormProps) {
+    const expectedCycle = usePlanningCycleVersion();
     const [initial] = useState(() => ({
+        expected_cycle: expectedCycle,
         title: task?.title ?? '',
         description: task?.description ?? '',
         status: task ? task.status : 'todo',

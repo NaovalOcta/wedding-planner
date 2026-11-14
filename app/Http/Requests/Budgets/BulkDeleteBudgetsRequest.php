@@ -3,12 +3,14 @@
 namespace App\Http\Requests\Budgets;
 
 use App\Concerns\BudgetBulkDeletionRules;
+use App\Concerns\ExpectsPlanningCycle;
 use App\Models\Wedding;
 use Illuminate\Foundation\Http\FormRequest;
 
 class BulkDeleteBudgetsRequest extends FormRequest
 {
     use BudgetBulkDeletionRules;
+    use ExpectsPlanningCycle;
 
     public function authorize(): bool
     {
@@ -20,6 +22,6 @@ class BulkDeleteBudgetsRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return $this->bulkDeletionRules();
+        return [...$this->planningCycleRules(), ...$this->bulkDeletionRules()];
     }
 }

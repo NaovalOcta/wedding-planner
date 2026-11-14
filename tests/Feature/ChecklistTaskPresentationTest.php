@@ -179,7 +179,7 @@ test('task reassignment refreshes both derived parents on the next read', functi
     $old = Checklist::factory()->for($wedding)->create();
     $new = Checklist::factory()->for($wedding)->create();
     $task = Task::factory()->grouped($old)->create(['status' => 'completed']);
-    $this->actingAs($user)->patch(route('weddings.tasks.update', [$wedding, $task]), ['checklist_id' => (string) $new->id])->assertSessionHasNoErrors();
+    $this->actingAs($user)->patch(route('weddings.tasks.update', [$wedding, $task]), ['expected_cycle' => '1', 'checklist_id' => (string) $new->id])->assertSessionHasNoErrors();
     $this->getJson(route('weddings.checklists.show', [$wedding, $old]))->assertJsonPath('checklist.tasks_count', 0)->assertJsonPath('checklist.summary.status', 'todo');
     $this->getJson(route('weddings.checklists.show', [$wedding, $new]))->assertJsonPath('checklist.tasks_count', 1)->assertJsonPath('checklist.summary.status', 'completed');
 });

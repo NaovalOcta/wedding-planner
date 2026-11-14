@@ -63,7 +63,7 @@ trait WeddingVendorValidationRules
                     $fail(__('Explicit confirmation is required.'));
                 }
             }],
-            ...array_fill_keys(array_diff(array_keys($input), ['ids', 'confirmed']), ['missing']),
+            ...array_fill_keys(array_diff(array_keys($input), ['ids', 'confirmed', 'expected_cycle']), ['missing']),
         ];
     }
 

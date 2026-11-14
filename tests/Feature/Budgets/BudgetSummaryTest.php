@@ -74,23 +74,23 @@ test('summary preserves used categories and refreshes after explicit Budget dele
     [$user, $wedding] = summaryOwnerContext();
     $category = BudgetCategory::factory()->custom($wedding)->create();
     $budget = Budget::factory()->for($wedding)->for($category)->create(['estimated_amount' => 100]);
-    $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), [
+    $this->actingAs($user)->post(route('weddings.budgets.expenses.store', [$wedding, $budget]), ['expected_cycle' => '1',
         'paid_amount' => '0', 'vendor_name' => 'Vendor', 'amount' => 80, 'expense_date' => '2027-01-15', 'description' => 'Service invoice',
     ])->assertSessionHasNoErrors();
     $expense = $budget->expenses()->sole();
     expect(app(GetWeddingBudgetSummary::class)->handle($user, $wedding)['total_expense'])->toBe('80');
-    $this->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), ['amount' => 150])->assertSessionHasNoErrors();
+    $this->patch(route('weddings.budgets.expenses.update', [$wedding, $budget, $expense]), ['expected_cycle' => '1', 'amount' => 150])->assertSessionHasNoErrors();
     expect(app(GetWeddingBudgetSummary::class)->handle($user, $wedding)['remaining_budget'])->toBe('-50');
-    $this->delete(route('weddings.budgets.expenses.destroy', [$wedding, $budget, $expense]))->assertSessionHasNoErrors();
+    $this->delete(route('weddings.budgets.expenses.destroy', [$wedding, $budget, $expense]), ['expected_cycle' => '1'])->assertSessionHasNoErrors();
     expect(app(GetWeddingBudgetSummary::class)->handle($user, $wedding)['total_expense'])->toBe('0');
-    $this->patch(route('weddings.budgets.update', [$wedding, $budget]), ['estimated_amount' => 200])->assertSessionHasNoErrors();
+    $this->patch(route('weddings.budgets.update', [$wedding, $budget]), ['expected_cycle' => '1', 'estimated_amount' => 200])->assertSessionHasNoErrors();
     expect(app(GetWeddingBudgetSummary::class)->handle($user, $wedding)['remaining_budget'])->toBe('200');
     Expense::factory()->for($budget)->create(['amount' => 100]);
-    $this->delete(route('weddings.budget-categories.destroy', [$wedding, $category]))->assertSessionHasErrors('budget_category');
+    $this->delete(route('weddings.budget-categories.destroy', [$wedding, $category]), ['expected_cycle' => '1'])->assertSessionHasErrors('budget_category');
     expect(app(GetWeddingBudgetSummary::class)->handle($user, $wedding)['remaining_budget'])->toBe('100');
     $this->assertModelExists($budget);
-    $this->delete(route('weddings.budgets.destroy', [$wedding, $budget]))->assertSessionHasNoErrors();
-    $this->delete(route('weddings.budget-categories.destroy', [$wedding, $category]))->assertSessionHasNoErrors();
+    $this->delete(route('weddings.budgets.destroy', [$wedding, $budget]), ['expected_cycle' => '1'])->assertSessionHasNoErrors();
+    $this->delete(route('weddings.budget-categories.destroy', [$wedding, $category]), ['expected_cycle' => '1'])->assertSessionHasNoErrors();
     expect(app(GetWeddingBudgetSummary::class)->handle($user, $wedding)['remaining_budget'])->toBe('0');
     $this->assertModelMissing($budget);
 });
@@ -148,9 +148,9 @@ test('Wedding payment summary stays authoritative through unknown completion and
     expect($summary['remaining_payment'])->toBeNull();
     expect($summary['payment_progress_percentage'])->toBeNull();
     $this->actingAs($user)->getJson(route('weddings.budgets.show', [$wedding, $first]))->assertJsonPath('budget.payment_data_complete', false);
-    $this->patch(route('weddings.budgets.expenses.update', [$wedding, $first, $unknown]), ['paid_amount' => '0'])->assertSessionHasNoErrors();
+    $this->patch(route('weddings.budgets.expenses.update', [$wedding, $first, $unknown]), ['expected_cycle' => '1', 'paid_amount' => '0'])->assertSessionHasNoErrors();
     expect($get->handle($user, $wedding)['payment_progress_percentage'])->toBe('46.67');
-    $this->delete(route('weddings.budgets.bulk-destroy', $wedding), ['budget_ids' => [(string) $first->id]])->assertSessionHasNoErrors();
+    $this->delete(route('weddings.budgets.bulk-destroy', $wedding), ['expected_cycle' => '1', 'budget_ids' => [(string) $first->id]])->assertSessionHasNoErrors();
     expect($get->handle($user, $wedding)['total_paid_amount'])->toBe('0');
     expect($get->handle($user, $wedding)['total_expense'])->toBe('500');
 });

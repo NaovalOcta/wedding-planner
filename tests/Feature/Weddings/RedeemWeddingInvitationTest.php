@@ -26,7 +26,7 @@ test('creates one member membership and consumes a valid invitation for its elig
     [$target, $wedding, $invitation, $token] = redeemableInvitation();
 
     $this->actingAs($target)
-        ->post(route('wedding-invitations.redeem'), ['code' => $token])
+        ->post(route('wedding-invitations.redeem'), ['code' => $token, 'expected_cycle' => '1'])
         ->assertRedirect(route('dashboard'));
 
     $this->assertDatabaseHas('wedding_members', [
@@ -45,7 +45,7 @@ test('rejects an invitation token presented by a different authenticated user', 
 
     $this->actingAs($otherUser)
         ->from(route('dashboard'))
-        ->post(route('wedding-invitations.redeem'), ['code' => $token])
+        ->post(route('wedding-invitations.redeem'), ['code' => $token, 'expected_cycle' => '1'])
         ->assertRedirect(route('dashboard'))
         ->assertSessionHasErrors('code');
 
@@ -66,7 +66,7 @@ test('rejects invalid and unavailable invitation tokens without changing members
 
         $this->actingAs($target)
             ->from(route('dashboard'))
-            ->post(route('wedding-invitations.redeem'), ['code' => $case['token'] ?? $validToken])
+            ->post(route('wedding-invitations.redeem'), ['code' => $case['token'] ?? $validToken, 'expected_cycle' => '1'])
             ->assertRedirect(route('dashboard'))
             ->assertSessionHasErrors('code');
 
@@ -82,7 +82,7 @@ test('rejects a currently ineligible invitation target and preserves the invitat
 
     $this->actingAs($target)
         ->from(route('dashboard'))
-        ->post(route('wedding-invitations.redeem'), ['code' => $token])
+        ->post(route('wedding-invitations.redeem'), ['code' => $token, 'expected_cycle' => '1'])
         ->assertRedirect(route('verification.notice'));
 
     expect(WeddingMember::query()->where('wedding_id', $wedding->id)->count())->toBe(0);
@@ -93,7 +93,7 @@ test('rechecks invitation eligibility inside redemption after the invitation rou
     [$target, $wedding, $invitation, $token] = redeemableInvitation();
     $target->forceFill(['email_verified_at' => null])->save();
 
-    expect(fn () => app(RedeemWeddingInvitation::class)->handle($target, $token))
+    expect(fn () => app(RedeemWeddingInvitation::class)->handle($target, $token, '1'))
         ->toThrow(ValidationException::class);
 
     expect(WeddingMember::query()->where('wedding_id', $wedding->id)->count())->toBe(0);
@@ -106,7 +106,7 @@ test('rejects an existing membership and replayed invitation redemption', functi
 
     $this->actingAs($target)
         ->from(route('dashboard'))
-        ->post(route('wedding-invitations.redeem'), ['code' => $token])
+        ->post(route('wedding-invitations.redeem'), ['code' => $token, 'expected_cycle' => '1'])
         ->assertRedirect(route('dashboard'))
         ->assertSessionHasErrors('code');
 
@@ -114,6 +114,6 @@ test('rejects an existing membership and replayed invitation redemption', functi
 });
 
 test('redirects guests away from invitation redemption', function () {
-    $this->post(route('wedding-invitations.redeem'), ['code' => 'token'])
+    $this->post(route('wedding-invitations.redeem'), ['code' => 'token', 'expected_cycle' => '1'])
         ->assertRedirect(route('login.owner'));
 });

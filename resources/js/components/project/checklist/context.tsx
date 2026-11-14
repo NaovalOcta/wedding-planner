@@ -20,6 +20,7 @@ import {
     queryRecords,
     registerAuthoritativeHistoryTargets,
 } from '@/lib/checklist-task';
+import { usePlanningCycleVersion } from '@/lib/planning-cycle';
 
 type Children = {
     wedding_id: string;
@@ -28,6 +29,7 @@ type Children = {
     checklist: ChecklistRead;
 };
 function useChecklistTaskState(page: ChecklistTaskPage) {
+    const expectedCycle = usePlanningCycleVersion();
     const [, redraw] = useState(0);
     const [reads] = useState(
         () => new ChildReads<Children>(() => redraw((v) => v + 1)),
@@ -193,7 +195,9 @@ function useChecklistTaskState(page: ChecklistTaskPage) {
                     ? page.urls.bulkDeleteChecklists
                     : page.urls.bulkDeleteTasks),
             {
-                data: url ? {} : { ids },
+                data: url
+                    ? { expected_cycle: expectedCycle }
+                    : { ids, expected_cycle: expectedCycle },
                 headers: { 'X-CTM-Origin': origin },
                 preserveScroll: true,
                 onSuccess: (result) => {

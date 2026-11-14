@@ -2,12 +2,14 @@
 
 namespace App\Http\Requests\WeddingVendors;
 
+use App\Concerns\ExpectsPlanningCycle;
 use App\Concerns\WeddingVendorValidationRules;
 use App\Models\Wedding;
 use Illuminate\Foundation\Http\FormRequest;
 
 class BulkDestroyWeddingVendorRequest extends FormRequest
 {
+    use ExpectsPlanningCycle;
     use WeddingVendorValidationRules;
 
     public function authorize(): bool
@@ -38,6 +40,6 @@ class BulkDestroyWeddingVendorRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return $this->vendorBulkDeletionRules($this->validationData());
+        return [...$this->planningCycleRules(), ...$this->vendorBulkDeletionRules($this->validationData())];
     }
 }

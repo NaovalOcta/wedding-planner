@@ -14,9 +14,9 @@ class RedeemWeddingInvitation
     /**
      * Redeem an invitation for its authenticated target and create the membership atomically.
      */
-    public function handle(User $user, string $token): WeddingInvitation
+    public function handle(User $user, string $token, string $expectedCycle): WeddingInvitation
     {
-        return DB::transaction(function () use ($user, $token): WeddingInvitation {
+        return DB::transaction(function () use ($user, $token, $expectedCycle): WeddingInvitation {
             $resolvedInvitation = WeddingInvitation::query()
                 ->where('code_hash', hash('sha256', $token))
                 ->where('invited_user_id', $user->id)
@@ -26,22 +26,24 @@ class RedeemWeddingInvitation
                 throw $this->invalidInvitation();
             }
 
-            Wedding::query()->lockForUpdate()->findOrFail($resolvedInvitation->wedding_id);
-            $invitation = WeddingInvitation::query()->lockForUpdate()->findOrFail($resolvedInvitation->id);
+            $invitedUser = User::query()->lockForUpdate()->findOrFail($user->id);
+            if (! $invitedUser->isEligibleForWeddingInvitation()) {
+                throw $this->invalidInvitation();
+            }
+
+            $wedding = Wedding::query()->lockForUpdate()->findOrFail($resolvedInvitation->wedding_id);
+
+            $invitation = WeddingInvitation::query()->where('wedding_id', $wedding->id)->lockForUpdate()->findOrFail($resolvedInvitation->id);
 
             if (! $invitation->isUsable()) {
                 throw $this->invalidInvitation();
             }
 
-            $invitedUser = User::query()->lockForUpdate()->findOrFail($user->id);
-
-            if (! $invitedUser->isEligibleForWeddingInvitation()) {
-                throw $this->invalidInvitation();
-            }
+            app(RequireCurrentWeddingCycle::class)->handle($wedding, $expectedCycle);
 
             if (WeddingMember::query()
                 ->where('user_id', $invitedUser->id)
-                ->where('wedding_id', $invitation->wedding_id)
+                ->where('wedding_id', $wedding->id)
                 ->lockForUpdate()
                 ->exists()) {
                 throw $this->invalidInvitation();
@@ -49,7 +51,7 @@ class RedeemWeddingInvitation
 
             WeddingMember::query()->create([
                 'user_id' => $invitedUser->id,
-                'wedding_id' => $invitation->wedding_id,
+                'wedding_id' => $wedding->id,
                 'role' => 'member',
             ]);
 

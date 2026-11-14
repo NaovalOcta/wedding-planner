@@ -24,7 +24,7 @@ function taskContext(string $role = 'owner'): array
 
 function taskInput(array $overrides = []): array
 {
-    return array_replace(['title' => 'Pilih katering', 'description' => 'Menu akad', 'due_date' => '2020-01-01', 'status' => 'todo', 'priority' => 'medium'], $overrides);
+    return array_replace(['expected_cycle' => '1', 'title' => 'Pilih katering', 'description' => 'Menu akad', 'due_date' => '2020-01-01', 'status' => 'todo', 'priority' => 'medium'], $overrides);
 }
 
 test('owner and member read only target wedding tasks and checklist choices', function (string $role) {
@@ -61,11 +61,11 @@ test('task partial edits preserve omitted fields and explicit null removes group
     $checklist = Checklist::factory()->for($wedding)->create();
     $other = Checklist::factory()->for($wedding)->create();
     $task = Task::factory()->grouped($checklist)->create(['description' => 'Keep', 'priority' => 'high']);
-    $this->actingAs($user)->patch(route('weddings.tasks.update', [$wedding, $task]), ['title' => 'Edited'])->assertSessionHasNoErrors();
+    $this->actingAs($user)->patch(route('weddings.tasks.update', [$wedding, $task]), ['expected_cycle' => '1', 'title' => 'Edited'])->assertSessionHasNoErrors();
     $this->assertDatabaseHas('tasks', ['id' => $task->id, 'title' => 'Edited', 'description' => 'Keep', 'checklist_id' => $checklist->id, 'priority' => 'high']);
-    $this->patch(route('weddings.tasks.update', [$wedding, $task]), ['checklist_id' => $other->id])->assertSessionHasNoErrors();
+    $this->patch(route('weddings.tasks.update', [$wedding, $task]), ['expected_cycle' => '1', 'checklist_id' => $other->id])->assertSessionHasNoErrors();
     $this->assertDatabaseHas('tasks', ['id' => $task->id, 'checklist_id' => $other->id]);
-    $this->patch(route('weddings.tasks.update', [$wedding, $task]), ['checklist_id' => null, 'description' => null])->assertRedirect(route('weddings.tasks.show', [$wedding, $task]));
+    $this->patch(route('weddings.tasks.update', [$wedding, $task]), ['expected_cycle' => '1', 'checklist_id' => null, 'description' => null])->assertRedirect(route('weddings.tasks.show', [$wedding, $task]));
     $this->assertDatabaseHas('tasks', ['id' => $task->id, 'checklist_id' => null, 'description' => null, 'wedding_id' => $wedding->id]);
     $this->assertModelExists($checklist);
 });
@@ -76,12 +76,12 @@ test('task deletion preserves checklist sibling and standalone tasks', function 
     $task = Task::factory()->grouped($checklist)->create();
     $sibling = Task::factory()->grouped($checklist)->create();
     $standalone = Task::factory()->for($wedding)->create();
-    $this->actingAs($user)->delete(route('weddings.tasks.destroy', [$wedding, $task]))->assertRedirect(route('weddings.tasks.index', $wedding));
+    $this->actingAs($user)->delete(route('weddings.tasks.destroy', [$wedding, $task]), ['expected_cycle' => '1'])->assertRedirect(route('weddings.tasks.index', $wedding));
     $this->assertModelMissing($task);
     $this->assertModelExists($checklist);
     $this->assertModelExists($sibling);
     $this->assertModelExists($standalone);
-    $this->delete(route('weddings.tasks.destroy', [$wedding, $standalone]))->assertRedirect(route('weddings.tasks.index', $wedding));
+    $this->delete(route('weddings.tasks.destroy', [$wedding, $standalone]), ['expected_cycle' => '1'])->assertRedirect(route('weddings.tasks.index', $wedding));
     $this->assertModelMissing($standalone);
 });
 
@@ -90,8 +90,8 @@ test('member task mutations are forbidden without changing persisted state', fun
     $task = Task::factory()->for($wedding)->create();
     $original = $task->fresh()->getAttributes();
     $this->actingAs($user)->post(route('weddings.tasks.store', $wedding), taskInput())->assertForbidden();
-    $this->patch(route('weddings.tasks.update', [$wedding, $task]), ['status' => 'completed', 'priority' => 'high'])->assertForbidden();
-    $this->delete(route('weddings.tasks.destroy', [$wedding, $task]))->assertForbidden();
+    $this->patch(route('weddings.tasks.update', [$wedding, $task]), ['expected_cycle' => '1', 'status' => 'completed', 'priority' => 'high'])->assertForbidden();
+    $this->delete(route('weddings.tasks.destroy', [$wedding, $task]), ['expected_cycle' => '1'])->assertForbidden();
     expect($task->fresh()->getAttributes())->toBe($original);
     expect($wedding->tasks()->count())->toBe(1);
 });
@@ -102,13 +102,13 @@ test('unrelated and cross wedding task requests cannot expose or mutate children
     $this->actingAs($user)->get(route('weddings.tasks.index', $foreign->wedding))->assertForbidden();
     $this->get(route('weddings.tasks.show', [$foreign->wedding, $foreign]))->assertForbidden();
     $this->post(route('weddings.tasks.store', $foreign->wedding), taskInput())->assertForbidden();
-    $this->patch(route('weddings.tasks.update', [$foreign->wedding, $foreign]), ['title' => 'Forged'])->assertForbidden();
-    $this->delete(route('weddings.tasks.destroy', [$foreign->wedding, $foreign]))->assertForbidden();
+    $this->patch(route('weddings.tasks.update', [$foreign->wedding, $foreign]), ['expected_cycle' => '1', 'title' => 'Forged'])->assertForbidden();
+    $this->delete(route('weddings.tasks.destroy', [$foreign->wedding, $foreign]), ['expected_cycle' => '1'])->assertForbidden();
     $this->get(route('weddings.tasks.show', [$wedding, $foreign]))->assertNotFound();
-    $this->patch(route('weddings.tasks.update', [$wedding, $foreign]), ['title' => 'Forged'])->assertNotFound();
-    $this->delete(route('weddings.tasks.destroy', [$wedding, $foreign]))->assertNotFound();
+    $this->patch(route('weddings.tasks.update', [$wedding, $foreign]), ['expected_cycle' => '1', 'title' => 'Forged'])->assertNotFound();
+    $this->delete(route('weddings.tasks.destroy', [$wedding, $foreign]), ['expected_cycle' => '1'])->assertNotFound();
     $this->get(route('weddings.tasks.show', [$wedding, 999999]))->assertNotFound();
-    $this->patch(route('weddings.tasks.update', [$wedding, 999999]), ['title' => 'Edited'])->assertNotFound();
+    $this->patch(route('weddings.tasks.update', [$wedding, 999999]), ['expected_cycle' => '1', 'title' => 'Edited'])->assertNotFound();
     $this->assertModelExists($foreign);
 });
 
@@ -118,7 +118,7 @@ test('foreign and missing checklist assignments fail on create and update', func
     $task = Task::factory()->for($wedding)->create();
     $id = $missing ? 999999 : $foreign->id;
     $this->actingAs($user)->post(route('weddings.tasks.store', $wedding), taskInput(['checklist_id' => $id]))->assertSessionHasErrors('checklist_id');
-    $this->patch(route('weddings.tasks.update', [$wedding, $task]), ['checklist_id' => $id])->assertSessionHasErrors('checklist_id');
+    $this->patch(route('weddings.tasks.update', [$wedding, $task]), ['expected_cycle' => '1', 'checklist_id' => $id])->assertSessionHasErrors('checklist_id');
     $this->assertDatabaseHas('tasks', ['id' => $task->id, 'checklist_id' => null]);
     expect($wedding->tasks()->count())->toBe(1);
 })->with([false, true]);
@@ -128,7 +128,7 @@ test('invalid task input is rejected on create and partial update', function (st
     $task = Task::factory()->for($wedding)->create();
     $original = $task->fresh()->getAttributes();
     $this->actingAs($user)->post(route('weddings.tasks.store', $wedding), taskInput([$field => $value]))->assertSessionHasErrors($field);
-    $this->patch(route('weddings.tasks.update', [$wedding, $task]), [$field => $value])->assertSessionHasErrors($field);
+    $this->patch(route('weddings.tasks.update', [$wedding, $task]), ['expected_cycle' => '1', $field => $value])->assertSessionHasErrors($field);
     expect($task->fresh()->getAttributes())->toBe($original);
     expect($wedding->tasks()->count())->toBe(1);
 })->with([
@@ -141,7 +141,7 @@ test('invalid task input is rejected on create and partial update', function (st
 
 test('task create requires title date status and priority', function () {
     [$user, $wedding] = taskContext();
-    $this->actingAs($user)->post(route('weddings.tasks.store', $wedding), [])->assertSessionHasErrors(['title', 'due_date', 'status', 'priority']);
+    $this->actingAs($user)->post(route('weddings.tasks.store', $wedding), ['expected_cycle' => '1'])->assertSessionHasErrors(['title', 'due_date', 'status', 'priority']);
     expect($wedding->tasks()->count())->toBe(0);
 });
 
@@ -183,8 +183,8 @@ test('task routes enforce cancelled and deleted parent access', function (string
     }
     $responses = [
         $this->post(route('weddings.tasks.store', $wedding), taskInput()),
-        $this->patch(route('weddings.tasks.update', [$wedding, $resource]), ['status' => 'completed']),
-        $this->delete(route('weddings.tasks.destroy', [$wedding, $resource])),
+        $this->patch(route('weddings.tasks.update', [$wedding, $resource]), ['expected_cycle' => '1', 'status' => 'completed']),
+        $this->delete(route('weddings.tasks.destroy', [$wedding, $resource]), ['expected_cycle' => '1']),
     ];
     foreach ($responses as $response) {
         if ($deleted) {
@@ -209,8 +209,8 @@ test('task routes recheck dual role revocation unknown role and account gates', 
     WeddingMember::factory()->create(['user_id' => $user->id, 'wedding_id' => $joined->id, 'role' => 'unknown']);
     $this->get(route('weddings.tasks.index', $joined))->assertForbidden();
     $this->post(route('weddings.tasks.store', $joined), taskInput())->assertForbidden();
-    $this->patch(route('weddings.tasks.update', [$joined, $resource]), ['status' => 'completed'])->assertForbidden();
-    $this->delete(route('weddings.tasks.destroy', [$joined, $resource]))->assertForbidden();
+    $this->patch(route('weddings.tasks.update', [$joined, $resource]), ['expected_cycle' => '1', 'status' => 'completed'])->assertForbidden();
+    $this->delete(route('weddings.tasks.destroy', [$joined, $resource]), ['expected_cycle' => '1'])->assertForbidden();
     $this->assertModelExists($resource);
 });
 
@@ -229,7 +229,7 @@ test('task edits preserve existing event link and ignore forged permission field
     [$user, $wedding] = taskContext();
     $eventId = DB::table('events')->insertGetId(['wedding_id' => $wedding->id, 'title' => 'Akad', 'status' => 'draft']);
     $task = Task::factory()->for($wedding)->create(['event_id' => $eventId]);
-    $this->actingAs($user)->patch(route('weddings.tasks.update', [$wedding, $task]), [
+    $this->actingAs($user)->patch(route('weddings.tasks.update', [$wedding, $task]), ['expected_cycle' => '1',
         'title' => 'Edited', 'role' => 'member', 'owner_id' => 999, 'member_id' => 999, 'user_id' => 999,
     ])->assertSessionHasNoErrors();
     $this->assertDatabaseHas('tasks', ['id' => $task->id, 'title' => 'Edited', 'event_id' => $eventId]);

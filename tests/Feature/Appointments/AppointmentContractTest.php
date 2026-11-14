@@ -15,7 +15,7 @@ test('mutation table query context stays separate from allowlisted appointment b
     $response->assertSessionHasNoErrors();
     $response->assertRedirect(route('weddings.appointments.show', [...$query, 'appointment' => Appointment::query()->sole()]));
     $appointment = Appointment::query()->sole();
-    $this->patch(route('weddings.appointments.update', [...$query, 'appointment' => $appointment]), ['title' => 'Updated'])
+    $this->patch(route('weddings.appointments.update', [...$query, 'appointment' => $appointment]), ['expected_cycle' => '1', 'title' => 'Updated'])
         ->assertRedirect(route('weddings.appointments.show', [...$query, 'appointment' => $appointment]));
     $this->assertDatabaseHas('appointments', ['id' => $appointment->id, 'title' => 'Updated']);
     $this->postJson(route('weddings.appointments.store', $query), appointmentInput(['status' => 'upcoming']))->assertUnprocessable()->assertJsonValidationErrors('status');
@@ -34,11 +34,11 @@ test('HTTP standalone CRUD exposes authorized deletion reference and server remi
     $appointment = Appointment::query()->sole();
     $response->assertRedirect(route('weddings.appointments.show', [$wedding, $appointment]))->assertInertiaFlash('appointment_reminders.0.expired', true);
     $this->get(route('weddings.appointments.show', [$wedding, $appointment]))->assertInertia(fn (Assert $p) => $p->component('appointments/show', false)->where('appointment.kind', 'standalone')->where('appointment.recurrence_group_id', null)->where('appointment.reminder.expired', true)->missing('appointment.wedding_id'));
-    $this->patch(route('weddings.appointments.update', [$wedding, $appointment]), ['title' => 'Changed'])->assertRedirect();
+    $this->patch(route('weddings.appointments.update', [$wedding, $appointment]), ['expected_cycle' => '1', 'title' => 'Changed'])->assertRedirect();
     $this->assertDatabaseHas('appointments', ['id' => $appointment->id, 'title' => 'Changed']);
-    $this->post(route('weddings.appointments.cancel', [$wedding, $appointment]))->assertRedirect();
+    $this->post(route('weddings.appointments.cancel', [$wedding, $appointment]), ['expected_cycle' => '1'])->assertRedirect();
     $this->assertDatabaseHas('appointments', ['id' => $appointment->id, 'is_cancelled' => true]);
-    $this->delete(route('weddings.appointments.destroy', [$wedding, $appointment]))->assertRedirect(route('weddings.appointments.index', $wedding));
+    $this->delete(route('weddings.appointments.destroy', [$wedding, $appointment]), ['expected_cycle' => '1'])->assertRedirect(route('weddings.appointments.index', $wedding));
     $this->assertModelMissing($appointment);
 });
 
@@ -50,10 +50,10 @@ test('recurrence store returns all occurrence assessments and explicit group del
     $child = $group->appointments()->orderBy('id')->firstOrFail();
     $response->assertRedirect(route('weddings.recurrence-groups.show', [$wedding, $group]))->assertInertiaFlash('appointment_reminders.0.expired', true)->assertInertiaFlash('appointment_reminders.1.expired', false);
     $this->get(route('weddings.appointments.show', [$wedding, $child]))->assertInertia(fn (Assert $p) => $p->component('appointments/show', false)->where('appointment.kind', 'recurring')->where('appointment.recurrence_group_id', (string) $group->id)->where('appointment.permissions.delete_individual', false)->where('appointment.permissions.delete_group', true));
-    $this->deleteJson(route('weddings.appointments.destroy', [$wedding, $child]))->assertUnprocessable()->assertJsonValidationErrors('appointment');
+    $this->deleteJson(route('weddings.appointments.destroy', [$wedding, $child]), ['expected_cycle' => '1'])->assertUnprocessable()->assertJsonValidationErrors('appointment');
     $this->get(route('weddings.recurrence-groups.show', [$wedding, $group]))->assertInertia(fn (Assert $p) => $p->component('appointments/group-show', false)->has('group.occurrences', 3)->where('group.requested_count', 3));
     $this->get(route('weddings.appointments.index', $wedding))->assertInertia(fn (Assert $p) => $p->component('appointments/index', false)->where('appointments.meta.total', 1)->has('appointments.data', 1));
-    $this->delete(route('weddings.recurrence-groups.destroy', [$wedding, $group]))->assertRedirect();
+    $this->delete(route('weddings.recurrence-groups.destroy', [$wedding, $group]), ['expected_cycle' => '1'])->assertRedirect();
     $this->assertDatabaseCount('appointments', 0);
     $this->assertModelMissing($group);
 });
@@ -69,14 +69,14 @@ test('HTTP scopes guests contextual members foreign entities inactive and unveri
     $foreign = Appointment::factory()->create();
     $this->actingAs($owner)->get(route('weddings.appointments.show', [$wedding, $foreign]))->assertNotFound();
     $foreignGroup = RecurrenceGroup::factory()->create();
-    $this->deleteJson(route('weddings.recurrence-groups.destroy', [$wedding, $foreignGroup]))->assertNotFound();
+    $this->deleteJson(route('weddings.recurrence-groups.destroy', [$wedding, $foreignGroup]), ['expected_cycle' => '1'])->assertNotFound();
     $this->actingAs(User::factory()->unverified()->create())->get(route('weddings.appointments.index', $wedding))->assertRedirect(route('verification.notice'));
     $this->actingAs(User::factory()->deactivatedAt(now()->subDay())->create())->get(route('weddings.appointments.index', $wedding))->assertRedirect(route('account.reactivate.show'));
 });
 
 test('HTTP validation errors expose no foreign payload and query errors use canonical redirects', function () {
     [$user,$wedding] = appointmentContext();
-    $this->actingAs($user)->postJson(route('weddings.appointments.store', $wedding), [])->assertUnprocessable()->assertJsonValidationErrors(['title', 'location', 'appointment_date']);
+    $this->actingAs($user)->postJson(route('weddings.appointments.store', $wedding), ['expected_cycle' => '1'])->assertUnprocessable()->assertJsonValidationErrors(['title', 'location', 'appointment_date']);
     $this->getJson(route('weddings.appointments.index', ['wedding' => $wedding, 'per_page' => 999]))->assertUnprocessable()->assertJsonValidationErrors('per_page');
     $this->from(route('weddings.appointments.index', $wedding))->get(route('weddings.appointments.index', ['wedding' => $wedding, 'classification' => 'invalid']))->assertSessionHasErrors('classification')->assertRedirect(route('weddings.appointments.index', $wedding));
 });

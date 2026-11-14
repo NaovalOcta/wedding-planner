@@ -23,7 +23,7 @@ test('atomic bulk deletion cascades selected expenses and retains categories and
     $budgets = Budget::factory()->count($count)->for($wedding)->has(Expense::factory())->create();
     $survivor = Budget::factory()->for($wedding)->has(Expense::factory())->create();
     $categories = $budgets->pluck('budget_category_id')->all();
-    $this->actingAs($user)->delete(route('weddings.budgets.bulk-destroy', $wedding), ['budget_ids' => $budgets->map(fn ($b) => (string) $b->id)->all()])->assertRedirect(route('weddings.budgets.index', $wedding));
+    $this->actingAs($user)->delete(route('weddings.budgets.bulk-destroy', $wedding), ['expected_cycle' => '1', 'budget_ids' => $budgets->map(fn ($b) => (string) $b->id)->all()])->assertRedirect(route('weddings.budgets.index', $wedding));
     expect($wedding->budgets()->pluck('id')->all())->toBe([$survivor->id]);
     $this->assertDatabaseCount('expenses', 1);
     foreach ($categories as $id) {
@@ -34,7 +34,7 @@ test('atomic bulk deletion cascades selected expenses and retains categories and
 test('invalid bulk selection deletes nothing', function (array $ids) {
     [$user, $wedding] = budgetBulkContext();
     $budget = Budget::factory()->for($wedding)->create();
-    $this->actingAs($user)->delete(route('weddings.budgets.bulk-destroy', $wedding), ['budget_ids' => $ids])->assertSessionHasErrors();
+    $this->actingAs($user)->delete(route('weddings.budgets.bulk-destroy', $wedding), ['expected_cycle' => '1', 'budget_ids' => $ids])->assertSessionHasErrors();
     $this->assertModelExists($budget);
 })->with([[[]], [['1', '1']], [[1]], [['01']], [['1e2']], [['9223372036854775808']], [array_fill(0, 51, '1')], [['999999999']]]);
 
@@ -42,7 +42,7 @@ test('foreign bulk target aborts all and mid deletion failure rolls back childre
     [$user, $wedding] = budgetBulkContext();
     $budgets = Budget::factory()->count(2)->for($wedding)->has(Expense::factory())->create();
     $foreign = Budget::factory()->create();
-    $this->actingAs($user)->delete(route('weddings.budgets.bulk-destroy', $wedding), ['budget_ids' => [(string) $budgets[0]->id, (string) $foreign->id]])->assertSessionHasErrors('budget_ids');
+    $this->actingAs($user)->delete(route('weddings.budgets.bulk-destroy', $wedding), ['expected_cycle' => '1', 'budget_ids' => [(string) $budgets[0]->id, (string) $foreign->id]])->assertSessionHasErrors('budget_ids');
     Budget::deleting(function (Budget $budget) use ($budgets): void {
         if ($budget->id === $budgets[1]->id) {
             throw new RuntimeException('Forced failure');
@@ -67,7 +67,7 @@ test('bulk deletion respects membership lifecycle and direct action authorizatio
     if ($cancelled) {
         $wedding->update(['status' => 'Cancelled']);
     }
-    $this->actingAs($user)->delete(route('weddings.budgets.bulk-destroy', $wedding), ['budget_ids' => [(string) $budget->id]])->assertForbidden();
+    $this->actingAs($user)->delete(route('weddings.budgets.bulk-destroy', $wedding), ['expected_cycle' => '1', 'budget_ids' => [(string) $budget->id]])->assertForbidden();
     expect(fn () => app(DeleteBudgets::class)->handle($user, $wedding, [(string) $budget->id]))->toThrow(AuthorizationException::class);
     $this->assertModelExists($budget);
 })->with([['member', false], ['unrelated', false], ['owner', true], ['member', true]]);

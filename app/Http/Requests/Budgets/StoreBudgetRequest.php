@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Budgets;
 
 use App\Concerns\BudgetValidationRules;
+use App\Concerns\ExpectsPlanningCycle;
 use App\Models\Budget;
 use App\Models\Wedding;
 use Illuminate\Foundation\Http\FormRequest;
@@ -10,6 +11,7 @@ use Illuminate\Foundation\Http\FormRequest;
 class StoreBudgetRequest extends FormRequest
 {
     use BudgetValidationRules;
+    use ExpectsPlanningCycle;
 
     public function authorize(): bool
     {
@@ -29,6 +31,6 @@ class StoreBudgetRequest extends FormRequest
         $wedding = $this->route('wedding');
         abort_unless($wedding instanceof Wedding, 404);
 
-        return $this->budgetRules($wedding);
+        return [...$this->planningCycleRules(), ...$this->budgetRules($wedding)];
     }
 }

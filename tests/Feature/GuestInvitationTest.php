@@ -2,7 +2,7 @@
 
 use App\Actions\Guests\GuestRsvpEligibility;
 use App\Actions\Guests\ManageGuestInvitation;
-use App\Actions\Guests\UpdateGuestRsvpDeadline;
+use App\Actions\Guests\UpdateGuestRsvpSettings;
 use App\Actions\Weddings\CancelWedding;
 use App\Actions\Weddings\RestoreWedding;
 use App\Actions\Weddings\SyncWeddingLifecycle;
@@ -143,13 +143,14 @@ test('G03 lifecycle synchronization reloads state and persists expiry without ro
 
 test('G03 deadline offset writes retain credentials and use the current Wedding', function (mixed $offset, bool $valid) {
     [$owner, $wedding, $token] = guestRsvpContext();
+    $settings = fn (mixed $value): array => ['max_pax_per_rsvp' => $wedding->rsvp_max_pax, 'capacity' => $wedding->rsvp_capacity_enabled ? (int) $wedding->rsvp_capacity : 0, 'rsvp_deadline_days_before' => $value, 'expected_cycle' => $wedding->planning_cycle_version];
 
     if ($valid) {
-        app(UpdateGuestRsvpDeadline::class)->handle($owner, $wedding, $offset);
+        app(UpdateGuestRsvpSettings::class)->handle($owner, $wedding->fresh(), $settings($offset));
         expect($wedding->fresh()->rsvp_deadline_days_before)->toBe($offset);
         expect(app(ManageGuestInvitation::class)->handle($owner, $wedding, 'copy', 1)['token'])->toBe($token);
     } else {
-        expect(fn () => app(UpdateGuestRsvpDeadline::class)->handle($owner, $wedding, $offset))->toThrow(ValidationException::class);
+        expect(fn () => app(UpdateGuestRsvpSettings::class)->handle($owner, $wedding->fresh(), $settings($offset)))->toThrow(ValidationException::class);
         expect($wedding->fresh()->rsvp_deadline_days_before)->toBe(15);
     }
 })->with([[1, true], [365, true], [0, false], [-1, false], [366, false], [1.5, false], ['malformed', false], [null, false]]);

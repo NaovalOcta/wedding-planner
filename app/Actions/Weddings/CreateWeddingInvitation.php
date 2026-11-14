@@ -16,7 +16,7 @@ class CreateWeddingInvitation
      *
      * @return array{invitation: WeddingInvitation, token: string}
      */
-    public function handle(User $invitedBy, Wedding $wedding, string $email): array
+    public function handle(User $invitedBy, Wedding $wedding, string $email, string $expectedCycle): array
     {
         $targetUser = User::query()
             ->where('email', mb_strtolower(trim($email)))
@@ -26,8 +26,9 @@ class CreateWeddingInvitation
             throw $this->ineligibleEmail();
         }
 
-        return DB::transaction(function () use ($invitedBy, $wedding, $targetUser): array {
-            Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
+        return DB::transaction(function () use ($invitedBy, $wedding, $targetUser, $expectedCycle): array {
+            $lockedWedding = Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
+            app(RequireCurrentWeddingCycle::class)->handle($lockedWedding, $expectedCycle);
 
             $invitedUser = User::query()
                 ->whereKey($targetUser->id)

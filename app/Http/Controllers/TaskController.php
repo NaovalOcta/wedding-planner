@@ -5,20 +5,22 @@ namespace App\Http\Controllers;
 use App\Actions\Tasks\CreateTask;
 use App\Actions\Tasks\ResolveTaskOrigin;
 use App\Actions\Tasks\UpdateTask;
+use App\Concerns\LocksWeddingCycle;
 use App\Concerns\PresentsChecklistTasks;
+use App\Http\Requests\Tasks\DeleteTaskRequest;
 use App\Http\Requests\Tasks\StoreTaskRequest;
 use App\Http\Requests\Tasks\UpdateTaskRequest;
 use App\Models\Task;
 use App\Models\Wedding;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class TaskController extends Controller
 {
+    use LocksWeddingCycle;
     use PresentsChecklistTasks;
 
     public function __construct(private ResolveTaskOrigin $origin) {}
@@ -52,7 +54,7 @@ class TaskController extends Controller
         $this->exactId($wedding, 'id');
         $origin = $this->origin;
         $destination = $origin->handle($request, $wedding);
-        $task = $createTask->handle($request->user(), $wedding, $request->taskData());
+        $task = $this->writer($request, $wedding, fn (Wedding $locked) => $createTask->handle($request->user(), $locked, $request->taskData()));
 
         return $origin->afterMutation($request, $wedding, $destination) ?? to_route('weddings.tasks.show', [$wedding, $task]);
     }
@@ -63,20 +65,19 @@ class TaskController extends Controller
         $this->exactId($task, 'id');
         $origin = $this->origin;
         $destination = $origin->handle($request, $wedding);
-        $updateTask->handle($request->user(), $wedding, $task, $request->taskData());
+        $this->writer($request, $wedding, fn (Wedding $locked) => $updateTask->handle($request->user(), $locked, $task, $request->taskData()));
 
         return $origin->afterMutation($request, $wedding, $destination) ?? to_route('weddings.tasks.show', [$wedding, $task]);
     }
 
-    public function destroy(Request $request, Wedding $wedding, Task $task): RedirectResponse
+    public function destroy(DeleteTaskRequest $request, Wedding $wedding, Task $task): RedirectResponse
     {
         $this->exactId($wedding, 'id');
         $this->exactId($task, 'id');
         $origin = $this->origin;
         $destination = $origin->handle($request, $wedding);
-        DB::transaction(function () use ($wedding, $task): void {
-            $parent = Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
-            $current = $parent->tasks()->lockForUpdate()->findOrFail($task->id);
+        $this->writer($request, $wedding, function (Wedding $locked) use ($task): void {
+            $current = $locked->tasks()->lockForUpdate()->findOrFail($task->id);
             Gate::authorize('delete', $current);
             $current->delete();
         });

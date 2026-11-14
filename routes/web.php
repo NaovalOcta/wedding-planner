@@ -12,7 +12,7 @@ use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\GuestInvitationController;
 use App\Http\Controllers\GuestManagementController;
 use App\Http\Controllers\GuestPhoneChallengeController;
-use App\Http\Controllers\GuestRsvpDeadlineController;
+use App\Http\Controllers\GuestRsvpSettingsController;
 use App\Http\Controllers\PublicGuestRsvpController;
 use App\Http\Controllers\RecurrenceGroupController;
 use App\Http\Controllers\RedeemWeddingInvitationController;
@@ -49,7 +49,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('weddings/{wedding}/guest-invitation', [GuestInvitationController::class, 'store'])->name('weddings.guest-invitation.store');
         Route::post('weddings/{wedding}/guest-invitation/copy', [GuestInvitationController::class, 'copy'])->name('weddings.guest-invitation.copy');
         Route::post('weddings/{wedding}/guest-invitation/regenerate', [GuestInvitationController::class, 'regenerate'])->name('weddings.guest-invitation.regenerate');
-        Route::patch('weddings/{wedding}/rsvp-deadline', [GuestRsvpDeadlineController::class, 'update'])->name('weddings.rsvp-deadline.update');
     });
     $maximumGuestId = (string) PHP_INT_MAX;
     $guestIdPatterns = ['[1-9][0-9]{0,'.(strlen($maximumGuestId) - 2).'}'];
@@ -66,7 +65,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::middleware(GuestRsvpWeb::class)->scopeBindings()->where(['guest' => $guestIdPattern, 'wedding' => $guestIdPattern])->group(function (): void {
         Route::get('weddings/{wedding}/guests', [GuestManagementController::class, 'index'])->name('weddings.guests.index');
-        Route::patch('weddings/{wedding}/guest-capacity', [GuestManagementController::class, 'capacity'])->name('weddings.guests.capacity');
+        Route::patch('weddings/{wedding}/rsvp-settings', [GuestRsvpSettingsController::class, 'update'])->name('weddings.rsvp-settings.update');
         Route::get('weddings/{wedding}/guests/{guest}', [GuestManagementController::class, 'show'])->name('weddings.guests.show');
         Route::patch('weddings/{wedding}/guests/{guest}/name', [GuestManagementController::class, 'name'])->name('weddings.guests.name');
         Route::patch('weddings/{wedding}/guests/{guest}/rsvp', [GuestManagementController::class, 'override'])->name('weddings.guests.override');

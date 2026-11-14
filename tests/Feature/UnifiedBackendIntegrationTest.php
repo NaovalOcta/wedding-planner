@@ -40,14 +40,14 @@ test('authentication entry preserves contextual Budget and Checklist permissions
         ->assertInertia(fn (Assert $page) => $page->component('project/budget/budget-manage')->where('budget.permissions.update', false));
     $this->get(route('weddings.tasks.show', [$joined, $task]))->assertRedirect(route('weddings.tasks.index', $joined));
     $this->get(route('weddings.tasks.index', $joined))->assertInertia(fn (Assert $page) => $page->component('project/checklist/task-manage')->where('tasks.0.permissions.update', false));
-    $this->patch(route('weddings.budgets.update', [$joined, $budget]), ['name' => 'Forged'])->assertForbidden();
-    $this->patch(route('weddings.checklists.update', [$joined, $checklist]), ['title' => 'Forged'])->assertForbidden();
-    $this->patch(route('weddings.tasks.update', [$joined, $task]), ['title' => 'Forged'])->assertForbidden();
+    $this->patch(route('weddings.budgets.update', [$joined, $budget]), ['expected_cycle' => '1', 'name' => 'Forged'])->assertForbidden();
+    $this->patch(route('weddings.checklists.update', [$joined, $checklist]), ['expected_cycle' => '1', 'title' => 'Forged'])->assertForbidden();
+    $this->patch(route('weddings.tasks.update', [$joined, $task]), ['expected_cycle' => '1', 'title' => 'Forged'])->assertForbidden();
     $this->get(route('weddings.budgets.show', [$owned, $budget]))->assertNotFound();
     $this->get(route('weddings.tasks.show', [$owned, $task]))->assertNotFound();
-    $this->post(route('weddings.budgets.store', $owned), ['name' => 'Owned budget', 'estimated_amount' => 100, 'custom_category_name' => 'Owned category'])
+    $this->post(route('weddings.budgets.store', $owned), ['expected_cycle' => '1', 'name' => 'Owned budget', 'estimated_amount' => 100, 'custom_category_name' => 'Owned category'])
         ->assertSessionHasNoErrors();
-    $this->post(route('weddings.checklists.store', $owned), ['title' => 'Owned checklist', 'description' => 'Owned preparation'])
+    $this->post(route('weddings.checklists.store', $owned), ['expected_cycle' => '1', 'title' => 'Owned checklist', 'description' => 'Owned preparation'])
         ->assertSessionHasNoErrors();
 
     expect($owned->budgets()->count())->toBe(1);
@@ -71,7 +71,7 @@ test('membership leave or revocation immediately removes Budget and Task access 
     $this->get(route('weddings.tasks.show', [$joined, $task]))->assertRedirect(route('weddings.tasks.index', $joined));
 
     if ($leave) {
-        $this->delete(route('weddings.membership.destroy', $joined))->assertRedirect();
+        $this->delete(route('weddings.membership.destroy', $joined), ['expected_cycle' => '1'])->assertRedirect();
     } else {
         $membership->delete();
     }
@@ -80,8 +80,8 @@ test('membership leave or revocation immediately removes Budget and Task access 
     $this->get(route('weddings.budgets.show', [$joined, $budget]))->assertForbidden();
     $this->get(route('weddings.checklists.show', [$joined, $checklist]))->assertForbidden();
     $this->get(route('weddings.tasks.show', [$joined, $task]))->assertForbidden();
-    $this->patch(route('weddings.budgets.update', [$joined, $budget]), ['name' => 'Forged', 'role' => 'owner', 'wedding_id' => $owned->id])->assertForbidden();
-    $this->patch(route('weddings.tasks.update', [$joined, $task]), ['title' => 'Forged', 'role' => 'owner'])->assertForbidden();
+    $this->patch(route('weddings.budgets.update', [$joined, $budget]), ['expected_cycle' => '1', 'name' => 'Forged', 'role' => 'owner', 'wedding_id' => $owned->id])->assertForbidden();
+    $this->patch(route('weddings.tasks.update', [$joined, $task]), ['expected_cycle' => '1', 'title' => 'Forged', 'role' => 'owner'])->assertForbidden();
     $this->get(route('invited-projects.show', $joined))->assertForbidden();
     $this->get(route('weddings.budgets.index', $owned))->assertOk();
     $this->get(route('weddings.tasks.index', $owned))->assertOk();

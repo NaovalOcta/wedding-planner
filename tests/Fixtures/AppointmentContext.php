@@ -16,5 +16,5 @@ function appointmentContext(): array
 /** @return array<string, mixed> */
 function appointmentInput(array $overrides = []): array
 {
-    return [...['title' => 'Consultation', 'location' => 'Venue', 'appointment_date' => '2027-01-15', 'start_time' => '10:00', 'duration' => 60], ...$overrides];
+    return ['expected_cycle' => '1', ...['title' => 'Consultation', 'location' => 'Venue', 'appointment_date' => '2027-01-15', 'start_time' => '10:00', 'duration' => 60], ...$overrides];
 }

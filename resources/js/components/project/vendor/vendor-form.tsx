@@ -25,6 +25,7 @@ import type {
     WeddingVendorDTO,
     WeddingVendorIndexProps,
 } from '@/types/project/vendor';
+import { usePlanningCycleVersion } from '@/lib/planning-cycle';
 import {
     vendorPayload,
     vendorQuery,
@@ -50,6 +51,7 @@ export default function VendorForm({
         vendors,
         filters,
     } = page.props;
+    const expectedCycle = usePlanningCycleVersion();
     const [wedding] = useState(weddingId);
     const [initial] = useState<VendorDraft>(() => ({
         vendor_name: vendor?.vendor_name ?? '',
@@ -166,7 +168,7 @@ export default function VendorForm({
                 : renameCategory.url({ wedding, budget_category: target.id }),
             {
                 method: deleting ? 'delete' : 'patch',
-                data: deleting ? {} : { name: editCategory },
+                data: deleting ? { expected_cycle: expectedCycle } : { expected_cycle: expectedCycle, name: editCategory },
                 headers: {
                     'X-Category-Origin': 'vendor',
                     'X-WV-Index-Query': vendorQuery(filters),
@@ -255,7 +257,7 @@ export default function VendorForm({
                 : store.url({ wedding }),
             {
                 method: vendor ? 'patch' : 'post',
-                data: vendorPayload(draft, vendor ? initial : undefined),
+                data: vendorPayload(draft, vendor ? initial : undefined, expectedCycle),
                 headers: { 'X-WV-Index-Query': vendorQuery(filters) },
                 replace: true,
                 preserveState: true,

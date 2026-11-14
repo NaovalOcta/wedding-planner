@@ -30,7 +30,7 @@ test('removes a member access immediately after leaving', function () {
     [$member, $owner, $wedding] = leavingMember();
 
     $this->actingAs($member)
-        ->delete(route('weddings.membership.destroy', $wedding))
+        ->delete(route('weddings.membership.destroy', $wedding), ['expected_cycle' => '1'])
         ->assertRedirect(route('dashboard'));
 
     $this->assertDatabaseMissing('wedding_members', [
@@ -48,10 +48,10 @@ test('returns 403 when an owner or non-member attempts the member leave flow', f
     $outsider = User::factory()->create();
 
     $this->actingAs($owner)
-        ->delete(route('weddings.membership.destroy', $wedding))
+        ->delete(route('weddings.membership.destroy', $wedding), ['expected_cycle' => '1'])
         ->assertForbidden();
     $this->actingAs($outsider)
-        ->delete(route('weddings.membership.destroy', $wedding))
+        ->delete(route('weddings.membership.destroy', $wedding), ['expected_cycle' => '1'])
         ->assertForbidden();
 
     $this->assertDatabaseHas('wedding_members', [
@@ -65,11 +65,11 @@ test('requires a new invitation after a member leaves', function () {
     [$member, $owner, $wedding, $oldInvitation, $oldToken] = leavingMember();
 
     $this->actingAs($member)
-        ->delete(route('weddings.membership.destroy', $wedding))
+        ->delete(route('weddings.membership.destroy', $wedding), ['expected_cycle' => '1'])
         ->assertRedirect(route('dashboard'));
     $this->actingAs($member)
         ->from(route('dashboard'))
-        ->post(route('wedding-invitations.redeem'), ['code' => $oldToken])
+        ->post(route('wedding-invitations.redeem'), ['code' => $oldToken, 'expected_cycle' => '1'])
         ->assertRedirect(route('dashboard'))
         ->assertSessionHasErrors('code');
 
@@ -81,7 +81,7 @@ test('requires a new invitation after a member leaves', function () {
         ->create(['code_hash' => hash('sha256', $newToken)]);
 
     $this->actingAs($member)
-        ->post(route('wedding-invitations.redeem'), ['code' => $newToken])
+        ->post(route('wedding-invitations.redeem'), ['code' => $newToken, 'expected_cycle' => '1'])
         ->assertRedirect(route('dashboard'));
 
     $this->assertDatabaseHas('wedding_members', [

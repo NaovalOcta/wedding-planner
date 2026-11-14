@@ -4,7 +4,7 @@ use App\Actions\Auth\PermanentlyDeleteAccount;
 use App\Actions\Guests\ChangeGuestRsvp;
 use App\Actions\Guests\ManageGuestInvitation;
 use App\Actions\Guests\SubmitGuestRsvp;
-use App\Actions\Guests\UpdateGuestRsvpDeadline;
+use App\Actions\Guests\UpdateGuestRsvpSettings;
 use App\Actions\Guests\VerifyGuestPhone;
 use App\Actions\Weddings\UpdateWedding;
 use App\Models\Guest;
@@ -81,7 +81,12 @@ test('X01 X02 X07 X08 independent processes use current locked state and exact d
         match ($scenario) {
             'rotate-first', 'rotation-rotation' => app(ManageGuestInvitation::class)->handle($owner, $wedding, 'regenerate', 1),
             'date-first' => app(UpdateWedding::class)->handle($owner, $wedding, guestWeddingDates('2026-10-25', '2026-10-25')),
-            'offset-first' => app(UpdateGuestRsvpDeadline::class)->handle($owner, $wedding, 365),
+            'offset-first' => app(UpdateGuestRsvpSettings::class)->handle($owner, $wedding, [
+                'max_pax_per_rsvp' => $wedding->rsvp_max_pax,
+                'capacity' => $wedding->rsvp_capacity_enabled ? (int) $wedding->rsvp_capacity : 0,
+                'rsvp_deadline_days_before' => 365,
+                'expected_cycle' => $wedding->planning_cycle_version,
+            ]),
             'change-change' => app(ChangeGuestRsvp::class)->handle($wedding, $token, $holderChallenge->id, $holderProof, 'guest-session', (string) Str::uuid(), ['attendance_status' => 'hadir', 'pax_confirmed' => 1]),
             'verify-verify' => app(VerifyGuestPhone::class)->handle($wedding, $token, $workerChallenge->id, 'guest-session', 'initial', '012345'),
             'fifth-attempt' => expect(fn () => app(VerifyGuestPhone::class)->handle($wedding, $token, $workerChallenge->id, 'guest-session', 'initial', '999999'))->toThrow(ValidationException::class),

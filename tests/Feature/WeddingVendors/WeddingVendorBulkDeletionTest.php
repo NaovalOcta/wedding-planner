@@ -33,7 +33,7 @@ test('bulk deletion accepts up to fifty exact identifiers in one atomic request'
     $before = $expense->fresh()->getAttributes();
     $appointment = Appointment::factory()->for($wedding)->for($vendors->last())->create();
 
-    $this->actingAs($user)->deleteJson(route('weddings.vendors.bulk-destroy', $wedding), [
+    $this->actingAs($user)->deleteJson(route('weddings.vendors.bulk-destroy', $wedding), ['expected_cycle' => '1',
         'ids' => $vendors->map(fn ($vendor) => (string) $vendor->id)->all(), 'confirmed' => true,
     ])->assertRedirect(route('weddings.vendors.index', $wedding));
 
@@ -46,7 +46,7 @@ test('bulk boundary rejects invalid targets and confirmation without deleting a 
     [$user, $wedding] = vendorBulkContext();
     $vendor = WeddingVendor::factory()->for($wedding)->create();
 
-    $this->actingAs($user)->deleteJson(route('weddings.vendors.bulk-destroy', $wedding), $body)
+    $this->actingAs($user)->deleteJson(route('weddings.vendors.bulk-destroy', $wedding), [...$body, 'expected_cycle' => '1'])
         ->assertUnprocessable()->assertJsonValidationErrors($error);
     expect(fn () => app(DeleteWeddingVendors::class)->handle($user, $wedding, $body))->toThrow(ValidationException::class);
     $this->assertModelExists($vendor);
@@ -78,7 +78,7 @@ test('mixed foreign or missing bulk targets disclose no subset and preserve ever
     $local = WeddingVendor::factory()->for($wedding)->create();
     $foreign = WeddingVendor::factory()->create();
 
-    $this->actingAs($user)->deleteJson(route('weddings.vendors.bulk-destroy', $wedding), ['ids' => [(string) $local->id, (string) $foreign->id], 'confirmed' => true])
+    $this->actingAs($user)->deleteJson(route('weddings.vendors.bulk-destroy', $wedding), ['expected_cycle' => '1', 'ids' => [(string) $local->id, (string) $foreign->id], 'confirmed' => true])
         ->assertUnprocessable()->assertJsonValidationErrors('ids');
 
     $this->assertModelExists($local);

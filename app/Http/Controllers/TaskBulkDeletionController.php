@@ -3,25 +3,26 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Tasks\ResolveTaskOrigin;
+use App\Concerns\LocksWeddingCycle;
 use App\Http\Requests\BulkDeleteTasksRequest;
 use App\Models\Wedding;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class TaskBulkDeletionController extends Controller
 {
+    use LocksWeddingCycle;
+
     public function __invoke(BulkDeleteTasksRequest $request, Wedding $wedding, ResolveTaskOrigin $origin): RedirectResponse
     {
         $ids = $request->resourceIds();
         $destination = $origin->handle($request, $wedding);
 
-        DB::transaction(function () use ($wedding, $ids): void {
-            $parent = Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
-            Gate::authorize('update', $parent);
-            $records = $parent->tasks()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
+        $this->writer($request, $wedding, function (Wedding $locked) use ($ids): void {
+            Gate::authorize('update', $locked);
+            $records = $locked->tasks()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
             if ($records->count() !== count($ids)) {
                 throw ValidationException::withMessages(['ids' => __('The resource selection has changed. Reload and try again.')]);
             }

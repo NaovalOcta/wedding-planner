@@ -6,6 +6,7 @@ use App\Jobs\DeliverGuestRemoval;
 use App\Models\Guest;
 use App\Models\GuestMessageDelivery;
 use App\Models\PhoneVerificationChallenge;
+use App\Models\Rsvp;
 use App\Models\User;
 use App\Models\Wedding;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 
 class ManageGuestModeration
 {
-    public function __construct(private LockGuestAdministration $lock, private GuestReconfirmationGrant $grant, private GuestRemovalReasons $reasons) {}
+    public function __construct(private LockGuestAdministration $lock, private GuestReconfirmationGrant $grant, private GuestRemovalReasons $reasons, private GuestRsvpCapacity $capacity) {}
 
     public function handle(User $actor, Wedding $parent, Guest $target, string $operation, ?string $reason = null): Guest
     {
@@ -45,6 +46,7 @@ class ManageGuestModeration
                     || $guest->reconfirmation_expires_at === null || $now->lt($guest->reconfirmation_expires_at)) {
                     throw ValidationException::withMessages(['reconfirmation' => 'Only an expired pending grant may be reissued.']);
                 }
+                $this->admitReservation($wedding, $guest);
                 $this->grant->issue($wedding, $guest, $now);
             } else {
                 $guest->moderation_version++;
@@ -52,6 +54,7 @@ class ManageGuestModeration
                     $guest->removed_at = $now;
                     $guest->removal_reason_code = $reason;
                 } else {
+                    $this->admitReservation($wedding, $guest);
                     $guest->removed_at = null;
                     $guest->requires_reconfirmation = true;
                     $this->grant->issue($wedding, $guest, $now);
@@ -88,5 +91,35 @@ class ManageGuestModeration
 
             return $guest;
         }, 3);
+    }
+
+    private function admitReservation(Wedding $wedding, Guest $guest): void
+    {
+        $reserve = $this->historicalHadirPax($guest);
+        if ($wedding->rsvp_capacity_enabled) {
+            if ($wedding->rsvp_capacity === null) {
+                throw ValidationException::withMessages(['pax_confirmed' => 'Wedding capacity requires review.']);
+            }
+            $occupancy = $this->capacity->occupancy($wedding, now('UTC'));
+            if ($occupancy['review']) {
+                throw ValidationException::withMessages(['pax_confirmed' => 'Existing response data requires review before capacity can be used.']);
+            }
+            if ($wedding->rsvp_capacity < $occupancy['confirmed'] + $occupancy['reserved'] + $reserve) {
+                throw ValidationException::withMessages(['pax_confirmed' => 'There is insufficient capacity. Please contact the organizer.']);
+            }
+        }
+        $guest->reconfirmation_reserved_pax = $reserve;
+    }
+
+    private function historicalHadirPax(Guest $guest): int
+    {
+        $response = Rsvp::query()->where('guest_id', $guest->id)->lockForUpdate()->first();
+        if ($response !== null && $response->confirmed_at !== null && $response->attendance_status === 'hadir'
+            && in_array($response->change_count, [0, 1], true)
+            && is_int($response->pax_confirmed) && $response->pax_confirmed >= 1 && $response->pax_confirmed <= 5) {
+            return $response->pax_confirmed;
+        }
+
+        return 1;
     }
 }

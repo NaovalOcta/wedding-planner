@@ -35,6 +35,7 @@ import {
 } from '@/lib/appointment';
 
 import { resourceId } from '@/lib/budget';
+import { usePlanningCycleVersion } from '@/lib/planning-cycle';
 
 import {
     store,
@@ -101,6 +102,7 @@ export default function AppointmentForm({
 
     const wedding = resourceId(management.weddingId);
 
+    const expectedCycle = usePlanningCycleVersion();
     const query = appointmentQuery(management.filters);
 
     useEffect(() => {
@@ -310,11 +312,16 @@ export default function AppointmentForm({
         )
             return;
 
-        let body: Record<string, string | number | boolean | null> = {};
+        let body: Record<string, string | number | boolean | null> = {
+            expected_cycle: expectedCycle,
+        };
 
         if (!cancellation) {
             try {
-                body = appointmentPayload(draft, appointment ? original : null);
+                body = {
+                    expected_cycle: expectedCycle,
+                    ...appointmentPayload(draft, appointment ? original : null),
+                };
             } catch (error) {
                 const message =
                     error instanceof Error
@@ -334,7 +341,7 @@ export default function AppointmentForm({
                 return;
             }
 
-            if (appointment && Object.keys(body).length === 0) return;
+            if (appointment && !cancellation && Object.keys(body).length === 1) return;
         }
 
         const route = appointment

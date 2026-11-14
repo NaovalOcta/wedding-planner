@@ -100,7 +100,7 @@ class ListWeddingGuests
             $rows = $selected->slice(($page - 1) * $perPage, $perPage)->map(fn (Guest $guest): array => $this->serialize($guest, $owner, $manageable, $reconfirmationAllowed))->values()->all();
 
             return ['planningCycleVersion' => $wedding->planning_cycle_version, 'guests' => ['data' => $rows, 'total' => $selected->count(), 'current_page' => $page, 'per_page' => $perPage, 'last_page' => max(1, (int) ceil($selected->count() / $perPage))],
-                'statistics' => $stats, 'settings' => ['max_pax_per_rsvp' => $wedding->rsvp_max_pax, 'capacity_enabled' => $wedding->rsvp_capacity_enabled, 'capacity' => $wedding->rsvp_capacity],
+                'statistics' => $stats, 'settings' => ['max_pax_per_rsvp' => $wedding->rsvp_max_pax, 'capacity' => $wedding->rsvp_capacity_enabled ? (int) $wedding->rsvp_capacity : 0, 'rsvp_deadline_days_before' => $wedding->rsvp_deadline_days_before],
                 'permissions' => ['manage' => $owner, 'capabilities' => ['view' => true, 'updateSettings' => $manageable, 'copyLink' => false, 'regenerateLink' => false, 'bulkRemove' => false, 'export' => false]], 'filters' => $filters];
         }, 3);
     }

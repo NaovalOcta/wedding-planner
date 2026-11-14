@@ -39,7 +39,7 @@ test('settings override preview remove restore reissue have narrow explicit cont
     $g = Guest::factory()->verified()->for($w)->create();
     Rsvp::factory()->for($g)->create();
     $this->actingAs($o);
-    $this->patchJson(route('weddings.guests.capacity', $w), ['expected_cycle' => '1', 'max_pax_per_rsvp' => 3, 'capacity_enabled' => true, 'capacity' => 20])->assertOk();
+    $this->patchJson(route('weddings.rsvp-settings.update', $w), ['expected_cycle' => '1', 'max_pax_per_rsvp' => 3, 'capacity' => 20, 'rsvp_deadline_days_before' => 15])->assertOk();
     $this->patchJson(route('weddings.guests.override', [$w, $g]), ['expected_cycle' => '1', 'attendance_status' => 'hadir', 'pax_confirmed' => 3])->assertOk();
     $this->postJson(route('weddings.guests.preview', [$w, $g]), ['expected_cycle' => '1', 'reason_code' => 'DUPLICATE_ENTRY'])->assertOk()->assertJsonPath('message', 'Pendaftaran ini dibatalkan karena teridentifikasi sebagai duplikasi dari pendaftaran lainnya.');
     $this->postJson(route('weddings.guests.remove', [$w, $g]), ['expected_cycle' => '1', 'reason_code' => 'DUPLICATE_ENTRY', 'message' => 'free text'])->assertUnprocessable();
@@ -133,7 +133,7 @@ test('stale cycle rejects all guest management operations before mutation', func
     Rsvp::factory()->for($guest)->create();
     DB::table('weddings')->where('id', $wedding->id)->update(['planning_cycle_version' => '2']);
     $this->actingAs($owner);
-    $this->patchJson(route('weddings.guests.capacity', $wedding), ['expected_cycle' => '1', 'max_pax_per_rsvp' => 3, 'capacity_enabled' => false, 'capacity' => null])->assertStatus(409);
+    $this->patchJson(route('weddings.rsvp-settings.update', $wedding), ['expected_cycle' => '1', 'max_pax_per_rsvp' => 3, 'capacity' => 0, 'rsvp_deadline_days_before' => 15])->assertStatus(409);
     $this->patchJson(route('weddings.guests.override', [$wedding, $guest]), ['expected_cycle' => '1', 'attendance_status' => 'hadir', 'pax_confirmed' => 1])->assertStatus(409);
     foreach (['preview', 'remove'] as $operation) {
         $this->postJson(route('weddings.guests.'.$operation, [$wedding, $guest]), ['expected_cycle' => '1', 'reason_code' => 'DUPLICATE_ENTRY'])->assertStatus(409);

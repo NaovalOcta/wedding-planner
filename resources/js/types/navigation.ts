@@ -29,6 +29,8 @@ export type NavigationContext = {
     checklistTarget: string | null;
     returnTarget: string | null;
     fallbackTarget: string | null;
+    /** Server-authoritative planning cycle epoch for the current Wedding. */
+    planningCycleVersion?: string | null;
 };
 
 export function navigationQuery(

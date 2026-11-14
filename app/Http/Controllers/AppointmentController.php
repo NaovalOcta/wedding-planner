@@ -10,6 +10,8 @@ use App\Actions\Appointments\SerializeAppointmentData;
 use App\Actions\Appointments\UpdateAppointment;
 use App\Concerns\AppointmentQueryRules;
 use App\Concerns\HandlesAppointmentPersistence;
+use App\Concerns\LocksWeddingCycle;
+use App\Http\Requests\Appointments\AppointmentWriteRequest;
 use App\Http\Requests\Appointments\IndexAppointmentRequest;
 use App\Http\Requests\Appointments\StoreAppointmentRequest;
 use App\Http\Requests\Appointments\UpdateAppointmentRequest;
@@ -17,7 +19,6 @@ use App\Models\Appointment;
 use App\Models\Wedding;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -25,6 +26,7 @@ class AppointmentController extends Controller
 {
     use AppointmentQueryRules;
     use HandlesAppointmentPersistence;
+    use LocksWeddingCycle;
 
     public function index(IndexAppointmentRequest $request, Wedding $wedding, BuildAppointmentManagementData $management): Response
     {
@@ -38,7 +40,7 @@ class AppointmentController extends Controller
 
     public function store(StoreAppointmentRequest $request, Wedding $wedding, CreateAppointment $create, SerializeAppointmentData $serialize): RedirectResponse
     {
-        $appointments = $this->persistAppointment(fn () => $create->handle($request->user(), $wedding, $request->validated()));
+        $appointments = $this->persistAppointment(fn () => $this->writer($request, $wedding, fn (Wedding $locked) => $create->handle($request->user(), $locked, $request->validated())));
         $now = CarbonImmutable::now();
         $metadata = $appointments->map(fn (Appointment $appointment): array => ['occurrence_id' => (string) $appointment->getRawOriginal('id'), ...$serialize->handle($appointment, $now)['reminder']])->values()->all();
         Inertia::flash('appointment_reminders', $metadata);
@@ -49,22 +51,22 @@ class AppointmentController extends Controller
 
     public function update(UpdateAppointmentRequest $request, Wedding $wedding, Appointment $appointment, UpdateAppointment $update, SerializeAppointmentData $serialize): RedirectResponse
     {
-        $appointment = $this->persistAppointment(fn () => $update->handle($request->user(), $appointment, $request->validated()));
+        $appointment = $this->persistAppointment(fn () => $this->writer($request, $wedding, fn () => $update->handle($request->user(), $appointment, $request->validated())));
         Inertia::flash('appointment_reminders', [['occurrence_id' => (string) $appointment->getRawOriginal('id'), ...$serialize->handle($appointment, CarbonImmutable::now())['reminder']]]);
 
         return to_route('weddings.appointments.show', ['wedding' => $wedding, 'appointment' => $appointment, ...$this->appointmentReturnQuery($request->query())]);
     }
 
-    public function cancel(Request $request, Wedding $wedding, Appointment $appointment, CancelAppointment $cancel): RedirectResponse
+    public function cancel(AppointmentWriteRequest $request, Wedding $wedding, Appointment $appointment, CancelAppointment $cancel): RedirectResponse
     {
-        $this->persistAppointment(fn () => $cancel->handle($request->user(), $appointment));
+        $this->persistAppointment(fn () => $this->writer($request, $wedding, fn () => $cancel->handle($request->user(), $appointment)));
 
         return to_route('weddings.appointments.show', ['wedding' => $wedding, 'appointment' => $appointment, ...$this->appointmentReturnQuery($request->query())]);
     }
 
-    public function destroy(Request $request, Wedding $wedding, Appointment $appointment, DeleteAppointment $delete): RedirectResponse
+    public function destroy(AppointmentWriteRequest $request, Wedding $wedding, Appointment $appointment, DeleteAppointment $delete): RedirectResponse
     {
-        $this->persistAppointment(fn () => $delete->handle($request->user(), $appointment));
+        $this->persistAppointment(fn () => $this->writer($request, $wedding, fn () => $delete->handle($request->user(), $appointment)));
 
         return to_route('weddings.appointments.index', ['wedding' => $wedding, ...$this->appointmentReturnQuery($request->query())]);
     }

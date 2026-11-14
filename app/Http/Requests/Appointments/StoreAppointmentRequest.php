@@ -3,12 +3,14 @@
 namespace App\Http\Requests\Appointments;
 
 use App\Concerns\AppointmentValidationRules;
+use App\Concerns\ExpectsPlanningCycle;
 use App\Models\Appointment;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreAppointmentRequest extends FormRequest
 {
     use AppointmentValidationRules;
+    use ExpectsPlanningCycle;
 
     public function authorize(): bool
     {
@@ -29,6 +31,6 @@ class StoreAppointmentRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return $this->appointmentRules(false);
+        return [...$this->planningCycleRules(), ...$this->appointmentRules(false)];
     }
 }

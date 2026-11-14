@@ -45,11 +45,11 @@ test('Member can read Budget props but every Budget and category mutation is den
         ->component('project/budget/budget-manage')->where('permissions.create_budget', false));
     $this->get(route('weddings.budgets.show', [$wedding, $budget]))->assertInertia(fn (Assert $page) => $page
         ->component('project/budget/budget-manage')->where('budget.permissions.update', false));
-    $this->post(route('weddings.budgets.store', $wedding), ['role' => 'owner'])->assertForbidden();
-    $this->patch(route('weddings.budgets.update', [$wedding, $budget]), ['name' => 'Forged'])->assertForbidden();
-    $this->delete(route('weddings.budgets.destroy', [$wedding, $budget]))->assertForbidden();
-    $this->patch(route('weddings.budget-categories.update', [$wedding, $category]), ['name' => 'Forged'])->assertForbidden();
-    $this->delete(route('weddings.budget-categories.destroy', [$wedding, $category]))->assertForbidden();
+    $this->post(route('weddings.budgets.store', $wedding), ['expected_cycle' => '1', 'role' => 'owner'])->assertForbidden();
+    $this->patch(route('weddings.budgets.update', [$wedding, $budget]), ['expected_cycle' => '1', 'name' => 'Forged'])->assertForbidden();
+    $this->delete(route('weddings.budgets.destroy', [$wedding, $budget]), ['expected_cycle' => '1'])->assertForbidden();
+    $this->patch(route('weddings.budget-categories.update', [$wedding, $category]), ['expected_cycle' => '1', 'name' => 'Forged'])->assertForbidden();
+    $this->delete(route('weddings.budget-categories.destroy', [$wedding, $category]), ['expected_cycle' => '1'])->assertForbidden();
     $this->assertModelExists($budget);
     $this->assertModelExists($category);
 });
@@ -59,9 +59,9 @@ test('Unrelated users are denied Budget reads and writes', function () {
     $budget = Budget::factory()->create();
     $this->actingAs($user)->get(route('weddings.budgets.index', $budget->wedding))->assertForbidden();
     $this->get(route('weddings.budgets.show', [$budget->wedding, $budget]))->assertForbidden();
-    $this->post(route('weddings.budgets.store', $budget->wedding), [])->assertForbidden();
-    $this->patch(route('weddings.budgets.update', [$budget->wedding, $budget]), [])->assertForbidden();
-    $this->delete(route('weddings.budgets.destroy', [$budget->wedding, $budget]))->assertForbidden();
+    $this->post(route('weddings.budgets.store', $budget->wedding), ['expected_cycle' => '1'])->assertForbidden();
+    $this->patch(route('weddings.budgets.update', [$budget->wedding, $budget]), ['expected_cycle' => '1'])->assertForbidden();
+    $this->delete(route('weddings.budgets.destroy', [$budget->wedding, $budget]), ['expected_cycle' => '1'])->assertForbidden();
     $this->assertModelExists($budget);
 });
 
@@ -74,11 +74,11 @@ test('Nested bindings reject a foreign Budget or category before mutation', func
     $global = BudgetCategory::factory()->create();
     $this->actingAs($user);
     $this->get(route('weddings.budgets.show', [$wedding, $foreign]))->assertNotFound();
-    $this->patch(route('weddings.budgets.update', [$wedding, $foreign]), ['name' => 'Forged'])->assertNotFound();
-    $this->delete(route('weddings.budgets.destroy', [$wedding, $foreign]))->assertNotFound();
+    $this->patch(route('weddings.budgets.update', [$wedding, $foreign]), ['expected_cycle' => '1', 'name' => 'Forged'])->assertNotFound();
+    $this->delete(route('weddings.budgets.destroy', [$wedding, $foreign]), ['expected_cycle' => '1'])->assertNotFound();
     foreach ([$foreignCategory, $global] as $category) {
-        $this->patch(route('weddings.budget-categories.update', [$wedding, $category]), ['name' => 'Forged'])->assertNotFound();
-        $this->delete(route('weddings.budget-categories.destroy', [$wedding, $category]))->assertNotFound();
+        $this->patch(route('weddings.budget-categories.update', [$wedding, $category]), ['expected_cycle' => '1', 'name' => 'Forged'])->assertNotFound();
+        $this->delete(route('weddings.budget-categories.destroy', [$wedding, $category]), ['expected_cycle' => '1'])->assertNotFound();
         $this->assertModelExists($category);
     }
     $this->assertModelExists($foreign);
@@ -98,5 +98,5 @@ test('Budget Actions reauthorize revoked membership against the persisted Weddin
 test('Budget routes redirect guests to login', function () {
     $budget = Budget::factory()->create();
     $this->get(route('weddings.budgets.index', $budget->wedding))->assertRedirect(route('login.owner'));
-    $this->post(route('weddings.budgets.store', $budget->wedding), [])->assertRedirect(route('login.owner'));
+    $this->post(route('weddings.budgets.store', $budget->wedding), ['expected_cycle' => '1'])->assertRedirect(route('login.owner'));
 });

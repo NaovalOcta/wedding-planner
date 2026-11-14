@@ -9,6 +9,7 @@ import {
     destroy,
 } from '@/actions/App/Http/Controllers/BudgetController';
 import { selectBudgetIds, reconcileBudgetSelection } from '@/lib/budget';
+import { usePlanningCycleVersion } from '@/lib/planning-cycle';
 import type { useBudgetExpenses } from '@/hooks/use-budget-expenses';
 
 export type BudgetExpenseState = ReturnType<typeof useBudgetExpenses>;
@@ -28,6 +29,7 @@ export default function BudgetTable({
     expenseState,
 }: Props) {
     const { weddingId } = usePage<BudgetPageProps>().props;
+    const expectedCycle = usePlanningCycleVersion();
     const [selection, setSelection] = useState<{ key: string; ids: string[] }>({
         key: selectionKey,
         ids: [],
@@ -93,7 +95,9 @@ export default function BudgetTable({
                 ? bulkDestroy.url({ wedding: weddingId })
                 : destroy.url({ wedding: weddingId, budget: snapshot[0] }),
             {
-                ...(bulk ? { data: { budget_ids: snapshot } } : {}),
+                data: bulk
+                    ? { expected_cycle: expectedCycle, budget_ids: snapshot }
+                    : { expected_cycle: expectedCycle },
                 preserveState: true,
                 preserveScroll: true,
                 onSuccess: () => setSelection({ key: selectionKey, ids: [] }),

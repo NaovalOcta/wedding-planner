@@ -13,12 +13,14 @@ class LeaveWedding
     /**
      * Remove the authenticated user's member-level access to the target Wedding.
      */
-    public function handle(User $user, Wedding $wedding): void
+    public function handle(User $user, Wedding $wedding, string $expectedCycle): void
     {
-        DB::transaction(function () use ($user, $wedding): void {
+        DB::transaction(function () use ($user, $wedding, $expectedCycle): void {
+            $locked = Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
+            app(RequireCurrentWeddingCycle::class)->handle($locked, $expectedCycle);
             $membership = WeddingMember::query()
                 ->where('user_id', $user->id)
-                ->where('wedding_id', $wedding->id)
+                ->where('wedding_id', $locked->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 

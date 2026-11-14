@@ -8,7 +8,6 @@ use App\Actions\Guests\ListWeddingGuests;
 use App\Actions\Guests\LockGuestAdministration;
 use App\Actions\Guests\ManageGuestModeration;
 use App\Actions\Guests\OverrideGuestRsvp;
-use App\Actions\Guests\UpdateGuestCapacity;
 use App\Actions\Weddings\RequireCurrentWeddingCycle;
 use App\Http\Requests\Guests\GuestManagementRequest;
 use App\Models\Guest;
@@ -41,13 +40,6 @@ class GuestManagementController extends Controller
             $cycle->handle($lockedWedding, $request->string('expected_cycle')->toString());
             $correct->handle($request->user(), $lockedWedding, $guest, $request->only('name'));
         }, 3);
-
-        return $this->done($request, $wedding);
-    }
-
-    public function capacity(GuestManagementRequest $request, Wedding $wedding, UpdateGuestCapacity $update): JsonResponse|RedirectResponse
-    {
-        $this->withCurrentCycle($request, $wedding, fn (Wedding $lockedWedding) => $update->handle($request->user(), $lockedWedding, ['max_pax_per_rsvp' => $request->integer('max_pax_per_rsvp'), 'capacity_enabled' => $request->boolean('capacity_enabled'), 'capacity' => $request->filled('capacity') ? $request->integer('capacity') : null]));
 
         return $this->done($request, $wedding);
     }
@@ -108,7 +100,7 @@ class GuestManagementController extends Controller
     /** @return array<string, string> */
     private function guestRouteTemplates(Wedding $wedding): array
     {
-        $templates = ['index' => route('weddings.guests.index', $wedding, false), 'capacity' => route('weddings.guests.capacity', $wedding, false)];
+        $templates = ['index' => route('weddings.guests.index', $wedding, false), 'rsvpSettings' => route('weddings.rsvp-settings.update', $wedding, false)];
         foreach (['show', 'name', 'override', 'preview', 'remove', 'restore', 'reissue'] as $operation) {
             $templates[$operation] = route('weddings.guests.'.$operation, [$wedding, '__GUEST__'], false);
         }
