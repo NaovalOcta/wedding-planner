@@ -19,6 +19,7 @@ use App\Http\Requests\Weddings\StoreWeddingRequest;
 use App\Http\Requests\Weddings\UpdateWeddingRequest;
 use App\Models\User;
 use App\Models\Wedding;
+use App\Support\WeddingResetTestingGate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -114,6 +115,7 @@ class WeddingController extends Controller
 
         $owner = $membership->role === 'owner';
         $canEdit = $owner && $wedding->onboarding_status === 'completed' && $wedding->status !== 'Cancelled';
+        $resetTestingTarget = WeddingResetTestingGate::target($wedding, $membership->role);
 
         return Inertia::render('weddings/information', [
             'wedding' => [
@@ -130,9 +132,12 @@ class WeddingController extends Controller
                 'initial_guest_count' => $wedding->initial_guest_count,
             ],
             'permissions' => ['update' => $canEdit],
-            // The Wedding Reset control is served by the approved activation gate; it never functions before it.
-            'canReset' => false,
-            'resetTarget' => null,
+            // The Wedding Reset control stays closed outside the approved activation
+            // gate. The testing-only seam exists solely for isolated acceptance
+            // testing, is fail-closed everywhere else (see WeddingResetTestingGate),
+            // and only ever grants the capability to an eligible current Owner.
+            'canReset' => $resetTestingTarget !== null,
+            'resetTarget' => $resetTestingTarget,
         ]);
     }
 

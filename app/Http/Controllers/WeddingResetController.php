@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Weddings\ResetWedding;
 use App\Http\Requests\Weddings\ResetWeddingRequest;
 use App\Models\Wedding;
+use App\Support\WeddingResetTestingGate;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 
@@ -18,6 +19,10 @@ class WeddingResetController extends Controller
 {
     public function store(ResetWeddingRequest $request, Wedding $wedding, ResetWedding $resetWedding): RedirectResponse
     {
+        // Cached route registration is not request-time authorization to expose
+        // this testing-only endpoint, including caches from earlier builds.
+        abort_unless(WeddingResetTestingGate::enabled(), 404);
+
         $result = $resetWedding->handle($request->user(), $wedding, $request->string('expected_cycle')->toString());
 
         if ($result['outcome'] === 'replay') {

@@ -78,11 +78,11 @@ final class WeddingWriterFixture
     }
 }
 
-function weddingWriterChild(string $operation, Wedding $wedding, array $data): Process
+function weddingWriterChild(string $operation, Wedding $wedding, array $data, ?string $barrierDir = null): Process
 {
     $process = new Process([PHP_BINARY, base_path('tests/Fixtures/WeddingResetWrite.php'), $operation, (string) $wedding->id, base64_encode(json_encode($data, JSON_THROW_ON_ERROR))], base_path(),
-        ['APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql', 'DB_DATABASE' => 'wedding_planner_testing', 'DB_URL' => '']);
-    $process->setTimeout(25);
+        ['APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql', 'DB_DATABASE' => 'wedding_planner_testing', 'DB_URL' => '', 'WEDDING_DEADLOCK_BARRIER_DIR' => $barrierDir ?? '']);
+    $process->setTimeout(30);
 
     return $process;
 }

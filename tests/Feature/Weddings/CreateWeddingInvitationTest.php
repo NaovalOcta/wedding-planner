@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Weddings\ResetWedding;
 use App\Mail\WeddingInvitationMail;
 use App\Models\User;
 use App\Models\Wedding;
@@ -59,6 +60,83 @@ test('creates an invitation for an eligible registered user and sends its raw to
     Mail::assertSent(WeddingInvitationMail::class, 1);
 
     $this->travelBack();
+});
+
+test('after a reset and re-onboarding a newly issued invitation can be redeemed while the pre-reset token stays invalid', function () {
+    Mail::fake();
+    [$owner, $wedding] = weddingInvitationOwner();
+    $first = User::factory()->create(['email' => 'first@example.test']);
+    $second = User::factory()->create(['email' => 'second@example.test']);
+
+    // A pre-reset invitation exists for the first invitee.
+    $this->actingAs($owner)
+        ->post(route('weddings.invitations.store', $wedding), ['email' => $first->email, 'expected_cycle' => '1'])
+        ->assertRedirect(route('dashboard'));
+    $oldInvitation = WeddingInvitation::query()->sole();
+    $oldToken = null;
+    Mail::assertSent(WeddingInvitationMail::class, function (WeddingInvitationMail $mail) use (&$oldToken): bool {
+        $oldToken = $mail->token;
+
+        return true;
+    });
+
+    // Reset, then complete same-root re-onboarding as the owner (cycle 2).
+    app(ResetWedding::class)->handle($owner, $wedding, '1');
+    $this->actingAs($owner)
+        ->post(route('weddings.onboarding.complete', $wedding), [
+            'wedding_name' => 'Reset Wedding',
+            'bride_name' => 'Bride',
+            'groom_name' => 'Groom',
+            'wedding_date' => '2027-03-01',
+            'wedding_end_date' => '2027-03-01',
+            'description' => null,
+            'venue' => 'Venue',
+            'address' => 'Address',
+            'city' => 'Jakarta',
+            'initial_guest_count' => 100,
+            'expected_cycle' => '2',
+        ])
+        ->assertRedirect();
+
+    // The pre-reset token cannot be redeemed during or after the new cycle.
+    $this->actingAs($first)
+        ->from(route('dashboard'))
+        ->post(route('wedding-invitations.redeem'), ['code' => $oldToken, 'expected_cycle' => '2'])
+        ->assertRedirect(route('dashboard'))
+        ->assertSessionHasErrors('code');
+    $this->assertDatabaseMissing('wedding_members', ['user_id' => $first->id]);
+
+    // The owner issues a fresh invitation in the new cycle; it works normally.
+    Mail::fake();
+    $this->actingAs($owner)
+        ->post(route('weddings.invitations.store', $wedding), ['email' => $second->email, 'expected_cycle' => '2'])
+        ->assertRedirect(route('dashboard'));
+    $newInvitation = WeddingInvitation::query()->whereNull('revoked_at')->whereNull('accepted_at')->latest('id')->firstOrFail();
+    $newToken = null;
+    Mail::assertSent(WeddingInvitationMail::class, function (WeddingInvitationMail $mail) use (&$newToken): bool {
+        $newToken = $mail->token;
+
+        return true;
+    });
+
+    expect($newInvitation->id)->not->toBe($oldInvitation->id);
+
+    $this->actingAs($second)
+        ->post(route('wedding-invitations.redeem'), ['code' => $newToken, 'expected_cycle' => '2'])
+        ->assertRedirect(route('dashboard'));
+    $this->assertDatabaseHas('wedding_members', [
+        'user_id' => $second->id,
+        'wedding_id' => $wedding->id,
+        'role' => 'member',
+    ]);
+
+    // The pre-reset token is still rejected afterwards.
+    $this->actingAs($first)
+        ->from(route('dashboard'))
+        ->post(route('wedding-invitations.redeem'), ['code' => $oldToken, 'expected_cycle' => '2'])
+        ->assertRedirect(route('dashboard'))
+        ->assertSessionHasErrors('code');
+    $this->assertDatabaseMissing('wedding_members', ['user_id' => $first->id]);
 });
 
 test('derives audit and lifecycle fields from the server instead of invitation input', function () {

@@ -1,11 +1,13 @@
 <?php
 
 use App\Actions\Weddings\StaleWeddingCycle;
+use App\Http\Controllers\WeddingResetController;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Guest;
 use App\Models\Wedding;
+use App\Support\WeddingResetTestingGate;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -18,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -27,6 +30,16 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        then: function (): void {
+            // Testing-only seam for isolated acceptance testing. Never registered
+            // outside APP_ENV=testing with the explicit WEDDING_RESET_TESTING_ONLY
+            // flag; local, staging and production ignore the flag entirely.
+            if (WeddingResetTestingGate::enabled()) {
+                Route::middleware(['web', 'auth', 'verified'])
+                    ->post('weddings/{wedding}/reset', [WeddingResetController::class, 'store'])
+                    ->name('weddings.reset.store');
+            }
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo(fn () => route('login.owner'));

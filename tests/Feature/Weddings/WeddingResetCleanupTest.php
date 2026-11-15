@@ -1,6 +1,10 @@
 <?php
 
 use App\Actions\Weddings\DeleteWeddingCycleData;
+use App\Actions\Weddings\ResetWedding;
+use App\Http\Controllers\WeddingResetController;
+use App\Models\Budget;
+use App\Models\BudgetCategory;
 use App\Models\Guest;
 use App\Models\GuestMessageDelivery;
 use App\Models\PhoneVerificationChallenge;
@@ -11,7 +15,9 @@ use App\Models\Wedding;
 use App\Models\WeddingInvitation;
 use App\Models\WeddingMember;
 use App\Models\WeddingVendor;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
 function seedResetGraph(string $key, int $sharedGlobalCategoryId): array
@@ -130,6 +136,44 @@ function cleanup(int $weddingId): void
         $locked = Wedding::withTrashed()->whereKey($weddingId)->lockForUpdate()->firstOrFail();
         app(DeleteWeddingCycleData::class)->handle($locked);
     }, 3);
+}
+
+/**
+ * Registers a test-local listener that lets the real Reset transaction run its
+ * cleanup and its epoch increment, observes the bumped epoch from inside the
+ * transaction, then forces the transaction to abort before it can commit.
+ * The listener becomes inert once the returned box is disarmed.
+ *
+ * @return object{observed: ?string, armed: bool}
+ */
+function armPostBumpCommitFailure(int $weddingId): object
+{
+    $box = (object) ['observed' => null, 'armed' => true];
+    DB::listen(static function (QueryExecuted $query) use ($box, $weddingId): void {
+        if (! $box->armed) {
+            return;
+        }
+        $sql = strtolower($query->sql);
+        if (str_contains($sql, 'update') && str_contains($sql, '`weddings`') && str_contains($sql, 'planning_cycle_version')) {
+            $box->observed = (string) DB::table('weddings')->where('id', $weddingId)->value('planning_cycle_version');
+
+            throw new RuntimeException('injected post-bump pre-commit failure');
+        }
+    });
+
+    return $box;
+}
+
+/** Mark a fixture wedding with public invitation credentials worth rolling back. */
+function seedInvalidationAuthority(Wedding $wedding): void
+{
+    DB::table('weddings')->where('id', $wedding->id)->update([
+        'guest_invitation_token_hash' => str_repeat('h', 64),
+        'guest_invitation_token_encrypted' => 'not-a-decryptable-payload',
+        'guest_invitation_generation' => 4,
+        'guest_invitation_expires_at' => now('UTC')->addMonth(),
+        'guest_invitation_invalidated_at' => null,
+    ]);
 }
 
 test('cleanup aborts on cross-Wedding references without changing data', function (string $injection) {
@@ -311,7 +355,7 @@ function scopedSnapshot(int $weddingId, int $sharedGlobalCategoryId): string
         'guest_otp_request_reservations' => DB::table('guest_otp_request_reservations')->orderBy('id')->get()->all(),
     ];
 
-    return json_encode($parts);
+    return json_encode($parts, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
 }
 
 test('cleanup handles a wedding with more guests than the deletion chunk size', function () {
@@ -345,4 +389,146 @@ test('another Wedding remains byte-equivalent after cleanup', function () {
     cleanup($a['wedding']->id);
 
     expect(scopedSnapshot($b['wedding']->id, $shared))->toBe($snapshotBefore);
+});
+
+test('a custom category name can be reused through Budget creation after same-root re-onboarding', function () {
+    [$a, $b, $shared] = seedTwoGraphs();
+    $wedding = $a['wedding'];
+    $foreignBefore = hash('sha256', scopedSnapshot($b['wedding']->id, $shared));
+    $globalBefore = (array) DB::table('budget_categories')->find($shared);
+    $payload = ['name' => 'Transport', 'estimated_amount' => 100, 'custom_category_name' => 'Reusable Transport', 'expected_cycle' => '1'];
+    $url = route('weddings.budgets.store', $wedding);
+    $this->actingAs($a['owner'])->post($url, $payload)->assertSessionHasNoErrors();
+    $oldCategory = BudgetCategory::query()->where('wedding_id', $wedding->id)->where('name', 'Reusable Transport')->sole();
+    $oldBudget = Budget::query()->where('budget_category_id', $oldCategory->id)->sole();
+    $oldVendor = WeddingVendor::factory()->for($wedding)->create(['budget_category_id' => $oldCategory->id]);
+
+    app(ResetWedding::class)->handle($a['owner'], $wedding, '1');
+
+    $this->assertModelMissing($oldCategory);
+    $this->assertModelMissing($oldBudget);
+    $this->assertModelMissing($oldVendor);
+    $this->actingAs($a['owner'])->post(route('weddings.onboarding.complete', $wedding), [
+        'wedding_name' => 'Replanned Wedding', 'bride_name' => 'Bride', 'groom_name' => 'Groom',
+        'wedding_date' => '2030-11-30', 'wedding_end_date' => '2030-11-30',
+        'description' => null, 'initial_guest_count' => 100, 'venue' => 'Venue',
+        'address' => 'Address', 'city' => 'Jakarta', 'expected_cycle' => '2',
+    ])->assertSessionHasNoErrors()->assertRedirect(route('weddings.show', $wedding));
+    $this->post($url, [...$payload, 'expected_cycle' => '2'])->assertSessionHasNoErrors();
+    $newCategory = BudgetCategory::query()->where('wedding_id', $wedding->id)->sole();
+    expect($newCategory->name)->toBe('Reusable Transport');
+    expect($newCategory->id)->not->toBe($oldCategory->id);
+    expect($wedding->fresh()->planning_cycle_version)->toBe('2');
+    expect(Budget::query()->where('wedding_id', $wedding->id)->sole()->budget_category_id)->toBe($newCategory->id);
+
+    $this->post($url, [...$payload, 'expected_cycle' => '2'])->assertSessionHasErrors('custom_category_name');
+    $this->postJson($url, [...$payload, 'custom_category_name' => 'Stale Category'])->assertStatus(409);
+    foreach ([$a['member'], User::factory()->create()] as $unauthorized) {
+        $this->actingAs($unauthorized)->postJson($url, [
+            ...$payload, 'custom_category_name' => 'Unauthorized Category', 'expected_cycle' => '2',
+        ])->assertForbidden();
+    }
+    expect(BudgetCategory::query()->where('wedding_id', $wedding->id)->count())->toBe(1);
+    expect(Budget::query()->where('wedding_id', $wedding->id)->count())->toBe(1);
+    expect((array) DB::table('budget_categories')->find($shared))->toBe($globalBefore);
+    expect(hash('sha256', scopedSnapshot($b['wedding']->id, $shared)))->toBe($foreignBefore);
+    expect((int) DB::selectOne('SELECT @@FOREIGN_KEY_CHECKS AS enabled')->enabled)->toBe(1);
+    expect(DB::table('budgets')->leftJoin('budget_categories', 'budget_categories.id', '=', 'budgets.budget_category_id')
+        ->where('budgets.wedding_id', $wedding->id)->whereNull('budget_categories.id')->count())->toBe(0);
+
+    $guest = Guest::factory()->verified('+62813000005')->for($wedding)->create();
+    Rsvp::factory()->for($guest)->create();
+    PhoneVerificationChallenge::factory()->for($wedding)->create(['purpose' => 'read']);
+    $before = scopedSnapshot($wedding->id, $shared);
+    config(['wedding-reset.testing_only' => true]);
+    Route::middleware(['web', 'auth', 'verified'])->post('/weddings/{wedding}/reset', [WeddingResetController::class, 'store'])->name('weddings.reset.store');
+    $this->actingAs($a['owner'])->postJson('/weddings/'.$wedding->id.'/reset', [
+        'confirmation' => 'RESET', 'expected_cycle' => '1',
+    ])->assertStatus(409);
+    expect(scopedSnapshot($wedding->id, $shared))->toBe($before);
+    expect(hash('sha256', scopedSnapshot($b['wedding']->id, $shared)))->toBe($foreignBefore);
+});
+
+test('a failure after the epoch increment but before commit rolls back the whole reset', function () {
+    [$a, $b, $shared] = seedTwoGraphs();
+    seedInvalidationAuthority($a['wedding']);
+    $snapshotA = scopedSnapshot($a['wedding']->id, $shared);
+    $snapshotB = scopedSnapshot($b['wedding']->id, $shared);
+
+    $failure = armPostBumpCommitFailure($a['wedding']->id);
+    try {
+        expect(fn () => app(ResetWedding::class)->handle($a['owner'], $a['wedding'], '1'))
+            ->toThrow(RuntimeException::class, 'injected post-bump pre-commit failure');
+    } finally {
+        $failure->armed = false;
+    }
+
+    // The bump executed inside the transaction and was observed there, yet nothing of it survived.
+    expect($failure->observed)->toBe('2');
+    expect(DB::transactionLevel())->toBe(1);
+    expect(scopedSnapshot($a['wedding']->id, $shared))->toBe($snapshotA);
+    expect(scopedSnapshot($b['wedding']->id, $shared))->toBe($snapshotB);
+    expect((string) DB::table('weddings')->where('id', $a['wedding']->id)->value('planning_cycle_version'))->toBe('1');
+    expect(DB::table('weddings')->where('id', $a['wedding']->id)->value('onboarding_status'))->toBe('completed');
+    expect(DB::table('weddings')->where('id', $a['wedding']->id)->value('guest_invitation_generation'))->toBe(4);
+    expect(DB::table('guests')->where('wedding_id', $a['wedding']->id)->count())->toBe(4);
+    expect(DB::table('wedding_members')->where('wedding_id', $a['wedding']->id)->where('role', '!=', 'owner')->count())->toBe(1);
+    expect(DB::table('wedding_invitations')->where('wedding_id', $a['wedding']->id)->whereNull('accepted_at')->whereNull('revoked_at')->count())->toBe(2);
+
+    // A valid retry with the original expected epoch performs one full reset.
+    expect(app(ResetWedding::class)->handle($a['owner']->fresh(), $a['wedding']->fresh(), '1'))->toBe(['outcome' => 'reset']);
+    expect((string) DB::table('weddings')->where('id', $a['wedding']->id)->value('planning_cycle_version'))->toBe('2');
+    expect(DB::table('weddings')->where('id', $a['wedding']->id)->value('onboarding_status'))->toBe('incomplete');
+    expect(DB::table('weddings')->where('id', $a['wedding']->id)->value('guest_invitation_generation'))->toBe(5);
+    expect(DB::table('guests')->where('wedding_id', $a['wedding']->id)->count())->toBe(0);
+    expect(DB::table('wedding_members')->where('wedding_id', $a['wedding']->id)->where('role', '!=', 'owner')->count())->toBe(0);
+    expect(DB::table('wedding_invitations')->where('wedding_id', $a['wedding']->id)->whereNull('accepted_at')->whereNull('revoked_at')->count())->toBe(0);
+    expect(scopedSnapshot($b['wedding']->id, $shared))->toBe($snapshotB);
+});
+
+test('isolated reset endpoint reports failure without success feedback when the transaction aborts after the epoch increment', function () {
+    config(['wedding-reset.testing_only' => true]);
+    Route::middleware(['web', 'auth', 'verified'])->post('/weddings/{wedding}/reset', [WeddingResetController::class, 'store'])->name('weddings.reset.store');
+    [$a, $b, $shared] = seedTwoGraphs();
+    seedInvalidationAuthority($a['wedding']);
+    $snapshotA = scopedSnapshot($a['wedding']->id, $shared);
+    $snapshotB = scopedSnapshot($b['wedding']->id, $shared);
+
+    $failure = armPostBumpCommitFailure($a['wedding']->id);
+    config(['app.debug' => false]);
+    try {
+        $response = $this->actingAs($a['owner'])->post('/weddings/'.$a['wedding']->id.'/reset', [
+            'confirmation' => 'RESET',
+            'expected_cycle' => '1',
+        ]);
+    } finally {
+        $failure->armed = false;
+        config(['app.debug' => true]);
+    }
+
+    // The established default exception contract: a non-HTTP exception is a 500, never a success redirect.
+    expect($failure->observed)->toBe('2');
+    $response->assertStatus(500);
+    expect($response->isRedirection())->toBeFalse();
+    expect($response->headers->get('location'))->toBeNull();
+    expect(session('inertia.flash_data', []))->not->toHaveKey('toast');
+    expect($response->getContent())->not->toContain(str_repeat('h', 64));
+    expect($response->getContent())->not->toContain('injected post-bump pre-commit failure');
+    expect(scopedSnapshot($a['wedding']->id, $shared))->toBe($snapshotA);
+    expect(scopedSnapshot($b['wedding']->id, $shared))->toBe($snapshotB);
+    expect((string) DB::table('weddings')->where('id', $a['wedding']->id)->value('planning_cycle_version'))->toBe('1');
+    expect(DB::table('weddings')->where('id', $a['wedding']->id)->value('onboarding_status'))->toBe('completed');
+
+    // Once the failure condition is removed, the same expected epoch is still valid and succeeds once.
+    $retry = $this->actingAs($a['owner'])->post('/weddings/'.$a['wedding']->id.'/reset', [
+        'confirmation' => 'RESET',
+        'expected_cycle' => '1',
+    ]);
+    $retry->assertRedirect(route('weddings.onboarding.edit', $a['wedding']));
+    expect((string) DB::table('weddings')->where('id', $a['wedding']->id)->value('planning_cycle_version'))->toBe('2');
+    expect(DB::table('weddings')->where('id', $a['wedding']->id)->value('onboarding_status'))->toBe('incomplete');
+    expect(DB::table('weddings')->where('id', $a['wedding']->id)->value('guest_invitation_generation'))->toBe(5);
+    expect(DB::table('guests')->where('wedding_id', $a['wedding']->id)->count())->toBe(0);
+    expect((session('inertia.flash_data')['toast']['type'] ?? null))->toBe('success');
+    expect(scopedSnapshot($b['wedding']->id, $shared))->toBe($snapshotB);
 });

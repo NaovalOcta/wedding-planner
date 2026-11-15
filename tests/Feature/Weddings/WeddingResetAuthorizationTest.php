@@ -325,6 +325,37 @@ test('reset lost response reconciles with the same expected cycle without writin
     expect(Guest::query()->find($postResetGuest->id))->not->toBeNull();
 });
 
+test('reset preserves the unsigned bigint ceiling and authorizes before replay disclosure', function () {
+    ['wedding' => $wedding, 'owner' => $owner, 'member' => $member] = seedOrchestrationGraph('maximum');
+    $maximum = '18446744073709551615';
+    $previous = '18446744073709551614';
+    $reset = app(ResetWedding::class);
+    DB::table('weddings')->where('id', $wedding->id)->update(['planning_cycle_version' => $previous]);
+    expect($reset->handle($owner, $wedding, $previous))->toBe(['outcome' => 'reset']);
+    expect($wedding->fresh()->planning_cycle_version)->toBe($maximum);
+
+    $guest = Guest::factory()->for($wedding)->create();
+    $replayState = $wedding->fresh()->getRawOriginal();
+    expect($reset->handle($owner, $wedding, $previous))->toBe(['outcome' => 'replay']);
+    foreach ([$member, User::factory()->create()] as $unauthorized) {
+        expect(fn () => $reset->handle($unauthorized, $wedding, $previous))->toThrow(AuthorizationException::class);
+    }
+    expect($wedding->fresh()->getRawOriginal())->toBe($replayState);
+
+    DB::table('weddings')->where('id', $wedding->id)->update(['onboarding_status' => 'completed']);
+    $completedState = $wedding->fresh()->getRawOriginal();
+    expect(fn () => $reset->handle($owner, $wedding, $maximum))->toThrow(StaleWeddingCycle::class);
+    config(['wedding-reset.testing_only' => true]);
+    Route::middleware(['web', 'auth', 'verified'])->post('/weddings/{wedding}/reset', [WeddingResetController::class, 'store'])->name('weddings.reset.store');
+    foreach (['18446744073709551616', '01', '-1', '1.5', '1e2', '', 'abc'] as $invalid) {
+        $this->actingAs($owner)->postJson('/weddings/'.$wedding->id.'/reset', [
+            'confirmation' => 'RESET', 'expected_cycle' => $invalid,
+        ])->assertUnprocessable()->assertJsonValidationErrors('expected_cycle');
+    }
+    expect($wedding->fresh()->getRawOriginal())->toBe($completedState);
+    $this->assertModelExists($guest);
+});
+
 test('reset lost response after onboarding completion rejects the stale cycle without deleting new-cycle data', function () {
     ['wedding' => $wedding, 'owner' => $owner] = seedOrchestrationGraph('stale');
     app(ResetWedding::class)->handle($owner, $wedding, '1');
@@ -339,6 +370,7 @@ test('reset lost response after onboarding completion rejects the stale cycle wi
 });
 
 test('isolated reset endpoint commits, reconciles a replay and rejects a stale cycle truthfully', function () {
+    config(['wedding-reset.testing_only' => true]);
     Route::middleware(['web', 'auth', 'verified'])->post('/weddings/{wedding}/reset', [WeddingResetController::class, 'store'])->name('weddings.reset.store');
     ['wedding' => $wedding, 'owner' => $owner, 'member' => $member] = seedOrchestrationGraph('http');
 
@@ -364,6 +396,7 @@ test('isolated reset endpoint commits, reconciles a replay and rejects a stale c
 });
 
 test('isolated reset endpoint rejects outsiders and unverified accounts without leaking state', function () {
+    config(['wedding-reset.testing_only' => true]);
     Route::middleware(['web', 'auth', 'verified'])->post('/weddings/{wedding}/reset', [WeddingResetController::class, 'store'])->name('weddings.reset.store');
     ['wedding' => $wedding] = seedOrchestrationGraph('httpdeny');
     $outsider = User::factory()->create();
