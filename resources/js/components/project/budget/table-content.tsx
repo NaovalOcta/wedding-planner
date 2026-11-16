@@ -154,8 +154,8 @@ export default function BudgetTableContent({ budgets, selectedIds, toggleSelect 
         </tr>
         <DropdownExpense
           budget={budget}
-          isExpanded={expandedBudgetIds.includes(
-            Number(budget.budget_id))
+          isExpanded={
+            expandedBudgetIds.includes(Number(budget.budget_id))
           }
         />
       </Fragment>
@@ -173,7 +173,7 @@ export default function BudgetTableContent({ budgets, selectedIds, toggleSelect 
       ) : (
         <tr>
           <td
-            colSpan={6}
+            colSpan={8}
             className="px-5 py-8 text-center text-muted-foreground"
           >
             Tidak ada data Budget.

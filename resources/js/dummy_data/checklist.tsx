@@ -1,5 +1,5 @@
 import { ChecklistItem } from "@/types/project/checklist";
-import { taskDummy } from "./task";
+import { emptyTaskDummy, taskDummy } from "./task";
 
 export const checklistDummy: ChecklistItem[] = [
   {
@@ -8,7 +8,7 @@ export const checklistDummy: ChecklistItem[] = [
     description: "Checklist Untuk Acara Pernikahan",
     createdAt: new Date('2026-10-01'),
     updatedAt: new Date('2026-10-05'),
-    tasks: taskDummy
+    tasks: emptyTaskDummy
   },
   {
     checklist_id: 2,
@@ -26,5 +26,4 @@ export const checklistDummy: ChecklistItem[] = [
     updatedAt: new Date('2026-10-05'),
     tasks: taskDummy
   },
-
 ]

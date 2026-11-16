@@ -3,14 +3,13 @@ import { Button } from '@/components/ui/button';
 import { SearchBar } from '@/components/search-bar';
 import { Select, SelectContent, SelectItem } from '@/components/ui/select';
 import { SelectTrigger, SelectValue } from '@radix-ui/react-select';
-import { ArrowUpDown, CalendarClock, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, CircleX, Clock3, Filter, MapPin, Plus } from 'lucide-react';
+import { ArrowUpDown, CalendarClock, CalendarDays, CheckCircle2, CircleX, Clock3, Filter, MapPin, Plus } from 'lucide-react';
 import { useDrawerForm } from '@/hooks/use-drawer-form';
 import { EventItem, eventStatus } from '@/types/project/event';
 import { eventDummy } from '@/dummy_data/event';
 import EventForm from '@/components/project/event/event-form';
 import EventTable from '@/components/project/event/table';
 import { Badge } from '@/components/ui/badge';
-import { event as project_event } from '@/routes/project';
 
 export default function ManageEvent() {
   // Get current url
@@ -58,7 +57,7 @@ export default function ManageEvent() {
    * Get Status Badge
    */
   const getStatusBadge = (status: string) => {
-    const baseBadgeStyle = "w-auto px-4 rounded-full text-white text-xs";
+    const baseBadgeStyle = "w-auto px-4 rounded-full text-white text-xs break-all";
 
     switch (status) {
       case 'pending':
@@ -98,14 +97,14 @@ export default function ManageEvent() {
     <>
       <Head title="Manage Event" />
       <div className="m-5 sm:m-10 space-y-5">
-        <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-center text-center lg:text-start">
+        <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-start text-start">
           <div>
             <h1 className="text-3xl text-foreground font-semibold">Event Management</h1>
             <p className="text-muted-foreground">Kelola Event pernikahan dibawah ini</p>
           </div>
         </div>
         {/* Dashboard overview */}
-        <section className="space-y-4">
+        <section className="space-y-4 break-all sm:break-normal">
           {/* Total events */}
           <div className="w-full rounded-xl border border-border bg-card p-5 text-center sm:text-start">
             <div className="gap-2 flex flex-col sm:flex-row items-center justify-between">
@@ -197,7 +196,7 @@ export default function ManageEvent() {
           </div>
         </section>
         {/* Nearest upcoming Events */}
-        <section className="rounded-xl border border-border bg-card text-center sm:text-start">
+        <section className="rounded-xl border border-border bg-card text-center sm:text-start break-all sm:break-normal">
           {/* Heading */}
           <div className="p-5 gap-3 flex flex-col sm:flex-row items-center justify-between border-b border-border">
             <div>
@@ -208,7 +207,7 @@ export default function ManageEvent() {
                 Jadwal berikutnya yang perlu Anda persiapkan.
               </p>
             </div>
-            <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-2 text-sm text-muted-foreground">
               <Clock3 className="size-4" />
               Diurutkan berdasarkan waktu terdekat
             </div>
@@ -219,10 +218,10 @@ export default function ManageEvent() {
               upcomingEvents.map((event) => (
                 <div
                   key={event.event_id}
-                  className="flex flex-col gap-4 p-5 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center"
+                  className="p-5 gap-4 flex flex-col sm:flex-row sm:items-center transition-colors hover:bg-muted"
                 >
                   {/* Date block */}
-                  <div className="flex size-14 shrink-0 flex-col items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <div className="size-full sm:size-14 py-1 flex flex-col justify-center items-center rounded-xl bg-primary/20 text-primary">
                     <span className="text-xl font-bold leading-none">
                       {new Date(event.start_at).getDate()}
                     </span>
@@ -235,22 +234,24 @@ export default function ManageEvent() {
                   </div>
                   {/* Event information */}
                   <div className="min-w-0 flex-1">
-                    <div className="gap-5 flex flex-col items-center sm:flex-row">
+                    <div className="gap-5 flex flex-col sm:flex-row items-center">
                       <h3 className="font-semibold wrap-break-word">
                         {event.title}
                       </h3>
-                      {getStatusBadge(event.status || "planned")}
+                      <span className="break-all sm:break-normal">
+                        {getStatusBadge(event.status || "planned")}
+                      </span>
                     </div>
                     <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
                       {event.description || 'Tidak ada deskripsi.'}
                     </p>
                     <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground sm:justify-start">
-                      <span className="flex items-center gap-1.5">
+                      <span className="flex flex-col sm:flex-row items-center gap-1.5">
                         <CalendarDays className="size-3.5" />
                         {handleDateFormat(new Date(event.start_at))}
                       </span>
                       {event.location && (
-                        <span className="flex items-center gap-1.5">
+                        <span className="flex flex-col sm:flex-row items-center gap-1.5">
                           <MapPin className="size-3.5" />
                           {event.location}
                         </span>
@@ -260,7 +261,7 @@ export default function ManageEvent() {
                 </div>
               ))
             ) : (
-              <div className="flex flex-col items-center justify-center px-5 py-12 text-center">
+              <div className="flex flex-col items-center justify-center px-5 py-12 text-center break-all sm:break-normal">
                 <CalendarDays className="size-8 text-muted-foreground" />
                 <h3 className="mt-4 font-semibold">
                   Tidak ada event terdekat
@@ -278,13 +279,13 @@ export default function ManageEvent() {
           className="hover:text-white"
           asChild
         >
-          <div className="flex flex-row items-center">
+          <div className="flex flex-wrap text-center items-center break-all sm:break-normal">
             <i className="fa-solid fa-plus mr-2 hover:text-white"></i>
             <p>Tambah Event</p>
           </div>
         </Button>
         {/** Search Section */}
-        <div className="w-full gap-5 flex flex-col lg:flex-row justify-between">
+        <div className="w-full gap-5 flex flex-col lg:flex-row justify-between items-start lg:items-center">
           {/* Search Bar */}
           <SearchBar
             id="search_bar"
@@ -292,9 +293,9 @@ export default function ManageEvent() {
             placeholder="Cari Event yang anda inginkan..."
           />
           {/** Filter and Sort Section */}
-          <div className="w-auto gap-5 flex flex-col md:flex-row items-end ">
+          <div className="w-full md:w-auto gap-5 flex flex-col md:flex-row items-start">
             {/* Event Status Filter */}
-            <div className="w-full min-w-0 md:min-w-50 md:max-w-50 gap-2 flex items-start">
+            <div className="w-full min-w-0 md:min-w-45 max-w-45 gap-2 flex items-start">
               <Select name="status_filter">
                 <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <div className="w-full gap-5 flex justify-between items-center capitalize">
@@ -314,7 +315,7 @@ export default function ManageEvent() {
               </Select>
             </div>
             {/* Sorting */}
-            <div className="w-full min-w-0 md:min-w-50 md:max-w-50 gap-2 flex items-center ">
+            <div className="w-full min-w-0 md:min-w-45 max-w-45 gap-2 flex items-center ">
               <Select name="sorting_status">
                 <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <div className="gap-5 flex justify-between items-center">

@@ -8,7 +8,7 @@ const logoVariants = cva(
     variants: {
       size: {
         sm: 'min-w-22',
-        md: 'min-w-40',
+        md: 'min-w-22 sm:min-w-40',
       },
     },
     defaultVariants: {

@@ -27,14 +27,15 @@ import {
   rsvp_settings as manage_rsvp_setting,
 } from '@/routes/project';
 
-type PageProps = {
-  auth: Auth;
-};
-
 export function AppSidebar() {
-  {/* Membuat AppLogo hanya muncul ketika sidebar sedang terbuka. */ }
-  const { open } = useSidebar();
-  const { auth } = usePage<PageProps>().props;
+  // Get 'open' and 'isMobile' the sidebar property
+  const { open, isMobile } = useSidebar();
+  /**
+   * Check condition whether:
+   * 1. it is closed by user
+   * 2. It is automatically closed (Sidebar ln. 180)
+   */
+  const isOpen = open && !isMobile;
   const { url } = usePage();
   const role = url.includes('member') ? 'member' : 'admin';
   const projectDummyId = 1;
@@ -119,12 +120,11 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon" variant="inset" className="border-r-2 border-border shadow-sm">
       <div className={`${open ? "" : "p-2"} flex items-center justify-between`}>
-        {/* SidebarHeader hanya tampil jika sidebar sedang terbuka */}
         {open && (
           <SidebarHeader className="overflow-hidden">
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton variant="muted" size="lg" asChild>
+                <SidebarMenuButton variant="muted" size="lg" className="hidden md:flex" asChild>
                   <Link href={project_dashboard({ role: "admin", id: '1' })} prefetch>
                     <AppLogo />
                   </Link>
@@ -133,13 +133,11 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarHeader>
         )}
-        {/* SidebarTrigger tetap dirender di luar kondisi agar selalu muncul */}
         <SidebarTrigger className={`${open ? "-ml-1 mr-1" : "mx-auto"} hidden md:flex`} />
       </div>
       <SidebarContent>
-        <NavMain items={mainNavItems} />
+        <NavMain items={mainNavItems} open={isOpen} />
       </SidebarContent>
-      {/* TODO: Implement Footer Navigation */}
       <SidebarFooter>
         <NavUser />
       </SidebarFooter>

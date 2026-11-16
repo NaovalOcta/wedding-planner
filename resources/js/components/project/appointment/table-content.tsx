@@ -203,7 +203,7 @@ export default function AppointmentTableContent({ appointments, selectedIds, tog
       ) : (
         <tr>
           <td
-            colSpan={6}
+            colSpan={11}
             className="px-5 py-8 text-center text-muted-foreground"
           >
             Tidak ada data Appointment.

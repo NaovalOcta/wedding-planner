@@ -50,7 +50,7 @@ export default function Profile({
     <>
       <Head title="Profile settings" />
       <div>
-        <div className="h-full space-y-6 bg-background p-0 md:p-6">
+        <div className="h-full space-y-6 bg-background p-0 md:p-6 break-all sm:break-normal truncate">
           <Form
             {...ProfileController.update.form()}
             options={{

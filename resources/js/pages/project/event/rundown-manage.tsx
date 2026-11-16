@@ -1,12 +1,11 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { SearchBar } from '@/components/search-bar';
 import { Select, SelectContent, SelectItem } from '@/components/ui/select';
 import { SelectTrigger, SelectValue } from '@radix-ui/react-select';
-import { ArrowUpDown, CalendarClock, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, CircleX, Clock3, Filter, MapPin, Plus } from 'lucide-react';
+import { ArrowUpDown, CalendarDays, Clock3 } from 'lucide-react';
 import { useDrawerForm } from '@/hooks/use-drawer-form';
 import { eventDummy } from '@/dummy_data/event';
-import { eventRundownDummy } from '@/dummy_data/event_rundown';
 import { EventRundownItem } from '@/types/project/event_rundown';
 import EventRundownForm from '@/components/project/event/rundown/rundown-form';
 import EventRundownTable from '@/components/project/event/rundown/table';
@@ -26,10 +25,10 @@ export default function ManageRundown({ role, id, event_id }: manageRundownProps
   // const role = url.includes('member') ? 'member' : 'admin';
   // Used as global state to open drawer for all components
   const { open } = useDrawerForm();
-  // Event Rundown Dummy Database
-  const dummyDatabase = eventRundownDummy;
   // Event Dummy Database
   const eventDatabase = eventDummy.filter((event) => Number(event.event_id) === Number(event_id))[0];
+  // Event Rundown Dummy Database
+  const dummyDatabase = eventDatabase.eventRundown ?? [];
   // Handle Create Form with Drawer
   const handleCreateWithDrawer = (): void => {
     open<EventRundownItem>({
@@ -122,7 +121,7 @@ export default function ManageRundown({ role, id, event_id }: manageRundownProps
             </span>
           </Link>
         </div>
-        <div className="gap-5 flex flex-col lg:flex-row justify-between items-center text-center lg:text-start break-all sm:break-normal">
+        <div className="gap-5 flex flex-col lg:flex-row justify-between items-start text-start break-all sm:break-normal">
           <div>
             <h1 className="text-3xl text-foreground font-semibold">{eventDatabase.title} Rundown</h1>
             <p className="text-muted-foreground">Kelola Event Rundown pernikahan dibawah ini</p>
@@ -130,7 +129,7 @@ export default function ManageRundown({ role, id, event_id }: manageRundownProps
           {getStatusBadge(eventDatabase.status || "planned")}
         </div>
         {/* Dashboard overview */}
-        <section className="space-y-4">
+        <section className="space-y-4 break-all sm:break-normal">
           {/* Total events Rundown */}
           <div className="w-full rounded-xl border border-border bg-card p-5 text-center sm:text-start">
             <div className="gap-2 flex flex-col sm:flex-row items-center justify-between">
@@ -150,7 +149,7 @@ export default function ManageRundown({ role, id, event_id }: manageRundownProps
           </div>
         </section>
         {/* Nearest upcoming Events */}
-        <section className="rounded-xl border border-border bg-card text-center sm:text-start">
+        <section className="rounded-xl border border-border bg-card text-center sm:text-start break-all sm:break-normal">
           {/* Heading */}
           <div className="p-5 gap-3 flex flex-col sm:flex-row items-center justify-between border-b border-border">
             <div>
@@ -166,7 +165,7 @@ export default function ManageRundown({ role, id, event_id }: manageRundownProps
               Diurutkan berdasarkan waktu terdekat
             </div>
           </div>
-          {/* Appointment List */}
+          {/* Rundown List */}
           <div className="divide-y divide-border">
             {upcomingEvents.length > 0 ? (
               upcomingEvents.map((eventRundonw) => (
@@ -175,7 +174,7 @@ export default function ManageRundown({ role, id, event_id }: manageRundownProps
                   className="flex flex-col gap-4 p-5 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center"
                 >
                   {/* Date block */}
-                  <div className="flex size-14 shrink-0 flex-col items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <div className="flex flex-col items-center justify-center size-14 shrink-0 rounded-xl bg-primary text-primary">
                     <span className="text-xl font-bold leading-none">
                       {new Date(eventRundonw.start_at).getDate()}
                     </span>
@@ -228,13 +227,13 @@ export default function ManageRundown({ role, id, event_id }: manageRundownProps
           className="hover:text-white"
           asChild
         >
-          <div className="flex flex-row items-center">
+          <div className="flex flex-wrap text-center items-center break-all sm:break-normal">
             <i className="fa-solid fa-plus mr-2 hover:text-white"></i>
             <p>Tambah Event Rundown</p>
           </div>
         </Button>
         {/** Search Section */}
-        <div className="w-full gap-5 flex flex-col lg:flex-row justify-between">
+        <div className="w-full gap-5 flex flex-col lg:flex-row justify-between items-start lg:items-center">
           {/* Search Bar */}
           <SearchBar
             id="search_bar"
@@ -242,9 +241,9 @@ export default function ManageRundown({ role, id, event_id }: manageRundownProps
             placeholder="Cari Event Rundown yang anda inginkan..."
           />
           {/** Filter and Sort Section */}
-          <div className="w-auto gap-5 flex flex-col md:flex-row items-end ">
+          <div className="w-full md:w-auto gap-5 flex flex-col md:flex-row items-start">
             {/* Sorting */}
-            <div className="w-full min-w-0 md:min-w-50 md:max-w-50 gap-2 flex items-center ">
+            <div className="w-full min-w-0 md:min-w-45 max-w-45 gap-2 flex items-center ">
               <Select name="sorting_status">
                 <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <div className="gap-5 flex justify-between items-center">

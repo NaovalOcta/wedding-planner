@@ -35,7 +35,7 @@ export default function ManageVendor() {
     <>
       <Head title="Manage Vendor" />
       <div className="m-5 sm:m-10 space-y-5">
-        <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-center text-center lg:text-start">
+        <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-start text-start lg:text-start">
           <div>
             <h1 className="text-3xl text-foreground font-semibold">Vendor Management</h1>
             <p className="text-muted-foreground">Kelola Vendor pernikahan dibawah ini</p>
@@ -46,14 +46,14 @@ export default function ManageVendor() {
             className="hover:text-white"
             asChild
           >
-            <div className="flex flex-row items-center">
+            <div className="flex flex-wrap text-center items-center">
               <i className="fa-solid fa-plus mr-2 hover:text-white"></i>
               <p>Tambah Vendor</p>
             </div>
           </Button>
         </div>
         {/** Search Section */}
-        <div className="w-full gap-5 flex flex-col 2xl:flex-row justify-between">
+        <div className="w-full gap-5 flex flex-col xl:flex-row justify-between items-start xl:items-center">
           {/* Search Bar */}
           <SearchBar
             id="search_bar"
@@ -61,9 +61,9 @@ export default function ManageVendor() {
             placeholder="Cari Vendor yang anda inginkan..."
           />
           {/** Filter and Sort Section */}
-          <div className="w-full gap-5 flex flex-col md:flex-row items-end ">
+          <div className="w-full lg:w-auto gap-5 flex flex-col lg:flex-row items-start">
             {/* Vendor Category Filter */}
-            <div className="w-full min-w-0 md:min-w-50 md:max-w-50 gap-2 flex items-start">
+            <div className="w-full min-w-0 md:min-w-45 md:max-w-45 gap-2 flex items-start">
               <Select name="category_filter">
                 <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <div className="w-full gap-5 flex justify-between items-center capitalize">
@@ -83,7 +83,7 @@ export default function ManageVendor() {
               </Select>
             </div>
             {/* Vendor Status Filter */}
-            <div className="w-full min-w-0 md:min-w-50 md:max-w-50 gap-2 flex items-start">
+            <div className="w-full min-w-0 md:min-w-45 md:max-w-45 gap-2 flex items-start">
               <Select name="status_filter">
                 <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <div className="w-full gap-5 flex justify-between items-center capitalize">
@@ -109,7 +109,7 @@ export default function ManageVendor() {
               </Select>
             </div>
             {/* Sorting */}
-            <div className="w-full min-w-0 md:min-w-50 md:max-w-50 gap-2 flex items-center ">
+            <div className="w-full min-w-0 md:min-w-45 md:max-w-45 gap-2 flex items-center ">
               <Select name="sorting_status">
                 <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <div className="gap-5 flex justify-between items-center">

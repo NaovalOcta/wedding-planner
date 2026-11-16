@@ -18,24 +18,7 @@ import {
   guest as manageGuestRoute,
   rsvp as manageRsvpRoute,
 } from '@/routes/project';
-
-import { WeddingProjectItem } from '@/types/wedding-projects';
-import { ChecklistItem } from '@/types/project/checklist';
-import { BudgetItem } from '@/types/project/budget';
-import { EventItem } from '@/types/project/event';
-import { GuestItem } from '@/types/project/guest';
-import { RsvpItem } from '@/types/project/rsvp';
-
-type DashboardProps = {
-  role?: string;
-  id?: string | number;
-  project?: WeddingProjectItem;
-  checklists?: ChecklistItem[];
-  budgets?: BudgetItem[];
-  events?: EventItem[];
-  guests?: GuestItem[];
-  rsvps?: RsvpItem[];
-}
+import { DashboardProps } from '@/dummy_data/dashboard';
 
 export default function DashboardManage(props: DashboardProps) {
   // Get url from usePage
@@ -62,9 +45,9 @@ export default function DashboardManage(props: DashboardProps) {
   return (
     <>
       <Head title="Wedding Dashboard" />
-      <div className="w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 gap-6 flex flex-1 flex-col    ">
+      <div className="w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 gap-6 flex flex-1 flex-col">
         {/* Header Section */}
-        <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-center text-center lg:text-start">
+        <div className="gap-5 flex flex-col lg:flex-row justify-between items-start text-start break-all sm:break-normal">
           <div>
             <h1 className="text-3xl text-foreground font-semibold">Dashboard Overview</h1>
             <p className="text-muted-foreground">Lihat ringkasan project pernikahan Anda</p>

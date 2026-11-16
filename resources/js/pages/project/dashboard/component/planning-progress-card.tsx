@@ -46,13 +46,13 @@ export default function PlanningProgressCard({
   }, [allTasks]);
 
   return (
-    <Card className="flex flex-col justify-between">
+    <Card className="flex flex-col justify-between truncate">
       <div className="space-y-5 ">
         {/* Card Header */}
-        <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <CardHeader className="gap-2 flex flex-col md:flex-row justify-between items-start pb-2">
           {/* Card Title and Description */}
           <div>
-            <CardTitle className="text-lg flex items-center gap-2">
+            <CardTitle className="text-lg flex flex-wrap items-center gap-2">
               <ListTodo className="size-5 text-primary" />
               Planning Progress
             </CardTitle>
@@ -69,10 +69,10 @@ export default function PlanningProgressCard({
 
         {/* Card Content */}
         <CardContent className="space-y-5">
-          <div className="space-y-2">
+          <div className="space-y-2 break-all sm:break-normal">
             {/* Main Progress Bar & Percentage */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-sm">
+              <div className="gap-2 flex flex-wrap items-center justify-between text-sm">
                 <span className="font-medium text-foreground">Total Penyelesaian</span>
                 <span className="font-bold text-primary">{stats.percentage}%</span>
               </div>

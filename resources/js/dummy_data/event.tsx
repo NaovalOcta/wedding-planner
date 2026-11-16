@@ -1,5 +1,5 @@
 import { EventItem } from "@/types/project/event";
-import { eventRundownDummy } from "./event_rundown";
+import { emptyEventRundownDummy, eventRundownDummy } from "./event_rundown";
 
 export const eventDummy: EventItem[] = [
   {
@@ -13,7 +13,7 @@ export const eventDummy: EventItem[] = [
     location: "Jakarta",
     created_at: new Date(),
     updated_at: new Date(),
-    eventRundown: eventRundownDummy
+    eventRundown: emptyEventRundownDummy
   },
   {
     event_id: 2,

@@ -62,3 +62,5 @@ export const eventRundownDummy: EventRundownItem[] = [
     updated_at: new Date(),
   },
 ];
+
+export const emptyEventRundownDummy: EventRundownItem[] = []

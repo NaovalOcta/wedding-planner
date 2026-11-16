@@ -169,7 +169,7 @@ export default function EventRundownTableContent({ eventRundowns, selectedIds, t
       ) : (
         <tr>
           <td
-            colSpan={6}
+            colSpan={7}
             className="px-5 py-8 text-center text-muted-foreground"
           >
             Tidak ada data Event Rundown.

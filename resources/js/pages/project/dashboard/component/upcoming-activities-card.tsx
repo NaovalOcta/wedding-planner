@@ -54,10 +54,10 @@ export default function UpcomingActivitiesCard({
   };
 
   return (
-    <Card className="flex flex-col justify-between">
+    <Card className="flex flex-col justify-between truncate">
       <div>
         {/* Card Header */}
-        <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <CardHeader className="flex flex-col md:flex-row justify-between items-start md:items-center pb-2">
           {/* Title & Description Section */}
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
@@ -94,10 +94,10 @@ export default function UpcomingActivitiesCard({
                   return (
                     <div
                       key={event.event_id}
-                      className="flex items-center gap-3.5 rounded-lg border p-3 hover:bg-muted/40 transition-colors"
+                      className="flex flex-wrap items-center gap-3.5 rounded-lg border p-3 hover:bg-muted/40 transition-colors truncate"
                     >
                       {/* Date Block */}
-                      <div className="flex flex-col items-center justify-center rounded-md bg-primary/10 text-primary px-3 py-1.5 min-w-[50px] shrink-0">
+                      <div className="flex flex-col items-center justify-center rounded-md bg-primary/10 text-primary px-3 py-1.5 min-w-12.5 shrink-0">
                         <span className="text-base font-bold leading-none">{dateInfo.day}</span>
                         <span className="text-[10px] font-semibold uppercase leading-tight">{dateInfo.month}</span>
                       </div>
@@ -117,7 +117,7 @@ export default function UpcomingActivitiesCard({
                             {dateInfo.time} - {endDateInfo.time}
                           </span>
                           {event.location && (
-                            <span className="flex items-center gap-1 truncate max-w-[150px]">
+                            <span className="flex items-center gap-1 truncate max-w-37.5">
                               <MapPin className="size-3 text-muted-foreground" />
                               {event.location}
                             </span>

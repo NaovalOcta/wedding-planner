@@ -31,7 +31,7 @@ export default function RsvpSelfRegistration() {
   });
 
   return (
-    <div className="w-full max-w-lg m-auto p-7 space-y-10 rounded-lg border border-border bg-white">
+    <div className="w-full max-w-lg m-auto p-7 space-y-10 rounded-lg border border-border bg-white break-all sm:break-normal">
       <h1 className="font-semibold text-xl text-center">
         Guest Registration Form
       </h1>

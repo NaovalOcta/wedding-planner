@@ -23,8 +23,8 @@ export default function TaskForm({
   >({
     title: "",
     description: "",
-    status: "todo",
-    priority: "low",
+    status: taskStatus[0],
+    priority: taskPriority[0],
     due_date: new Date(),
   });
 
@@ -36,8 +36,8 @@ export default function TaskForm({
     setForm({
       title: task?.title ?? "",
       description: task?.description ?? "",
-      status: task?.status ?? "todo",
-      priority: task?.priority ?? "low",
+      status: task?.status ?? taskStatus[0],
+      priority: task?.priority ?? taskPriority[0],
       due_date: task?.due_date ?? new Date(),
     });
   }, [task]);

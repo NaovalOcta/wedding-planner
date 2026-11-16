@@ -34,7 +34,6 @@ export default function Register({ passwordRules }: Props) {
                     type="text"
                     required
                     autoFocus
-                    tabIndex={1}
                     autoComplete="name"
                     name="name"
                     placeholder="Full name"
@@ -51,7 +50,6 @@ export default function Register({ passwordRules }: Props) {
                     id="email"
                     type="email"
                     required
-                    tabIndex={2}
                     autoComplete="email"
                     name="email"
                     placeholder="email@example.com"
@@ -66,19 +64,17 @@ export default function Register({ passwordRules }: Props) {
                     type="text"
                     name="phone_num"
                     required
-                    tabIndex={3}
                     placeholder="08123456789"
                   />
                   <InputError message={errors.phone_num} />
                 </div>
 
-                <div className="w-full gap-2 flex flex-row">
+                <div className="w-full gap-2 flex flex-col md:flex-row">
                   <div className="grid gap-2 w-full">
                     <Label htmlFor="password">Password</Label>
                     <PasswordInput
                       id="password"
                       required
-                      tabIndex={4}
                       autoComplete="new-password"
                       name="password"
                       placeholder="Password"
@@ -94,7 +90,6 @@ export default function Register({ passwordRules }: Props) {
                     <PasswordInput
                       id="password_confirmation"
                       required
-                      tabIndex={5}
                       autoComplete="new-password"
                       name="password_confirmation"
                       placeholder="Confirm password"
@@ -108,8 +103,7 @@ export default function Register({ passwordRules }: Props) {
 
                 <Button
                   type="submit"
-                  className="mt-4 w-full"
-                  tabIndex={6}
+                  className="mt-4 w-full truncate"
                   data-test="register-user-button"
                 >
                   {processing && <Spinner />}
@@ -119,12 +113,16 @@ export default function Register({ passwordRules }: Props) {
             </>
           )}
         </Form>
-        <div className="my-2 flex flex-row items-center gap-2">
+        <div className="my-2 flex flex-row items-center gap-2 truncate">
           <div className="w-full border border-border rounded-full" />
           <span className="text-muted-foreground text-sm">Or</span>
           <div className="w-full border border-border rounded-full" />
         </div>
-        <Button variant="outline" className="flex flex-row items-center gap-2 w-full bg-white hover:bg-slate-100 text-black hover:text-black" tabIndex={5} asChild>
+        <Button
+          variant="outline"
+          className="flex flex-row items-center gap-2 w-full bg-white hover:bg-slate-100 text-black hover:text-black truncate"
+          asChild
+        >
           <div>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path
@@ -149,7 +147,7 @@ export default function Register({ passwordRules }: Props) {
         </Button>
         <div className="mt-3 text-muted-foreground text-center text-sm">
           Already have an account?{' '}
-          <TextLink href={auth_login()} tabIndex={6}>
+          <TextLink href={auth_login()}>
             Sign in
           </TextLink>
         </div>

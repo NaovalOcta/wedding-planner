@@ -43,10 +43,10 @@ export default function WeddingSummaryCard({ project }: WeddingSummaryCardProps)
   return (
     <Card className="relative overflow-hidden border-2 border-border bg-white">
       {/* Wedding Summary Content */}
-      <CardContent className="  px-6">
+      <CardContent className="px-6">
         <div className="gap-6 flex flex-col lg:flex-row lg:items-center lg:justify-between">
           {/* Wedding Info Summary */}
-          <div className="space-y-3">
+          <div className="gap-3 flex flex-col items-center lg:items-start text-center">
             {/* Wedding Status */}
             <div className="gap-2 flex flex-wrap items-center">
               {getStatusBadge(project.status)}
@@ -61,13 +61,13 @@ export default function WeddingSummaryCard({ project }: WeddingSummaryCardProps)
               )}
             </div>
             {/* Date, Address, City, Venue, Guest Count Section  */}
-            <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-              <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap justify-center items-center text-center gap-4 text-sm text-muted-foreground">
+              <div className="flex flex-wrap justify-center items-center gap-1.5">
                 <Calendar className="size-4 text-primary" />
                 <span>{project.wedding_date || 'Tanggal belum ditentukan'}</span>
               </div>
               {(project.wedding_address?.venue || project.wedding_address?.city) && (
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap justify-center items-center gap-1.5">
                   <MapPin className="size-4 text-primary" />
                   <span>
                     {[project.wedding_address.venue, project.wedding_address.city]
@@ -77,7 +77,7 @@ export default function WeddingSummaryCard({ project }: WeddingSummaryCardProps)
                 </div>
               )}
               {project.wedding_guests !== undefined && (
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap justify-center items-center gap-1.5">
                   <Users className="size-4 text-primary" />
                   <span>Target: {project.wedding_guests} Tamu</span>
                 </div>
@@ -86,8 +86,8 @@ export default function WeddingSummaryCard({ project }: WeddingSummaryCardProps)
           </div>
           {/* Countdown Widget */}
           {daysRemaining !== null && (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-primary/20 bg-background/80 p-4 text-center shadow-xs backdrop-blur-xs min-w-[160px]">
-              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground flex items-center gap-3">
+            <div className="flex flex-col items-center justify-center rounded-xl border border-primary/20 bg-background/80 p-4 text-center shadow-xs backdrop-blur-xs truncate">
+              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground flex flex-wrap justify-center items-center gap-3">
                 <Clock className="size-3.5 text-primary" />
                 Hitung Mundur
               </span>

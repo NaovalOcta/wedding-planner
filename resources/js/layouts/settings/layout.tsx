@@ -51,7 +51,7 @@ function SettingsLayout({ children, sidebarNavItems }: SettingsLayoutProps) {
   const { isCurrentOrParentUrl } = useCurrentUrl();
 
   return (
-    <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden bg-white">
+    <div className="h-screen w-full flex flex-col lg:flex-row overflow-hidden bg-white truncate">
       {/* Settings Navigation */}
       <div className="w-full lg:w-70 shrink-0 p-4 lg:p-7 bg-white border-b lg:border-b-0 lg:border-r-2 border-border shadow-xs">
         {/* Header Settings */}
@@ -65,15 +65,15 @@ function SettingsLayout({ children, sidebarNavItems }: SettingsLayoutProps) {
           <nav className="flex flex-row lg:flex-col overflow-x-auto no-scrollbar space-x-2 lg:space-x-0 lg:space-y-1 pb-1 lg:pb-0">
             {sidebarNavItems.map((item, index) => (
               <Button
-                key={`${toUrl(item.href)}-${index}`}
+                key={`${item.title}-${index}`}
                 size="sm"
                 variant="ghost"
                 asChild
                 className={cn('whitespace-nowrap justify-start lg:w-full', {
-                  'bg-accent text-white hover:bg-accent hover:text-white': isCurrentOrParentUrl(item.href),
+                  'bg-accent text-white hover:bg-accent hover:text-white': isCurrentOrParentUrl(item.href ?? ''),
                 })}
               >
-                <Link href={item.href}>
+                <Link href={item.href ?? '#'}>
                   {item.icon && (
                     <item.icon className="h-4 w-4 mr-2 shrink-0" />
                   )}

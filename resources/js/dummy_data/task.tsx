@@ -38,3 +38,5 @@ export const taskDummy: TaskItem[] = [
     updated_at: new Date('2026-10-01'),
   }
 ]
+
+export const emptyTaskDummy: TaskItem[] = []

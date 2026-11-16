@@ -14,14 +14,14 @@ export default function AuthSimpleLayout({
   return (
     <div className="bg-background flex min-h-svh flex-col items-center justify-center gap-6 p-6 md:p-9">
       <div className={`w-full ${window.location.href.endsWith('/register') ? 'max-w-lg' : 'max-w-md'}`}>
-        <div className="p-3 sm:p-10 flex flex-col gap-10 rounded-lg border-2 border-border bg-card">
+        <div className="p-3 pt-10 sm:p-10 flex flex-col gap-10 rounded-lg border-2 border-border bg-card">
           <div className="flex flex-col items-center gap-4">
             <Link
               href={auth_login()}
               className="flex flex-col items-center gap-2 font-medium"
             >
               <div className="mt-2 mb-8 flex h-9 w-9 items-center justify-center rounded-md">
-                <AppLogoIcon size="md" className="size-9 fill-current text-foreground dark:text-white" />
+                <AppLogoIcon size="md" />
               </div>
               <span className="sr-only">{title}</span>
             </Link>

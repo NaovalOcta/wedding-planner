@@ -55,7 +55,7 @@ export default function ManageBudget() {
       <Head title="Manage Budget" />
       <div className="m-5 sm:m-10 space-y-5">
         {/* Header Section */}
-        <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-center text-center lg:text-start">
+        <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-start text-start lg:text-start">
           <div>
             <h1 className="text-3xl text-foreground font-semibold">Budget Management</h1>
             <p className="text-muted-foreground">Kelola Budget pernikahan dibawah ini</p>
@@ -66,7 +66,7 @@ export default function ManageBudget() {
             className="hover:text-white"
             asChild
           >
-            <div className="flex flex-row items-center">
+            <div className="flex flex-wrap text-center items-center">
               <i className="fa-solid fa-plus mr-2 hover:text-white"></i>
               <p>Tambah Budget</p>
             </div>
@@ -82,7 +82,7 @@ export default function ManageBudget() {
               <span className="text-2xl font-extrabold text-foreground">Rp 100.000.000</span>
             </div>
             {/* Detail Paid & Left */}
-            <div className="flex items-center gap-6 sm:border-l sm:border-border sm:pl-6">
+            <div className="flex flex-wrap items-center gap-6 sm:border-l sm:border-border sm:pl-6">
               <div className="flex flex-col">
                 <span className="text-xs text-muted-foreground font-medium">Terbayar</span>
                 <span className="text-base font-bold text-emerald-600">Rp 10.000.000</span>
@@ -97,7 +97,7 @@ export default function ManageBudget() {
           {/* Progress Bar Section */}
           <div className="flex flex-col gap-2">
             {/* Progress Informations */}
-            <div className="flex flex-col sm:flex-row items-center justify-between text-xs">
+            <div className="gap-3 flex flex-col sm:flex-row items-start justify-between text-xs">
               <span className="text-muted-foreground font-medium">Progress Pembayaran</span>
               <span className="font-bold text-foreground">10%</span>
             </div>
@@ -111,16 +111,16 @@ export default function ManageBudget() {
           </div>
         </div>
         {/** Filter Section */}
-        <div className="w-full gap-5 flex flex-col xl:flex-row justify-between">
+        <div className="w-full gap-5 flex flex-col lg:flex-row justify-between items-start lg:items-center">
           {/* Search Bar */}
           <SearchBar
             id="search_bar"
             name="search_bar"
             placeholder="Cari Budget yang anda inginkan..."
           />
-          <div className="w-auto gap-5 flex flex-col sm:flex-row items-start sm:items-center ">
+          <div className="w-full md:w-auto gap-5 flex flex-col md:flex-row items-start">
             {/* Filter */}
-            <div className="w-full min-w-0 sm:min-w-55 max-w-55 gap-2 flex items-start">
+            <div className="w-full min-w-0 md:min-w-45 max-w-45 gap-2 flex items-start">
               <Select
                 name="filter_status"
                 value={selectedCategory}
@@ -147,7 +147,7 @@ export default function ManageBudget() {
               </Select>
             </div>
             {/* Sorting */}
-            <div className="w-full min-w-0 sm:min-w-55 max-w-55 gap-2 flex items-center ">
+            <div className="w-full min-w-0 md:min-w-45 max-w-45 gap-2 flex items-center ">
               <Select name="sorting_status">
                 <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <div className="gap-5 flex justify-between items-center">

@@ -35,14 +35,14 @@ export function AppSidebarHeader({
 
   return (
     <header className="border-border bg-white sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-3 border-b px-8 backdrop-blur-md transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-10">
-      {/* LEFT SIDE: Sidebar Toggle & Breadcrumbs */}
+      {/* LEFT SIDE: Breadcrumbs */}
       <div className="flex items-center gap-3 min-w-0">
         {/* Active Wedding Project Badge (Hidden on narrow mobile) */}
         {activeProject && (
-          <div className="hidden md:flex items-center gap-1.5 rounded-full border border-rose-500/20 bg-rose-500/5 px-3 py-1 text-xs text-rose-600 dark:text-rose-400">
+          <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-rose-500/20 bg-rose-500/5 px-3 py-1 text-xs text-rose-600 dark:text-rose-400">
             <Heart className="size-3.5 fill-rose-500/30" />
             <span className="font-semibold truncate max-w-37.5">{activeProject.wedding_name}</span>
-            <span className="text-muted-foreground text-[10px]">• {activeProject.wedding_date}</span>
+            <span className="text-muted-foreground text-xs">• {activeProject.wedding_date}</span>
           </div>
         )}
       </div>

@@ -43,13 +43,13 @@ export default function BudgetSummaryCard({
   }, [budgets]);
 
   return (
-    <Card className="flex flex-col justify-between">
+    <Card className="flex flex-col justify-between truncate">
       <div>
         {/* Card Header & Quick Budget Navigation */}
-        <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <CardHeader className="flex flex-col md:flex-row items-start justify-between pb-2">
           {/* Header */}
           <div>
-            <CardTitle className="text-lg flex items-center gap-2">
+            <CardTitle className="text-lg flex flex-wrap items-center gap-2">
               <Wallet className="size-5 text-primary" />
               Budget Summary
             </CardTitle>
@@ -66,9 +66,9 @@ export default function BudgetSummaryCard({
         {/* Card Content */}
         <CardContent className="space-y-5">
           {/* Total Estimation, Total Paid, Remaining payment Section  */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3">
             {/* Total Estimation */}
-            <div className="p-3 col-span-2 rounded-lg border bg-muted/30 ">
+            <div className="w-full p-3 rounded-lg border bg-muted/30 truncate">
               <span className="text-xs font-medium text-muted-foreground block">
                 Total Estimasi
               </span>
@@ -76,28 +76,30 @@ export default function BudgetSummaryCard({
                 {formatIDR(totals.totalEstimated)}
               </span>
             </div>
-            {/* Total Paid */}
-            <div className="rounded-lg border bg-emerald-500/5 border-emerald-500/20 p-3">
-              <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400 block">
-                Total Terbayar
-              </span>
-              <span className="text-base font-bold text-emerald-600 dark:text-emerald-400">
-                {formatIDR(totals.totalPaid)}
-              </span>
-            </div>
-            {/* Remaining Payment */}
-            <div className="rounded-lg border bg-red-500/5 border-red-500/20 p-3">
-              <span className="text-xs font-medium text-red-500 block">
-                Sisa Pembayaran
-              </span>
-              <span className="text-base font-bold text-red-500">
-                {formatIDR(totals.totalRemaining)}
-              </span>
+            <div className="w-full gap-3 grid grid-cols-1 md:grid-cols-2">
+              {/* Total Paid */}
+              <div className="rounded-lg border bg-emerald-500/5 border-emerald-500/20 p-3 truncate">
+                <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400 block">
+                  Total Terbayar
+                </span>
+                <span className="text-base font-bold text-emerald-600 dark:text-emerald-400">
+                  {formatIDR(totals.totalPaid)}
+                </span>
+              </div>
+              {/* Remaining Payment */}
+              <div className="rounded-lg border bg-red-500/5 border-red-500/20 p-3 truncate">
+                <span className="text-xs font-medium text-red-500 block">
+                  Sisa Pembayaran
+                </span>
+                <span className="text-base font-bold text-red-500">
+                  {formatIDR(totals.totalRemaining)}
+                </span>
+              </div>
             </div>
           </div>
           {/* Progress Bar */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
+            <div className="gap-5 flex flex-wrap items-center justify-between text-xs font-semibold text-muted-foreground">
               <span className="uppercase tracking-wider">Progres Pembayaran</span>
               <span className="text-foreground">{totals.paidPercentage}% Terbayar</span>
             </div>
@@ -113,9 +115,9 @@ export default function BudgetSummaryCard({
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Kategori Pengeluaran
             </span>
-            <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="w-full gap-2 grid grid-cols-1 sm:grid-cols-3 text-xs">
               {Object.entries(totals.categoryTotals).slice(0, 4).map(([category, data]) => (
-                <div key={category} className="rounded-md border p-2 bg-background">
+                <div key={category} className="rounded-md border p-2 bg-background truncate">
                   <div className="font-medium capitalize text-foreground">{category}</div>
                   <div className="text-muted-foreground text-xs">
                     {formatIDR(data.estimated)}

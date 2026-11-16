@@ -185,7 +185,7 @@ export default function TaskTableContent({ tasks, selectedIds, toggleSelect }: T
       ) : (
         <tr>
           <td
-            colSpan={6}
+            colSpan={8}
             className="px-5 py-8 text-center text-muted-foreground"
           >
             Tidak ada data Task.

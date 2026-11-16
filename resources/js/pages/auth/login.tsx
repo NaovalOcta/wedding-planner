@@ -20,6 +20,7 @@ export default function Login({ status, canResetPassword }: Props) {
     <>
       <Head title="Log in" />
       <div>
+        {/* Login Form */}
         <Form
           {...store.form()}
           resetOnSuccess={['password']}
@@ -36,53 +37,44 @@ export default function Login({ status, canResetPassword }: Props) {
                     name="email"
                     required
                     autoFocus
-                    tabIndex={1}
                     autoComplete="email"
                     placeholder="email@example.com"
                   />
                   <InputError message={errors.email} />
                 </div>
-
                 <div className="grid gap-2">
                   <Label htmlFor="password">Password</Label>
                   <PasswordInput
                     id="password"
                     name="password"
                     required
-                    tabIndex={2}
                     autoComplete="current-password"
                     placeholder="Password"
                   />
                   <InputError message={errors.password} />
                 </div>
-
-                <div className='grid grid-cols-2 gap-2'>
-                  <div className="flex items-center space-x-3 cursor-pointer">
+                <div className="gap-5 flex flex-wrap justify-between items-center truncate">
+                  <div className="gap-3 flex flex-wrap items-center cursor-pointer">
                     <Checkbox
                       id="remember"
                       name="remember"
-                      tabIndex={3}
                     />
                     <Label className='cursor-pointer' htmlFor="remember">Remember me</Label>
                   </div>
-
                   <div className="flex items-center">
                     {canResetPassword && (
                       <TextLink
                         href={auth_forgot_pass()}
                         className="ml-auto text-sm"
-                        tabIndex={5}
                       >
                         Forgot your password?
                       </TextLink>
                     )}
                   </div>
                 </div>
-
                 <Button
                   type="submit"
                   className="w-full"
-                  tabIndex={4}
                   disabled={processing}
                   data-test="login-button"
                 >
@@ -93,12 +85,18 @@ export default function Login({ status, canResetPassword }: Props) {
             </>
           )}
         </Form>
-        <div className="my-2 flex flex-row items-center gap-2">
+        {/* Separator */}
+        <div className="my-2 flex flex-row items-center gap-2 truncate">
           <div className="w-full border border-border rounded-full" />
           <span className="text-muted-foreground text-sm">Or</span>
           <div className="w-full border border-border rounded-full" />
         </div>
-        <Button variant="outline" className="flex flex-row items-center gap-2 w-full bg-white hover:bg-slate-100 text-black hover:text-black" tabIndex={5} asChild>
+        {/* Google Sign In */}
+        <Button
+          variant="outline"
+          className="flex flex-row items-center gap-2 w-full bg-white hover:bg-slate-100 text-black hover:text-black truncate"
+          asChild
+        >
           <div>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path
@@ -121,9 +119,10 @@ export default function Login({ status, canResetPassword }: Props) {
             <span className="font-bold">Sign In with Google</span>
           </div>
         </Button>
-        <div className="mt-3 text-muted-foreground text-center text-sm">
+        {/* Register Link */}
+        <div className="mt-3 gap-2 flex flex-wrap justify-center items-center text-muted-foreground text-center text-sm truncate">
           Don't have an account?{' '}
-          <TextLink href={auth_register()} tabIndex={6}>
+          <TextLink href={auth_register()}>
             Sign up
           </TextLink>
         </div>

@@ -105,7 +105,7 @@ export default function DropdownTask({
                   />
                 </td>
                 {/* Title */}
-                <td className="group pl-15 max-w-45 truncate whitespace-nowrap px-5 py-4 text-black font-semibold cursor-pointer">
+                <td className="max-w-45 pl-13 px-2 py-4 group truncate whitespace-nowrap text-black font-semibold cursor-pointer">
                   <div className="gap-5 flex flex-row justify-between items-center">
                     <span className="">
                       {task.title || '━'}
@@ -185,15 +185,17 @@ export default function DropdownTask({
           ))}
         </>
       ) : (
-        <div className="rounded-lg border border-dashed border-border py-8 text-center">
-          <p className="text-sm text-muted-foreground">
-            Belum ada task pada checklist ini.
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Tambahkan task untuk mulai menyusun
-            pekerjaan.
-          </p>
-        </div>
+        <>
+          <td colSpan={8} className="rounded-lg border border-dashed border-border py-8 text-center">
+            <p className="text-sm text-muted-foreground">
+              Belum ada task pada checklist ini.
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Tambahkan task untuk mulai menyusun
+              pekerjaan.
+            </p>
+          </td>
+        </>
       )
     )}
   </>

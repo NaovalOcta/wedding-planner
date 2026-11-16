@@ -42,7 +42,7 @@ export default function ManageGuest() {
     <>
       <Head title="Manage Guest" />
       <div className="m-5 sm:m-10 space-y-5">
-        <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-center text-center lg:text-start">
+        <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-start text-start">
           <div>
             <h1 className="text-3xl text-foreground font-semibold">Guest Management</h1>
             <p className="text-muted-foreground">Kelola Guest pernikahan dibawah ini</p>
@@ -51,45 +51,46 @@ export default function ManageGuest() {
         {/* Guest Analytics Section */}
         <GuestAnalytics guests={dummyDatabase} />
         {/* Import, Export, and Print Section */}
-        <div className="gap-5 flex flex-wrap items-center justify-between text-center sm:text-start">
-          <div className="gap-2 flex flex-wrap items-center justify-center">
-            {/* Import CSV */}
-            <Button
-              variant="outline"
-              onClick={() => handleImport("csv")}
-              asChild
-            >
-              <div className="flex flex-col sm:flex-row items-center">
-                <i className="fa-solid fa-file-arrow-up mr-2"></i>
-                <p>Import CSV</p>
-              </div>
-            </Button>
-            {/* Export CSV */}
-            <Button
-              variant="outline"
-              onClick={() => handleExport("csv")}
-              asChild
-            >
-              <div className="flex flex-col sm:flex-row items-center">
-                <i className="fa-solid fa-file-csv mr-2"></i>
-                <p>Export CSV</p>
-              </div>
-            </Button>
-            {/* Export PDF */}
-            <Button
-              variant="outline"
-              onClick={() => handleExport("pdf")}
-              asChild
-            >
-              <div className="flex flex-col sm:flex-row items-center">
-                <i className="fa-solid fa-file-pdf mr-2"></i>
-                <p>Export PDF</p>
-              </div>
-            </Button>
-          </div>
+        <div className="gap-2 flex flex-wrap items-start justify-start truncate">
+          {/* Import CSV */}
+          <Button
+            variant="outline"
+            onClick={() => handleImport("csv")}
+            className="truncate"
+            asChild
+          >
+            <div className="flex flex-col sm:flex-row items-center">
+              <i className="fa-solid fa-file-arrow-up sm:mr-2"></i>
+              <p>Import CSV</p>
+            </div>
+          </Button>
+          {/* Export CSV */}
+          <Button
+            variant="outline"
+            onClick={() => handleExport("csv")}
+            className="truncate"
+            asChild
+          >
+            <div className="flex flex-col sm:flex-row items-center">
+              <i className="fa-solid fa-file-csv sm:mr-2"></i>
+              <p>Export CSV</p>
+            </div>
+          </Button>
+          {/* Export PDF */}
+          <Button
+            variant="outline"
+            onClick={() => handleExport("pdf")}
+            className="truncate"
+            asChild
+          >
+            <div className="flex flex-col sm:flex-row items-center">
+              <i className="fa-solid fa-file-pdf sm:mr-2"></i>
+              <p>Export PDF</p>
+            </div>
+          </Button>
         </div>
         {/** Search Section */}
-        <div className="w-full gap-5 flex flex-col 2xl:flex-row justify-between">
+        <div className="w-full gap-5 flex flex-col lg:flex-row justify-between items-start lg:items-center">
           {/* Search Bar */}
           <SearchBar
             id="search_bar"
@@ -97,9 +98,9 @@ export default function ManageGuest() {
             placeholder="Cari Guest yang anda inginkan..."
           />
           {/** Filter and Sort Section */}
-          <div className="w-auto gap-5 flex flex-col md:flex-row items-end ">
+          <div className="w-full md:w-auto gap-5 flex flex-col md:flex-row items-start">
             {/* Guest Filter */}
-            <div className="w-full min-w-0 md:min-w-50 md:max-w-50 gap-2 flex items-start">
+            <div className="w-full min-w-0 md:min-w-45 max-w-45 gap-2 flex items-start">
               <Select name="filter">
                 <SelectTrigger className="w-full px-4 py-2 gap-5 flex justify-between items-center capitalize text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <SelectValue placeholder="Filter By" />
@@ -117,7 +118,7 @@ export default function ManageGuest() {
               </Select>
             </div>
             {/* Sorting */}
-            <div className="w-full min-w-0 md:min-w-50 md:max-w-50 gap-2 flex items-center ">
+            <div className="w-full min-w-0 md:min-w-45 max-w-45 gap-2 flex items-center ">
               <Select name="sorting_status">
                 <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <div className="gap-5 flex justify-between items-center">

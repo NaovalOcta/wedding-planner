@@ -92,7 +92,7 @@ export default function GuestAnalytics({ guests }: GuestArrayProps) {
         <div
           key={rel}
           style={{ width: `${percentage}%` }}
-          className={`h-full ${config.color} transition-all duration-300 hover:opacity-85`}
+          className={`h-full ${config.color} transition-all duration-300 hover:opacity-85 truncate`}
           title={`${config.label}: ${count} (${percentage.toFixed(1)}%)`}
         />
       );
@@ -111,7 +111,7 @@ export default function GuestAnalytics({ guests }: GuestArrayProps) {
       return (
         <div
           key={rel}
-          className="p-3 rounded-lg border border-border/60 bg-muted/30 hover:bg-muted/60 transition-colors flex flex-col justify-between"
+          className="sm:p-3 rounded-lg border border-border/60 bg-muted/30 hover:bg-muted/60 transition-colors flex flex-col justify-between truncate"
         >
           <div className="flex flex-wrap items-center gap-1.5 mb-2">
             <span className={`p-1 rounded-md ${config.bgColor}`}>{config.icon}</span>
@@ -129,29 +129,28 @@ export default function GuestAnalytics({ guests }: GuestArrayProps) {
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+    <div className="gap-4 grid grid-cols-1 xl:grid-cols-4 break-all sm:break-normal">
       {/* Total Guest Card */}
-      <div className="p-5 gap-5 flex flex-col justify-between lg:col-span-1 rounded-xl border border-border bg-card shadow-sm">
+      <div className="p-5 gap-5 flex flex-col justify-between rounded-xl border border-border bg-card shadow-sm">
         <div className="space-y-10">
-          <div className="flex items-center justify-between truncate">
+          <div className="flex flex-col md:flex-row items-center justify-center md:justify-between truncate">
             <span className="text-sm font-medium text-muted-foreground">Total Invited Guests</span>
             <div className="p-2.5 rounded-lg bg-primary/10 text-primary">
               <Users className="size-5" />
             </div>
           </div>
-          <div className="flex flex-col items-center">
+          <div className="flex flex-col items-center text-center truncate">
             <h2 className="text-5xl font-bold text-foreground">{analyticsData.total}</h2>
             <p className="mt-1 text-sm text-muted-foreground">Tamu tercatat</p>
           </div>
         </div>
-        <div className="mt-4 pt-3 border-t border-border/60 text-xs text-muted-foreground flex flex-wrap justify-between items-center truncate">
+        <div className="mt-4 pt-3 border-t border-border/60 text-xs text-muted-foreground flex flex-col md:flex-row justify-center md:justify-between items-center truncate">
           <span>Kategori Aktif</span>
           <span className="font-semibold text-foreground">{guestRelationship.length} Kelompok</span>
         </div>
       </div>
-
       {/* Breakdown Distribution Graph / Progress Bar Card */}
-      <div className="p-5 space-y-4 lg:col-span-3 rounded-xl border border-border bg-card shadow-sm">
+      <div className="p-5 space-y-4 xl:col-span-3 rounded-xl border border-border bg-card shadow-sm">
         <div className="gap-2 flex flex-col sm:flex-row sm:items-center justify-between truncate">
           <div>
             <h3 className="text-xl font-semibold text-foreground">Distribusi Relationship Guest</h3>

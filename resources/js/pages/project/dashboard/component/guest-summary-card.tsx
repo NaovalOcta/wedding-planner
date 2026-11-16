@@ -49,12 +49,12 @@ export default function GuestSummaryCard({
   }, [guests, rsvps]);
 
   return (
-    <Card className="flex flex-col justify-between">
+    <Card className="flex flex-col justify-between truncate">
       <div>
         {/* Card Header */}
-        <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <CardHeader className="flex flex-col md:flex-row justify-between items-start md:items-center pb-2">
           <div>
-            <CardTitle className="text-lg flex items-center gap-2">
+            <CardTitle className="flex flex-wrap justify-start items-center text-lg gap-2">
               <Users className="size-5 text-primary" />
               Guest & RSVP Summary
             </CardTitle>
@@ -72,20 +72,20 @@ export default function GuestSummaryCard({
         {/* Card Content */}
         <CardContent className="space-y-5">
           {/* Total Guest, Present, Not Present, Pending Section */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-            <div className="rounded-lg border bg-muted/30 p-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 text-center">
+            <div className="rounded-lg border bg-muted/30 p-2.5 truncate">
               <span className="text-[11px] text-muted-foreground block font-medium">Total Tamu</span>
               <span className="text-lg font-bold text-foreground">{stats.totalGuests}</span>
             </div>
-            <div className="rounded-lg border bg-emerald-500/10 border-emerald-500/20 p-2.5">
+            <div className="rounded-lg border bg-emerald-500/10 border-emerald-500/20 p-2.5 truncate">
               <span className="text-[11px] text-emerald-600 dark:text-emerald-400 block font-medium">Hadir</span>
               <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400">{stats.confirmed}</span>
             </div>
-            <div className="rounded-lg border bg-rose-500/10 border-rose-500/20 p-2.5">
+            <div className="rounded-lg border bg-rose-500/10 border-rose-500/20 p-2.5 truncate">
               <span className="text-[11px] text-rose-600 dark:text-rose-400 block font-medium">Tidak Hadir</span>
               <span className="text-lg font-bold text-rose-600 dark:text-rose-400">{stats.unable}</span>
             </div>
-            <div className="rounded-lg border bg-amber-500/10 border-amber-500/20 p-2.5">
+            <div className="rounded-lg border bg-amber-500/10 border-amber-500/20 p-2.5 truncate">
               <span className="text-[11px] text-amber-600 dark:text-amber-400 block font-medium">Pending</span>
               <span className="text-lg font-bold text-amber-600 dark:text-amber-400">{stats.pending}</span>
             </div>
@@ -93,7 +93,7 @@ export default function GuestSummaryCard({
           {/* Pax Estimation & Confirmation Progress */}
           <div className="space-y-2">
             {/* Pax Estimation */}
-            <div className="flex items-center justify-between text-xs">
+            <div className="gap-2 flex flex-wrap items-center justify-between text-xs">
               <span className="text-muted-foreground">Total Estimasi Tamu yang Hadir:</span>
               <span className="font-bold text-foreground text-sm">{stats.totalPaxConfirmed} Orang</span>
             </div>
@@ -120,7 +120,7 @@ export default function GuestSummaryCard({
               )}
             </div>
             {/* Confirmation Rate & Detail RSVP Section */}
-            <div className="flex justify-between items-center text-[11px] text-muted-foreground pt-1">
+            <div className="gap-2 flex flex-wrap justify-between items-center text-[11px] text-muted-foreground pt-1">
               <span>Tingkat Konfirmasi Hadir: <strong>{stats.confirmationRate}%</strong></span>
               <Link href={rsvpRouteUrl} className="text-primary hover:underline flex items-center gap-0.5">
                 Detail RSVP <ArrowUpRight className="size-3" />

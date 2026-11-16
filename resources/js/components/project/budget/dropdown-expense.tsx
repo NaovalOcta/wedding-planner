@@ -8,20 +8,21 @@ import { useDrawerForm } from "@/hooks/use-drawer-form";
 interface DropdownExpenseProps {
   budget: BudgetItem;
   isExpanded: boolean;
-  payments?: BudgetExpenseItem[];
 }
 
 export default function DropdownExpense({
   budget,
-  isExpanded,
-  payments = dummyBudgetPayments,
+  isExpanded
 }: DropdownExpenseProps) {
   if (!isExpanded) return null;
+
+  // Budget Expenses Database
+  const BUDGET_PAYMENTS_DATABASE = budget.expenses ?? [];
   // Used as global state to open drawer for all components
   const { open } = useDrawerForm();
   // Total Paid Calculation
   const totalPaid = budget.total_paid
-    ?? payments.reduce(
+    ?? BUDGET_PAYMENTS_DATABASE.reduce(
       (sum, p) =>
         sum + p.amount,
       0
@@ -72,7 +73,7 @@ export default function DropdownExpense({
       <td colSpan={8} className="p-4 sm:p-6">
         <div className="p-5 gap-5 flex flex-col  justify-between rounded-lg border border-border bg-card shadow-xs">
           {/* Expenses Summary Section */}
-          <div className="w-full flex flex-row md:flex-col items-center md:items-start">
+          <div className="w-full flex flex-col items-start">
             {/* Header */}
             <h4 className="mb-6 text-base font-bold">
               Ringkasan Pembayaran
@@ -127,11 +128,6 @@ export default function DropdownExpense({
               </Button>
             </div>
             {/* Payment Item List Table */}
-            {/**
-             * NOTES:
-             * - Pisah menjadi File Baru
-             * - Tambahkan Bulk Delete Functionality
-             */}
             <div className="overflow-x-auto rounded-md border border-border">
               <table className="w-full text-left text-xs">
                 {/* Table Header */}
@@ -146,8 +142,8 @@ export default function DropdownExpense({
                 </thead>
                 {/* Table Content */}
                 <tbody className="divide-y divide-border">
-                  {payments.length > 0 ? (
-                    payments.map((item) => (
+                  {BUDGET_PAYMENTS_DATABASE.length > 0 ? (
+                    BUDGET_PAYMENTS_DATABASE.map((item) => (
                       <tr key={item.expense_id} className="divide-x divide-border hover:bg-muted/30 transition-colors">
                         <td className="px-4 py-3 font-medium text-foreground">{item.vendor_name}</td>
                         <td className="px-4 py-3 text-muted-foreground">

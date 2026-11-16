@@ -192,7 +192,7 @@ export default function VendorTableContent({ vendors, selectedIds, toggleSelect 
       ) : (
         <tr>
           <td
-            colSpan={6}
+            colSpan={12}
             className="px-5 py-8 text-center text-muted-foreground"
           >
             Tidak ada data Vendor.

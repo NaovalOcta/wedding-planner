@@ -8,7 +8,7 @@
 // } from '@/components/ui/sidebar';
 // import type { NavItem } from '@/types';
 
-// export function NavMain({ items }: { items: NavItem[] }) {
+// export function NavMain({ items, open }: { items: NavItem[]; open: boolean }) {
 //   return (
 //     <>
 //       <SidebarGroup className="px-2 py-0">
@@ -54,15 +54,38 @@ import {
 } from '@/components/ui/sidebar';
 import type { NavItem } from '@/types';
 
-export function NavMain({ items }: { items: NavItem[] }) {
+export function NavMain({ items, open }: { items: NavItem[]; open: boolean }) {
   return (
     <SidebarGroup className="px-2 py-0">
       <SidebarGroupLabel>Menu Panel</SidebarGroupLabel>
       <SidebarMenu>
         {items.map((item) => {
-          // Dropdown Navigation (Category)
+          // Show all sub items when sidebar is collapsed
+          if (!open && item.items && item.items.length > 0) {
+            return (
+              <>
+                {item.items.map((subItem) => (
+                  <SidebarMenuItem key={subItem.title}>
+                    <SidebarMenuButton
+                      variant="default"
+                      asChild
+                      isActive={subItem.isActive}
+                      tooltip={{ children: subItem.title }}
+                    >
+                      <Link href={subItem.href!} prefetch>
+                        {subItem.icon && <subItem.icon />}
+                        <span>{subItem.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </>
+            )
+          }
+
+          // Show Dropdown Navigation (Category)
           if (item.items && item.items.length > 0) {
-            const isSubActive = item.items.some((sub) => sub.isActive);
+            const isSubActive = true;
             return (
               <Collapsible
                 key={item.title}
@@ -102,7 +125,7 @@ export function NavMain({ items }: { items: NavItem[] }) {
             );
           }
 
-          // Standalone Navigation (No Dropdown Category)
+          // Show Standalone Navigation (No Dropdown Category)
           return (
             <SidebarMenuItem key={item.title}>
               <SidebarMenuButton

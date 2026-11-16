@@ -52,7 +52,7 @@ export function ProjectSidebar() {
         <SidebarTrigger className={`${open ? "-ml-1 mr-1" : "mx-auto"} hidden md:flex`} />
       </div>
       <SidebarContent>
-        <NavMain items={mainNavItems} />
+        <NavMain items={mainNavItems} open={open} />
       </SidebarContent>
       {/* TODO: Implement Footer Navigation */}
       <SidebarFooter>

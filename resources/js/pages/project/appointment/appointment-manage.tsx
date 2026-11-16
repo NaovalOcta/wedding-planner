@@ -93,14 +93,14 @@ export default function ManageAppointment() {
     <>
       <Head title="Manage Appointment" />
       <div className="m-5 sm:m-10 space-y-5">
-        <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-center text-center lg:text-start">
+        <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-start text-start">
           <div>
             <h1 className="text-3xl text-foreground font-semibold">Appointment Management</h1>
             <p className="text-muted-foreground">Kelola Appointment pernikahan dibawah ini</p>
           </div>
         </div>
         {/* Dashboard overview */}
-        <section className="space-y-4">
+        <section className="space-y-4 break-all sm:break-normal">
           {/* Total appointments */}
           <div className="w-full rounded-xl border border-border bg-card p-5 text-center sm:text-start">
             <div className="gap-2 flex flex-col sm:flex-row items-center justify-between">
@@ -192,7 +192,7 @@ export default function ManageAppointment() {
           </div>
         </section>
         {/* Nearest upcoming appointments */}
-        <section className="rounded-xl border border-border bg-card text-center sm:text-start">
+        <section className="rounded-xl border border-border bg-card text-center sm:text-start break-all sm:break-normal">
           {/* Heading */}
           <div className="p-5 gap-3 flex flex-col sm:flex-row items-center justify-between border-b border-border">
             <div>
@@ -248,14 +248,14 @@ export default function ManageAppointment() {
                       {/* Appointment Metadata (Start Date, Duration, and Location) */}
                       <div className="mt-3 gap-x-4 gap-y-2 flex flex-wrap items-center justify-center sm:justify-start text-xs text-muted-foreground">
                         {/* Start Date */}
-                        <span className="flex items-center gap-1.5">
+                        <span className="flex flex-col sm:flex-row justify-center items-center gap-1.5">
                           <CalendarDays className="size-3.5" />
                           {appointment.start_at
                             ? handleDateFormat(appointment.start_at)
                             : handleDateFormat(new Date())}
                         </span>
                         {appointment.duration !== 0 &&
-                          <span className="flex items-center gap-1.5">
+                          <span className="flex flex-col sm:flex-row justify-center items-center gap-1.5">
                             <Clock3 className="size-3.5" />
                             {new Date(appointment.start_at).toLocaleTimeString(
                               'id-ID',
@@ -269,7 +269,7 @@ export default function ManageAppointment() {
                         }
                         {/* Location */}
                         {appointment.location && (
-                          <span className="flex items-center gap-1.5">
+                          <span className="flex flex-col sm:flex-row justify-center items-center gap-1.5">
                             <MapPin className="size-3.5" />
                             {appointment.location}
                           </span>
@@ -318,13 +318,13 @@ export default function ManageAppointment() {
           className="hover:text-white"
           asChild
         >
-          <div className="flex flex-row items-center">
+          <div className="flex flex-wrap text-center items-center">
             <i className="fa-solid fa-plus mr-2 hover:text-white"></i>
             <p>Tambah Appointment</p>
           </div>
         </Button>
         {/** Search Section */}
-        <div className="w-full gap-5 flex flex-col lg:flex-row justify-between">
+        <div className="w-full gap-5 flex flex-col lg:flex-row justify-between items-start lg:items-center">
           {/* Search Bar */}
           <SearchBar
             id="search_bar"
@@ -332,9 +332,9 @@ export default function ManageAppointment() {
             placeholder="Cari Appointment yang anda inginkan..."
           />
           {/** Filter and Sort Section */}
-          <div className="w-auto gap-5 flex flex-col md:flex-row items-end ">
+          <div className="w-full md:w-auto gap-5 flex flex-col md:flex-row items-start">
             {/* Appointment Status Filter */}
-            <div className="w-full min-w-0 md:min-w-50 md:max-w-50 gap-2 flex items-start">
+            <div className="w-full min-w-0 md:min-w-45 max-w-45 gap-2 flex items-start">
               <Select name="status_filter">
                 <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <div className="w-full gap-5 flex justify-between items-center capitalize">
@@ -354,7 +354,7 @@ export default function ManageAppointment() {
               </Select>
             </div>
             {/* Sorting */}
-            <div className="w-full min-w-0 md:min-w-50 md:max-w-50 gap-2 flex items-center ">
+            <div className="w-full min-w-0 md:min-w-45 max-w-45 gap-2 flex items-center ">
               <Select name="sorting_status">
                 <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer">
                   <div className="gap-5 flex justify-between items-center">

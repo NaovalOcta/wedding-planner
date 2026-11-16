@@ -92,17 +92,17 @@ export default function RsvpSetting() {
   return (
     <>
       <Head title="Manage RSVP Settings" />
-      <div className="w-full space-y-6 break-all sm:break-normal">
-        <div className="max-w-3xl w-full mx-auto my-10 p-10 space-y-5 rounded-lg border border-border bg-white">
+      <div className="w-full p-6 space-y-6 break-all sm:break-normal">
+        <div className="max-w-3xl w-full mx-auto p-10 space-y-5 rounded-lg border border-border bg-white">
           {/* Header Section */}
-          <div className="text-center">
+          <div className="text-start">
             <h1 className="text-3xl text-foreground font-semibold">RSVP Settings</h1>
             <p className="text-muted-foreground">
               Kelola pengaturan RSVP Anda disini.
             </p>
           </div>
           {/* RSVP Link Section */}
-          <div className="w-full p-5 gap-6 flex flex-wrap justify-between items-center bg-card border rounded-lg shadow-sm">
+          <div className="w-full p-5 gap-6 flex flex-wrap justify-between items-center bg-card border rounded-lg shadow-sm truncate">
             {/* RSVP Link Header Section */}
             <div className="w-full flex flex-wrap justify-between items-start sm:items-center gap-2">
               <div>
@@ -116,17 +116,18 @@ export default function RsvpSetting() {
               </span>
             </div>
             {/* Copy Link & Regenerate Link Section */}
-            <div className="w-full space-y-2 flex flex-col items-start">
+            <div className="w-full space-y-3 flex flex-col items-start">
               {/* Input RSVP URL */}
               <Input
                 readOnly
                 className="w-full bg-muted/50 text-sm font-mono"
                 value={rsvpUrl}
               />
-              <div className="w-auto gap-2 flex flex-wrap items-start">
+              <div className="w-full gap-2 flex flex-wrap items-start">
                 {/* Copy Link */}
                 <Button
                   type="button"
+                  variant="default"
                   onClick={handleCopy}
                   asChild
                 >
@@ -137,6 +138,7 @@ export default function RsvpSetting() {
                 </Button>
                 {/* Regenerate Link */}
                 <Button
+                  type="button"
                   variant="outline"
                   onClick={() => handleRegenerateLink()}
                   asChild
@@ -262,7 +264,7 @@ export default function RsvpSetting() {
               </div>
             </div>
             {/* Action Buttons */}
-            <div className="pt-4 gap-3 flex justify-start ">
+            <div className="pt-4 gap-3 flex flex-wrap justify-start">
               <Button
                 variant="outline"
                 type="button"

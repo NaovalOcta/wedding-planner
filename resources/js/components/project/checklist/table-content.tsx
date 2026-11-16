@@ -120,7 +120,7 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
           </td>
           {/* Name */}
           <td
-            className="group max-w-45 truncate whitespace-nowrap px-5 py-4 font-semibold cursor-pointer"
+            className="group max-w-45 truncate whitespace-nowrap px-2 py-4 font-semibold cursor-pointer"
             title={checklist.title || ""}
           >
             <div className="gap-5 flex flex-row justify-between items-center">
@@ -134,12 +134,15 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
                       ? "Tutup daftar task"
                       : "Buka daftar task"
                   }
+                  className={`${(checklist.tasks?.length ?? 0) === 0 && 'invisible'}`}
                   onClick={() =>
                     toggleDropdown(Number(checklist.checklist_id))
                   }
+                  disabled={(checklist.tasks?.length ?? 0) === 0}
                 >
                   <ChevronRight className={`size-4.5 ${isExpanded ? `rotate-90` : ``} transition-all duration-200`} />
                 </Button>
+
                 {/* Title & Amount of Task */}
                 <div className="flex flex-col item-start hover:text-accent cursor-pointer">
                   <Link title="Buka Daftar Task" href={
@@ -160,7 +163,7 @@ export default function TableContent({ checklists, selectedIds, toggleSelect }: 
                       {checklist.title}
                       <span className="text-sm font-normal text-muted-foreground">
                         <span className="capitalize">
-                          {tasks.filter((task) => task.status === "completed").length}
+                          {tasks.filter((task) => task.status === "completed").length} {' '}
                         </span>
                         / {tasks.length} Tasks
                       </span>

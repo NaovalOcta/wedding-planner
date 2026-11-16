@@ -57,7 +57,7 @@ export default function MemberLogin({ status, canResetPassword }: Props) {
                   <InputError message={errors.password} />
                 </div>
 
-                <div className="flex items-center space-x-3 cursor-pointer">
+                <div className="flex items-center space-x-3 cursor-pointer truncate">
                   <Checkbox
                     id="remember"
                     name="remember"
@@ -81,7 +81,7 @@ export default function MemberLogin({ status, canResetPassword }: Props) {
                 {/* TEST ONLY: TESTING FRONTEND ROUTE */}
                 <Button
                   type="button"
-                  className="mt-4 w-full"
+                  className="mt-4 w-full truncate"
                   asChild
                 >
                   <Link href={member_invited_projects()}>
@@ -92,12 +92,16 @@ export default function MemberLogin({ status, canResetPassword }: Props) {
             </>
           )}
         </Form>
-        <div className="my-2 flex flex-row items-center gap-2">
+        <div className="my-2 flex flex-row items-center gap-2 truncate">
           <div className="w-full border border-border rounded-full" />
           <span className="text-muted-foreground text-sm">Or</span>
           <div className="w-full border border-border rounded-full" />
         </div>
-        <Button variant="outline" className="flex flex-row items-center gap-2 w-full bg-white hover:bg-slate-100 text-black hover:text-black" tabIndex={5} asChild>
+        <Button
+          variant="outline"
+          className="flex flex-row items-center gap-2 w-full bg-white hover:bg-slate-100 text-black hover:text-black truncate"
+          asChild
+        >
           <div>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path

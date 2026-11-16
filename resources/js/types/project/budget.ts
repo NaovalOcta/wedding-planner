@@ -18,6 +18,7 @@ export type BudgetItem = {
   total_paid?: number,
   remaining_amount?: number,
   notes?: string,
+  expenses?: BudgetExpenseItem[]
 }
 
 export type BudgetArrayItemProps = {

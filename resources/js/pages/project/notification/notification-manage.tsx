@@ -301,17 +301,17 @@ export default function NotificationManage() {
             filteredNotifications.map((item) => (
               <div
                 key={item.notification_id}
-                className="p-4 gap-4 flex flex-col sm:flex-row items-start sm:items-center justify-between rounded-xl border transition-all duration-2 bg-card border-border hover:border-border/80"
+                className="p-4 gap-4 flex flex-col sm:flex-row items-start justify-between rounded-xl border transition-all duration-2 bg-card border-border hover:border-border/80 truncate"
               >
                 {/* Left Side: Notification card */}
-                <div className="gap-4 flex flex-col sm:flex-row items-center ">
+                <div className="gap-4 flex flex-col sm:flex-row items-start sm:items-center ">
                   {/* Notification Icon */}
                   <div className="mt-1 flex size-12 shrink-0 items-center justify-center rounded-xl bg-background border shadow-xs">
                     {getNotificationIcon(item.source_type)}
                   </div>
                   {/* Notification Content */}
                   <div className="space-y-1.5">
-                    <div className="gap-2 flex flex-col sm:flex-row items-center">
+                    <div className="gap-2 flex flex-col sm:flex-row items-start">
                       <h3 className={`text-sm ${!item.read_status ? 'font-bold text-foreground' : 'font-medium text-foreground/80'} hover:text-accent`}>
                         {/* Action button to navigate the related page */}
                         <Link
@@ -331,10 +331,10 @@ export default function NotificationManage() {
                         )}
                       </div>
                     </div>
-                    <p className="text-xs text-muted-foreground leading-relaxed text-center sm:text-start">
+                    <p className="text-xs text-muted-foreground leading-relaxed text-start">
                       {item.message}
                     </p>
-                    <div className="w-full pt-1 gap-2 flex flex-wrap justify-center sm:justify-start items-center text-center text-xs text-muted-foreground">
+                    <div className="w-full pt-1 gap-2 flex flex-wrap justify-start items-center text-start text-xs text-muted-foreground">
                       {item.date && (
                         <>
                           <span>
@@ -351,7 +351,7 @@ export default function NotificationManage() {
                   </div>
                 </div>
                 {/* Right Side: Action Buttons */}
-                <div className="w-full sm:w-auto gap-1 flex flex-wrap justify-center sm:justify-start items-center sm:items-start">
+                <div className="w-full sm:w-min-w-25 sm:max-w-25 auto gap-1 flex flex-wrap justify-start items-start">
                   {/* Mark read button */}
                   {!item.read_status && (
                     <Button
