@@ -13,6 +13,7 @@ Before planning or editing, find the row whose globs match the file's path and r
 | app/Console/Commands/DeleteExpiredAccounts.php | .ai/rules/commands.md |
 | app/Http/Controllers/ChecklistController.php | .ai/rules/controllers.md |
 | tests/{Feature,Fixtures}/** | .ai/rules/feature-fixtures.md |
+| app/Actions/Events/** | .ai/rules/events.md |
 | tests/{Feature/WeddingVendors/**,Fixtures/WeddingVendorWrite.php} | .ai/rules/feature-wedding-vendors.md |
 | tests/Feature/** | .ai/rules/feature.md |
 | tests/Fixtures/IsolatedGuestVerification.php | .ai/rules/fixtures.md |

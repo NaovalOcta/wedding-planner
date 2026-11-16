@@ -72,6 +72,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
             $wedding = $request->route('wedding');
             $fallback = match (true) {
+                $request->routeIs('weddings.events.*') => 'weddings.events.index',
                 $request->routeIs('weddings.budgets.*', 'weddings.budget-categories.*') => 'weddings.budgets.index',
                 $request->routeIs('weddings.vendors.*') => 'weddings.vendors.index',
                 $request->routeIs('weddings.checklists.*') => 'weddings.checklists.index',

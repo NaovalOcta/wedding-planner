@@ -160,6 +160,8 @@ test('removal transport rejected outcome raises the sanitized rejected exception
 });
 
 test('otp issuance through the meta transport stores the provider reference instead of a fake marker', function () {
+    // Pin within the RSVP window; fixture wedding_date 2026-11-30 closes ordinary RSVP on 2026-11-15.
+    $this->travelTo(now()->parse('2026-11-12 00:00:00 UTC'));
     require_once __DIR__.'/../Fixtures/IsolatedGuestVerification.php';
     IsolatedGuestVerification::open();
     try {
@@ -178,6 +180,8 @@ test('otp issuance through the meta transport stores the provider reference inst
 });
 
 test('otp issuance through the meta transport marks provider rejection distinctly and never issues a proof', function () {
+    // Pin within the RSVP window; fixture wedding_date 2026-11-30 closes ordinary RSVP on 2026-11-15.
+    $this->travelTo(now()->parse('2026-11-12 00:00:00 UTC'));
     require_once __DIR__.'/../Fixtures/IsolatedGuestVerification.php';
     IsolatedGuestVerification::open();
     try {

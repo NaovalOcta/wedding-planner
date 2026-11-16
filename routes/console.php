@@ -15,3 +15,5 @@ Schedule::command('weddings:sync-lifecycle')->dailyAt('00:01')->timezone('Asia/J
 Schedule::command('guests:purge-verification')->hourly()->timezone('UTC')->withoutOverlapping(60);
 
 Schedule::command('guests:dispatch-removals')->everyMinute()->withoutOverlapping();
+
+Schedule::command('events:sync-lifecycle')->everyMinute()->timezone('Asia/Jakarta')->withoutOverlapping(5);

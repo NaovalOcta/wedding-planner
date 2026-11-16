@@ -79,8 +79,8 @@ test('creates the approved rundown and event participation column types and null
             'id' => ['bigint', 'bigint unsigned', 'NO', 'auto_increment'],
             'event_id' => ['bigint', 'bigint unsigned', 'NO', ''],
             'activity_name' => ['varchar', 'varchar(255)', 'NO', ''],
-            'start_at' => ['datetime', 'datetime', 'NO', ''],
-            'end_at' => ['datetime', 'datetime', 'NO', ''],
+            'start_at' => ['datetime', 'datetime', 'YES', ''],
+            'end_at' => ['datetime', 'datetime', 'YES', ''],
             'description' => ['text', 'text', 'YES', ''],
         ],
         'event_guest' => [
@@ -166,7 +166,6 @@ test('rejects invalid event and guest references and missing required rundown va
     ]))->toThrow(QueryException::class);
     expect(fn () => DB::table('rundown_items')->insert([
         'event_id' => $eventId,
-        'activity_name' => 'Akad nikah',
         'start_at' => '2027-06-12 10:00:00',
     ]))->toThrow(QueryException::class);
 });

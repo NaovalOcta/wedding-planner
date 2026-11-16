@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\Wedding;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 class UpdateWedding
 {
@@ -63,7 +64,7 @@ class UpdateWedding
 
             $this->expiry->handle($wedding, now('UTC'));
             if (! $wedding->save()) {
-                throw new \RuntimeException('Wedding could not be saved.');
+                throw new RuntimeException('Wedding could not be saved.');
             }
 
             return $wedding;

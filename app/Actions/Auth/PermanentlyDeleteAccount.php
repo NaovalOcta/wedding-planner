@@ -147,6 +147,14 @@ class PermanentlyDeleteAccount
                 || $edge->guest_wedding_id === null || $edge->event_wedding_id !== $edge->guest_wedding_id)) {
                 throw ValidationException::withMessages(['account' => __('Event–Guest ownership integrity could not be verified.')]);
             }
+            $foreignEventTasks = DB::table('tasks')->join('events', 'events.id', '=', 'tasks.event_id')
+                ->where(fn ($query) => $query->whereIn('tasks.wedding_id', $ownedWeddingIds)->orWhereIn('tasks.event_id', $eventIds))
+                ->whereColumn('tasks.wedding_id', '!=', 'events.wedding_id')
+                ->orderBy('tasks.id')->lockForUpdate()->get(['tasks.id']);
+
+            if ($foreignEventTasks->isNotEmpty()) {
+                throw ValidationException::withMessages(['account' => __('Event dependency ownership integrity could not be verified.')]);
+            }
 
             $rsvpIds = DB::table('rsvps')->whereIn('guest_id', $guestIds)->orderBy('id')->lockForUpdate()->pluck('id');
             $deliveryIds = DB::table('guest_message_deliveries')->whereIn('guest_id', $guestIds)->orderBy('id')->lockForUpdate()->pluck('id');
