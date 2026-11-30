@@ -37,6 +37,8 @@ export type NavigationContext = {
     informationTarget?: string | null;
     /** Server-authoritative planning cycle epoch for the current Wedding. */
     planningCycleVersion?: string | null;
+    /** Server-authorized discovery target for the Event Management area. */
+    eventsTarget?: string | null;
 };
 
 export function navigationQuery(

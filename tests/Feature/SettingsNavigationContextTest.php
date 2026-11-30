@@ -45,7 +45,7 @@ test('malformed raw navigation hints normalize to account without echoing input'
     $this->actingAs(User::factory()->create())->get(route('profile.edit').'?'.$query)->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('navigationContext', [
             'state' => 'invalid', 'origin' => 'account', 'weddingId' => null,
-            'dashboardTarget' => null, 'returnTarget' => null, 'checklistTarget' => null, 'fallbackTarget' => route('dashboard', absolute: false), 'planningCycleVersion' => null, 'guestsTarget' => null, 'rsvpsTarget' => null, 'rsvpSettingsTarget' => null, 'informationTarget' => null,
+            'dashboardTarget' => null, 'returnTarget' => null, 'checklistTarget' => null, 'fallbackTarget' => route('dashboard', absolute: false), 'planningCycleVersion' => null, 'guestsTarget' => null, 'rsvpsTarget' => null, 'rsvpSettingsTarget' => null, 'informationTarget' => null, 'eventsTarget' => null,
         ]));
 })->with([
     'nav_origin=other', 'nav_wedding=1', 'nav_origin=wedding-dashboard', 'nav_origin=',
@@ -86,7 +86,7 @@ test('inaccessible candidates never substitute an owned wedding', function (stri
     $this->actingAs($user)->get(route('profile.edit', ['nav_origin' => 'wedding-dashboard', 'nav_wedding' => $id]))
         ->assertOk()->assertInertia(fn (Assert $page) => $page->where('navigationContext', [
             'state' => 'unavailable', 'origin' => 'account', 'weddingId' => null,
-            'dashboardTarget' => null, 'returnTarget' => null, 'checklistTarget' => null, 'fallbackTarget' => route('dashboard', absolute: false), 'planningCycleVersion' => null, 'guestsTarget' => null, 'rsvpsTarget' => null, 'rsvpSettingsTarget' => null, 'informationTarget' => null,
+            'dashboardTarget' => null, 'returnTarget' => null, 'checklistTarget' => null, 'fallbackTarget' => route('dashboard', absolute: false), 'planningCycleVersion' => null, 'guestsTarget' => null, 'rsvpsTarget' => null, 'rsvpSettingsTarget' => null, 'informationTarget' => null, 'eventsTarget' => null,
         ]));
     $this->get(route('weddings.show', $id))->assertStatus(in_array($condition, ['deleted', 'nonexistent'], true) ? 404 : 403);
 })->with(['foreign', 'revoked', 'cancelled', 'deleted', 'nonexistent']);

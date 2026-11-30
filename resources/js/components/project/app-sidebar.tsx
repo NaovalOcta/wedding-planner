@@ -106,9 +106,10 @@ export function AppSidebar() {
                 },
                 {
                     title: 'Event',
-                    disabled: true,
+                    href: navigationContext?.eventsTarget ?? undefined,
+                    disabled: !navigationContext?.eventsTarget,
                     icon: CalendarDays,
-                    isActive: url.includes('event'),
+                    isActive: url.includes('/events'),
                 },
             ],
         },

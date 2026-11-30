@@ -2,6 +2,8 @@
 
 namespace App\Actions\Weddings;
 
+use App\Models\Event;
+use App\Models\User;
 use App\Models\Wedding;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -11,7 +13,7 @@ class ResolveNavigationContext
     public function __construct(private ResolveWeddingMembership $resolveWeddingMembership) {}
 
     /**
-     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, guestsTarget: ?string, rsvpsTarget: ?string, rsvpSettingsTarget: ?string, informationTarget: ?string, planningCycleVersion: ?string}|null
+     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, guestsTarget: ?string, rsvpsTarget: ?string, rsvpSettingsTarget: ?string, informationTarget: ?string, planningCycleVersion: ?string, eventsTarget: ?string}|null
      */
     public function handle(Request $request): ?array
     {
@@ -25,7 +27,7 @@ class ResolveNavigationContext
                 return $this->account('unavailable');
             }
 
-            return $this->readyWedding((string) $seed->getRawOriginal('id'), (string) $seed->planning_cycle_version);
+            return $this->readyWedding($request->user(), $seed);
         }
         if ($seed === 'invited-projects') {
             return $this->invited();
@@ -61,7 +63,7 @@ class ResolveNavigationContext
             }
         }
 
-        return $this->readyWedding($id, (string) $wedding->planning_cycle_version);
+        return $this->readyWedding($request->user(), $wedding);
     }
 
     /**
@@ -125,7 +127,7 @@ class ResolveNavigationContext
     }
 
     /**
-     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, guestsTarget: ?string, rsvpsTarget: ?string, rsvpSettingsTarget: ?string, informationTarget: ?string, planningCycleVersion: ?string}
+     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, guestsTarget: ?string, rsvpsTarget: ?string, rsvpSettingsTarget: ?string, informationTarget: ?string, planningCycleVersion: ?string, eventsTarget: ?string}
      */
     private function account(string $state, bool $fallback = true): array
     {
@@ -134,15 +136,16 @@ class ResolveNavigationContext
             'dashboardTarget' => null, 'returnTarget' => null, 'checklistTarget' => null,
             'fallbackTarget' => $fallback ? route('dashboard', absolute: false) : null,
             'guestsTarget' => null, 'rsvpsTarget' => null, 'rsvpSettingsTarget' => null, 'informationTarget' => null,
-            'planningCycleVersion' => null,
+            'planningCycleVersion' => null, 'eventsTarget' => null,
         ];
     }
 
     /**
-     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, guestsTarget: ?string, rsvpsTarget: ?string, rsvpSettingsTarget: ?string, informationTarget: ?string, planningCycleVersion: ?string}
+     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, guestsTarget: ?string, rsvpsTarget: ?string, rsvpSettingsTarget: ?string, informationTarget: ?string, planningCycleVersion: ?string, eventsTarget: ?string}
      */
-    private function readyWedding(string $id, string $cycle): array
+    private function readyWedding(User $actor, Wedding $wedding): array
     {
+        $id = (string) $wedding->getRawOriginal('id');
         $target = route('weddings.show', $id, false);
 
         return [
@@ -153,12 +156,30 @@ class ResolveNavigationContext
             'rsvpsTarget' => route('weddings.rsvps.index', $id, false),
             'rsvpSettingsTarget' => route('weddings.rsvp-settings.show', $id, false),
             'informationTarget' => route('weddings.information.show', $id, false),
-            'planningCycleVersion' => $cycle,
+            'planningCycleVersion' => (string) $wedding->planning_cycle_version,
+            'eventsTarget' => $this->eventsTarget($actor, $wedding, $id),
         ];
     }
 
     /**
-     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, guestsTarget: ?string, rsvpsTarget: ?string, rsvpSettingsTarget: ?string, informationTarget: ?string, planningCycleVersion: ?string}
+     * Grant the Event capability only when the actor is eligible at the
+     * account level and the current Event policy allows listing. Existing
+     * targets and semantics are unchanged; the server stays authoritative.
+     */
+    private function eventsTarget(User $actor, Wedding $wedding, string $id): ?string
+    {
+        if (! $actor->isEligibleForWeddingInvitation()) {
+            return null;
+        }
+        if (! Gate::forUser($actor)->allows('viewAny', [Event::class, $wedding])) {
+            return null;
+        }
+
+        return route('weddings.events.index', $id, false);
+    }
+
+    /**
+     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, guestsTarget: ?string, rsvpsTarget: ?string, rsvpSettingsTarget: ?string, informationTarget: ?string, planningCycleVersion: ?string, eventsTarget: ?string}
      */
     private function invited(): array
     {
@@ -168,7 +189,7 @@ class ResolveNavigationContext
             'state' => 'ready', 'origin' => 'invited-projects', 'weddingId' => null,
             'dashboardTarget' => null, 'returnTarget' => $target, 'fallbackTarget' => $target, 'checklistTarget' => null,
             'guestsTarget' => null, 'rsvpsTarget' => null, 'rsvpSettingsTarget' => null, 'informationTarget' => null,
-            'planningCycleVersion' => null,
+            'planningCycleVersion' => null, 'eventsTarget' => null,
         ];
     }
 }
