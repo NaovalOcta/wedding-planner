@@ -27,8 +27,8 @@ class GuestManagementController extends Controller
 {
     public function index(GuestManagementRequest $request, Wedding $wedding, ListWeddingGuests $read, GuestRemovalReasons $reasons): Response
     {
-        $request->attributes->set(ResolveNavigationContext::class, $wedding);
         $data = $read->handle($request->user(), $wedding, $request->validated());
+        request()->attributes->set(ResolveNavigationContext::class, $wedding);
 
         return Inertia::render('project/guest/guest-manage', ['weddingId' => (string) $wedding->id, 'guestRouteTemplates' => $this->guestRouteTemplates($wedding), 'bulkRemoveTemplate' => route('weddings.guests.bulk-remove', ['wedding' => $wedding], false),
             'exportUrls' => ['csv' => route('weddings.guests.export', ['wedding' => $wedding, 'format' => 'csv'], false), 'pdf' => route('weddings.guests.export', ['wedding' => $wedding, 'format' => 'pdf'], false)],
@@ -37,8 +37,8 @@ class GuestManagementController extends Controller
 
     public function show(GuestManagementRequest $request, Wedding $wedding, Guest $guest, ListWeddingGuests $read, GuestRemovalReasons $reasons): Response
     {
-        $request->attributes->set(ResolveNavigationContext::class, $wedding);
         $data = $read->handle($request->user(), $wedding, $request->validated(), $guest->id);
+        request()->attributes->set(ResolveNavigationContext::class, $wedding);
 
         return Inertia::render('guests/show', ['weddingId' => (string) $wedding->id, 'guestRouteTemplates' => $this->guestRouteTemplates($wedding), ...$data, 'removalReasons' => $data['permissions']['manage'] ? $reasons->all() : []]);
     }

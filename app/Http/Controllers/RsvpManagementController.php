@@ -13,13 +13,14 @@ class RsvpManagementController extends Controller
 {
     public function index(GuestManagementRequest $request, Wedding $wedding, ListWeddingRsvps $read): Response
     {
-        $request->attributes->set(ResolveNavigationContext::class, $wedding);
+        $data = $read->handle($request->user(), $wedding, $request->validated());
+        request()->attributes->set(ResolveNavigationContext::class, $wedding);
 
         return Inertia::render('project/rsvp/rsvp-manage', [
             'weddingId' => (string) $wedding->id,
             'indexUrl' => route('weddings.rsvps.index', ['wedding' => $wedding], false),
             'guestRouteTemplates' => $this->guestRouteTemplates($wedding),
-            ...$read->handle($request->user(), $wedding, $request->validated()),
+            ...$data,
         ]);
     }
 
