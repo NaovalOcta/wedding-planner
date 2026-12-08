@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { Lock, User } from 'lucide-react';
+import { CalendarDays, Lock, User } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
 import '../../../css/settings.css';
 import Heading from '@/components/heading';
@@ -13,11 +13,26 @@ import { navigationQuery } from '@/types/navigation';
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const context = usePage().props.navigationContext;
     const options = { query: navigationQuery(context) };
-    const sidebarNavItems = [
-        { title: 'Profile', href: profileEdit(options), icon: User },
-        { title: 'Security', href: securityEdit(options), icon: Lock },
+    const sections = [
+        {
+            title: 'Account',
+            items: [
+                { title: 'Profile', href: profileEdit(options), icon: User },
+                { title: 'Security', href: securityEdit(options), icon: Lock },
+            ],
+        },
+        ...(context?.informationTarget
+            ? [{
+                  title: 'Wedding',
+                  items: [{
+                      title: 'Wedding Information',
+                      href: context.informationTarget,
+                      icon: CalendarDays,
+                  }],
+              }]
+            : []),
     ];
-    const { isCurrentOrParentUrl } = useCurrentUrl();
+    const { isCurrentUrl } = useCurrentUrl();
 
     return (
         <div className="settings-presentation flex h-screen w-full flex-col overflow-hidden bg-white lg:flex-row">
@@ -31,30 +46,36 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                 <aside>
                     <nav
                         aria-label="Settings"
-                        className="no-scrollbar flex flex-row space-x-2 overflow-x-auto pb-1 lg:flex-col lg:space-y-1 lg:space-x-0 lg:pb-0"
+                        className="flex flex-wrap gap-4 pb-1 lg:flex-col lg:pb-0"
                     >
-                        {sidebarNavItems.map((item) => (
-                            <Button
-                                key={toUrl(item.href)}
-                                size="sm"
-                                variant="ghost"
-                                asChild
-                                data-settings-nav
-                                className={cn(
-                                    'text-foreground hover:bg-sidebar-accent justify-start whitespace-nowrap lg:w-full',
-                                    {
-                                        'bg-accent hover:bg-accent text-white hover:text-white':
-                                            isCurrentOrParentUrl(toUrl(item.href).split('?')[0]),
-                                    },
-                                )}
-                            >
-                                <Link href={item.href}>
-                                    {item.icon && (
-                                        <item.icon className="mr-2 h-4 w-4 shrink-0" />
-                                    )}
-                                    {item.title}
-                                </Link>
-                            </Button>
+                        {sections.map(({ title, items }) => (
+                            <div key={title} role="group" aria-label={title} className="space-y-1">
+                                <p className="text-muted-foreground px-2 text-xs font-medium">{title}</p>
+                                <div className="flex flex-wrap gap-1 lg:flex-col">
+                                    {items.map((item) => {
+                                        const active = isCurrentUrl(item.href);
+
+                                        return (
+                                            <Button
+                                                key={toUrl(item.href)}
+                                                size="sm"
+                                                variant="ghost"
+                                                asChild
+                                                data-settings-nav
+                                                className={cn(
+                                                    'text-foreground hover:bg-sidebar-accent justify-start whitespace-nowrap lg:w-full',
+                                                    active && 'bg-accent hover:bg-accent text-white hover:text-white',
+                                                )}
+                                            >
+                                                <Link href={item.href} aria-current={active ? 'page' : undefined}>
+                                                    <item.icon className="mr-2 size-4 shrink-0" aria-hidden="true" />
+                                                    {item.title}
+                                                </Link>
+                                            </Button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
                         ))}
                     </nav>
                 </aside>

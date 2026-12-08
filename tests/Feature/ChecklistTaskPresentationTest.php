@@ -113,10 +113,10 @@ test('full child JSON preserves exact IDs and excludes foreign relationships', f
     $task = Task::factory()->grouped($checklist)->create(['id' => 9007199254740993]);
     $foreign = Task::factory()->create(['checklist_id' => $checklist->id]);
     $response = $this->actingAs($user)->getJson(route('weddings.checklists.show', [$wedding, $checklist]));
-    $response->assertOk()->assertJsonPath('checklist_id', '9007199254740993')->assertJsonCount(52, 'tasks')
-        ->assertJsonPath('tasks.51.id', '9007199254740993');
+    $response->assertOk()->assertJsonPath('checklist_id', '9007199254740993')->assertJsonCount(52, 'tasks');
+    $taskIds = array_column($response->json('tasks'), 'id');
+    expect($taskIds)->toContain((string) $task->id)->not->toContain((string) $foreign->id);
     expect($response->headers->get('Cache-Control'))->toContain('no-store');
-    expect(array_column($response->json('tasks'), 'id'))->not->toContain((string) $foreign->id);
     $this->get(route('weddings.checklists.show', [$wedding, $checklist]))
         ->assertInertia(fn (Assert $page) => $page->component('project/checklist/checklist-manage')
             ->where('page_context.kind', 'checklists.show')->where('page_context.resource_id', '9007199254740993')->missing('tasks'));

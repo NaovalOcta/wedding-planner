@@ -79,6 +79,8 @@ export default function RsvpSetting({
     expected_cycle: planningCycleVersion,
   });
   const [unlimitedCapacity, setUnlimitedCapacity] = useState(settings.capacity === 0);
+  const [capacityDraft, setCapacityDraft] = useState(settings.capacity > 0 ? String(settings.capacity) : '');
+  const [capacityError, setCapacityError] = useState('');
 
   const handleCancel = () => {
     form.setData({
@@ -88,13 +90,22 @@ export default function RsvpSetting({
       expected_cycle: planningCycleVersion,
     });
     setUnlimitedCapacity(settings.capacity === 0);
+    setCapacityDraft(settings.capacity > 0 ? String(settings.capacity) : '');
+    setCapacityError('');
   };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canUpdate) {
+    if (!canUpdate || form.processing) {
       return;
     }
+    const capacity = unlimitedCapacity ? 0 : Number(capacityDraft);
+    if (!unlimitedCapacity && (!Number.isInteger(capacity) || capacity < 1 || capacity > 2147483647)) {
+      setCapacityError('Masukkan kapasitas yang valid, minimal 1.');
+      return;
+    }
+    setCapacityError('');
+    form.transform((data) => ({ ...data, capacity }));
     form.patch(updateSettingsTemplate);
   };
 
@@ -332,37 +343,58 @@ export default function RsvpSetting({
                 </p>
               </div>
               {/* Capacity */}
-              <div>
-                <label htmlFor="capacity" className="mb-1 block text-sm font-medium">
+              <fieldset className="space-y-2 sm:col-span-2">
+                <legend className="text-sm font-medium">
                   Kapasitas Tamu
-                </label>
-                <label className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
+                </legend>
+                <label className="flex min-h-10 items-center gap-2 text-sm">
                   <input
                     type="checkbox"
-                    className="max-w-4 h-4 accent-primary cursor-pointer"
+                    className="size-4 cursor-pointer accent-primary"
                     checked={!unlimitedCapacity}
-                    disabled={!canUpdate}
+                    aria-describedby="capacity-help"
+                    disabled={!canUpdate || form.processing}
                     onChange={(e) => {
                       setUnlimitedCapacity(!e.target.checked);
-                      form.setData('capacity', e.target.checked ? Math.max(1, form.data.capacity) : 0);
+                      setCapacityError('');
+                      form.clearErrors('capacity');
                     }}
                   />
                   Batasi kapasitas total
                 </label>
-                <Input
-                  id="capacity"
-                  name="capacity"
-                  type="number"
-                  min="1"
-                  value={unlimitedCapacity ? '' : form.data.capacity}
-                  disabled={!canUpdate || unlimitedCapacity}
-                  placeholder="Tidak terbatas"
-                  onChange={(e) => form.setData('capacity', e.target.value === '' ? 0 : Math.max(1, Number(e.target.value) || 1))}
-                />
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Kosongkan atau centang untuk kapasitas tanpa batas.
+                {!unlimitedCapacity && (
+                  <>
+                    <label htmlFor="capacity" className="block text-sm font-medium">
+                      Jumlah maksimum tamu
+                    </label>
+                    <Input
+                      id="capacity"
+                      name="capacity"
+                      type="number"
+                      min="1"
+                      max="2147483647"
+                      value={capacityDraft}
+                      disabled={!canUpdate || form.processing}
+                      required
+                      aria-invalid={Boolean(capacityError || form.errors.capacity)}
+                      aria-describedby={capacityError || form.errors.capacity ? 'capacity-help capacity-error' : 'capacity-help'}
+                      onChange={(e) => {
+                        setCapacityDraft(e.target.value);
+                        setCapacityError('');
+                        form.clearErrors('capacity');
+                      }}
+                    />
+                  </>
+                )}
+                <p id="capacity-help" className="text-xs text-muted-foreground">
+                  Aktifkan batas kapasitas untuk menentukan jumlah maksimum. Jika tidak diaktifkan, kapasitas tidak dibatasi.
                 </p>
-              </div>
+                {(capacityError || form.errors.capacity) && (
+                  <p id="capacity-error" role="alert" className="text-sm text-destructive">
+                    {capacityError || form.errors.capacity}
+                  </p>
+                )}
+              </fieldset>
               {/* RSVP Deadline (Days Before) */}
               <div>
                 <label htmlFor="rsvp_deadline_days_before" className="mb-1 block text-sm font-medium">
@@ -387,7 +419,7 @@ export default function RsvpSetting({
             </div>
             {/* Error Summary */}
             <p role="alert" className="text-sm text-red-600">
-              {Object.values(form.errors).join(' ')}
+              {Object.entries(form.errors).filter(([field]) => field !== 'capacity').map(([, message]) => message).join(' ')}
             </p>
             {/* Action Buttons */}
             {canUpdate && (

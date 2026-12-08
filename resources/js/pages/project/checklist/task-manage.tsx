@@ -239,6 +239,9 @@ function ManageTaskContent() {
                 </p>
                 {/* Main Content Section */}
                 <TaskTable tasks={ctm.tasks} />
+                <p className="text-muted-foreground text-sm" role="status">
+                    Menampilkan {ctm.tasks.length} tugas
+                </p>
             </div>
         </>
     );

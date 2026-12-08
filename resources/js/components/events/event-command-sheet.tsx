@@ -21,6 +21,7 @@ type EventCommandSheetProps = {
     onBackToEditor: () => void;
     onReviewLatest?: () => void;
     onReset?: () => void;
+    requireFreshDraft?: boolean;
     children: ReactNode;
 };
 
@@ -40,6 +41,7 @@ export function EventCommandSheet({
     onBackToEditor,
     onReviewLatest,
     onReset,
+    requireFreshDraft = false,
     children,
 }: EventCommandSheetProps) {
     const pending = state.phase === 'submitting';
@@ -141,7 +143,7 @@ export function EventCommandSheet({
                                             type="button"
                                             variant="ghost"
                                             size="sm"
-                                            onClick={onReset}
+                                            onClick={requireFreshDraft ? requestClose : onReset}
                                         >
                                             Tutup panel
                                         </Button>
@@ -222,9 +224,14 @@ export function EventCommandSheet({
                             </div>
                         </div>
                     ) : null}
-                    <div hidden={challenging} aria-hidden={challenging}>
+                    <fieldset
+                        className="min-w-0"
+                        hidden={challenging}
+                        aria-hidden={challenging}
+                        disabled={requireFreshDraft && ['conflict', 'cycle', 'uncertain'].includes(state.phase)}
+                    >
                         {children}
-                    </div>
+                    </fieldset>
                 </div>
             </SheetContent>
         </Sheet>

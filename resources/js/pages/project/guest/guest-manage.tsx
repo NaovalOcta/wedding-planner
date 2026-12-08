@@ -3,7 +3,6 @@ import { Button } from '@/components/ui/button';
 import { SearchBar } from '@/components/search-bar';
 import { Select, SelectContent, SelectItem } from '@/components/ui/select';
 import { SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowUpDown, Filter } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import GuestTable from '@/components/project/guest/table';
 import GuestAnalytics from './component/guest-analytic';
@@ -14,6 +13,9 @@ import BulkRemoveForm from '@/components/project/guest/bulk-remove-form';
 import { Trash2Icon } from 'lucide-react';
 import type { GuestManagementRow } from '@/types/project/guest';
 import { guestRoute } from '@/lib/guest-route';
+
+import { useGuestListQuery } from '@/hooks/use-guest-list-query';
+import { ManagementPagination } from '@/components/project/management-pagination';
 
 export type GuestManagementPageProps = {
   weddingId: string;
@@ -97,17 +99,9 @@ export default function ManageGuest({
   const sharedErrors = Object.values(
     (usePage().props as { errors?: Record<string, string> }).errors ?? {},
   );
-  const [search, setSearch] = useState(typeof filters.search === 'string' ? filters.search : '');
-  const [state, setState] = useState(typeof filters.state === 'string' && filters.state !== '' ? filters.state : 'all');
-  const [sort, setSort] = useState(
-    filters.sort === 'name' && filters.direction === 'asc' ? 'name_asc'
-      : filters.sort === 'name' && filters.direction === 'desc' ? 'name_desc'
-      : filters.sort === 'created_at' && filters.direction === 'desc' ? 'newest'
-      : filters.sort === 'created_at' && filters.direction === 'asc' ? 'oldest'
-      : 'all',
-  );
+  const listing = useGuestListQuery(guestRouteTemplates.index, filters);
+  const { state, sort } = listing.applied;
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [processing, setProcessing] = useState(false);
 
   // Selection must not survive a wedding, cycle, filter or query change.
   const filterKey = JSON.stringify({ weddingId, planningCycleVersion, search: filters.search ?? null, state: filters.state ?? null, sort: filters.sort ?? null, direction: filters.direction ?? null });
@@ -122,45 +116,6 @@ export default function ManageGuest({
       return next.length === previous.length ? previous : next;
     });
   }, [guests.data]);
-
-  const visit = (overrides: Record<string, string | number | undefined> = {}): void => {
-    const query: Record<string, string | number> = {};
-    const searchValue = 'search' in overrides ? String(overrides.search ?? '').trim() : search.trim();
-    const stateValue = (overrides.state ?? (state === 'all' ? undefined : state)) as string | undefined;
-    const sortValue = overrides.sort ?? (sort === 'all' ? undefined : sort);
-    const directionValue = overrides.direction;
-    const pageValue = overrides.page;
-
-    if (searchValue !== '') {
-      query.search = searchValue;
-    }
-    if (stateValue) {
-      query.state = stateValue;
-    }
-    const [sortField, sortDirection] = sortValue === 'name_asc' ? ['name', 'asc']
-      : sortValue === 'name_desc' ? ['name', 'desc']
-      : sortValue === 'newest' ? ['created_at', 'desc']
-      : sortValue === 'oldest' ? ['created_at', 'asc']
-      : [undefined, undefined];
-    if (sortField) {
-      query.sort = sortField as string;
-      query.direction = (sortDirection ?? 'asc') as string;
-    }
-    if (directionValue) {
-      query.direction = String(directionValue);
-    }
-    if (pageValue) {
-      query.page = Number(pageValue);
-    }
-
-    router.cancelAll();
-    setProcessing(true);
-    router.get(guestRouteTemplates.index, query, {
-      preserveState: true,
-      replace: true,
-      onFinish: () => setProcessing(false),
-    });
-  };
 
   const toggleSelect = (id: string): void => {
     setSelectedIds((previous) =>
@@ -220,22 +175,10 @@ export default function ManageGuest({
   const canExport = permissions.capabilities.export;
   const exportQuery = (): string => {
     const query = new URLSearchParams();
-    if (search.trim() !== '') {
-      query.set('search', search.trim());
+    for (const key of ['search', 'state', 'sort', 'direction']) {
+      const value = filters[key];
+      if (typeof value === 'string' && value !== '') query.set(key, value);
     }
-    if (state !== 'all') {
-      query.set('state', state);
-    }
-    const [sortField, sortDirection] = sort === 'name_asc' ? ['name', 'asc']
-      : sort === 'name_desc' ? ['name', 'desc']
-      : sort === 'newest' ? ['created_at', 'desc']
-      : sort === 'oldest' ? ['created_at', 'asc']
-      : [undefined, undefined];
-    if (sortField) {
-      query.set('sort', sortField);
-      query.set('direction', sortDirection as string);
-    }
-
     return query.toString();
   };
   const exportHref = (format: 'csv' | 'pdf'): string => {
@@ -262,20 +205,17 @@ export default function ManageGuest({
     });
   };
 
-  const page = guests.current_page;
-  const totalPages = guests.last_page;
-
   return (
     <>
       <Head title="Manage Guest" />
       <div className="m-5 sm:m-10 space-y-5">
-        <div className="break-all sm:break-normal gap-5 flex flex-col lg:flex-row justify-between items-center text-center lg:text-start">
+        <div className="flex min-w-0 flex-col items-start justify-between gap-4 text-left lg:flex-row lg:items-center">
           <div>
             <h1 className="text-3xl text-foreground font-semibold">Guest Management</h1>
             <p className="text-muted-foreground">Kelola Guest pernikahan dibawah ini</p>
           </div>
           {canExport && (
-            <div className="gap-2 flex flex-wrap items-center justify-center">
+            <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" asChild>
                 <a href={exportHref('csv')}>
                   <div className="flex flex-col sm:flex-row items-center">
@@ -305,31 +245,32 @@ export default function ManageGuest({
         {/* Guest Analytics Section */}
         <GuestAnalytics statistics={statistics} />
         {/** Search Section */}
-        <form
-          className="w-full gap-5 flex flex-col 2xl:flex-row justify-between"
-          onSubmit={(e) => {
-            e.preventDefault();
-            visit();
-          }}
-        >
+        <div className="flex w-full flex-col justify-between gap-4 2xl:flex-row">
           {/* Search Bar */}
-          <div className="w-full 2xl:max-w-md">
+          <div className="flex w-full min-w-0 items-center gap-2 2xl:max-w-md">
             <SearchBar
               id="search_bar"
               name="search_bar"
               placeholder="Cari Guest yang anda inginkan..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              aria-label="Cari Guest"
+              maxLength={255}
+              value={listing.draft}
+              onChange={(e) => listing.updateSearch(e.target.value)}
             />
+            {listing.draft && (
+              <button type="button" className="text-primary shrink-0 rounded px-2 py-2 text-sm underline" onClick={() => listing.updateSearch('')}>
+                Hapus pencarian
+              </button>
+            )}
           </div>
           {/** Filter and Sort Section */}
           <div className="w-auto gap-5 flex flex-col md:flex-row items-end ">
             {/* Guest Filter */}
             <div className="w-full min-w-0 md:min-w-50 md:max-w-50 gap-2 flex items-start">
-              <Select name="filter" value={state} onValueChange={(value) => setState(value)}>
+              <Select name="filter" value={state} onValueChange={listing.setState}>
                 <SelectTrigger className="w-full px-4 py-2 gap-5 flex justify-between items-center capitalize text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer" aria-label="Filter berdasarkan status">
                   <SelectValue placeholder="Filter By" />
-                  <Filter className="size-4.5" />
+
                 </SelectTrigger>
                 <SelectContent className="capitalize">
                   {STATE_OPTIONS.map((option) => (
@@ -342,12 +283,9 @@ export default function ManageGuest({
             </div>
             {/* Sorting */}
             <div className="w-full min-w-0 md:min-w-50 md:max-w-50 gap-2 flex items-center ">
-              <Select name="sorting_status" value={sort} onValueChange={(value) => setSort(value)}>
+              <Select name="sorting_status" value={sort} onValueChange={listing.setSort}>
                 <SelectTrigger className="w-full px-4 py-2 text-sm outline-0 border border-border rounded-lg bg-card text-muted-foreground hover:text-accent hover:border-accent cursor-pointer" aria-label="Urutkan Guest">
-                  <div className="gap-5 flex justify-between items-center">
-                    <SelectValue placeholder="Sort By" />
-                    <ArrowUpDown className="size-4.5" />
-                  </div>
+                  <SelectValue placeholder="Sort By" />
                 </SelectTrigger>
                 <SelectContent>
                   {SORT_OPTIONS.map((option) => (
@@ -358,26 +296,25 @@ export default function ManageGuest({
                 </SelectContent>
               </Select>
             </div>
-            <Button type="submit" disabled={processing}>
-              {processing ? 'Memuat…' : 'Cari'}
-            </Button>
           </div>
-        </form>
+        </div>
 
         {/* Main Content Section */}
-        <GuestTable
-          guests={guests.data}
-          selectedIds={selectedIds}
-          onToggle={toggleSelect}
-          onToggleAll={toggleAll}
-          showTemplate={guestRouteTemplates.show}
-          actions={{
-            onEdit: handleEditGuest,
-            onRemove: handleRemoveGuest,
-            onRestore: handleRestoreGuest,
-            onReissue: handleReissueGuest,
-          }}
-        />
+        <div aria-busy={listing.busy}>
+          <GuestTable
+            guests={guests.data}
+            selectedIds={selectedIds}
+            onToggle={toggleSelect}
+            onToggleAll={toggleAll}
+            showTemplate={guestRouteTemplates.show}
+            actions={{
+              onEdit: handleEditGuest,
+              onRemove: handleRemoveGuest,
+              onRestore: handleRestoreGuest,
+              onReissue: handleReissueGuest,
+            }}
+          />
+        </div>
 
         {/* Bulk Remove Toolbar */}
         {canBulkRemove && selectedIds.length > 0 && (
@@ -403,32 +340,13 @@ export default function ManageGuest({
           </div>
         )}
 
-        {/* Pagination */}
-        <div className="gap-3 flex flex-wrap items-center justify-between">
-          <p className="text-sm text-muted-foreground">
-            {guests.total === 0
-              ? 'Tidak ada tamu'
-              : `Menampilkan halaman ${page} dari ${totalPages} · ${guests.total} tamu`}
-          </p>
-          <div className="gap-2 flex items-center">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1 || processing}
-              onClick={() => visit({ page: page - 1 })}
-            >
-              Sebelumnya
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages || processing}
-              onClick={() => visit({ page: page + 1 })}
-            >
-              Berikutnya
-            </Button>
-          </div>
-        </div>
+        <ManagementPagination
+          meta={guests}
+          unit="tamu"
+          label="Halaman Guest"
+          busy={listing.busy}
+          onPage={listing.setPage}
+        />
       </div>
     </>
   );

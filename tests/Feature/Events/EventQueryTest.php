@@ -57,3 +57,42 @@ test('list and detail combine rundown warnings from current persisted activities
     expect(array_column($list[0]['warnings'], 'code'))->toContain('rundown_overlap');
     expect(array_column(app(ListEvents::class)->detail($user, $wedding, $event)['warnings'], 'code'))->toContain('rundown_overlap');
 });
+
+test('the scoped detail and delete return retain list filters and recover a page emptied by deletion', function () {
+    [$owner, $wedding] = eventContext();
+    Event::factory()->for($wedding)->create();
+    $event = Event::factory()->for($wedding)->create();
+    $filters = ['status' => 'Draft', 'deleted' => 'active', 'page' => 2, 'per_page' => 1];
+    $query = ['wedding' => $wedding, 'event' => $event, ...$filters];
+
+    $this->actingAs($owner)->get(route('weddings.events.show', $query))
+        ->assertInertia(fn (Assert $page) => $page->where('listReturn.status', 'Draft')
+            ->where('listReturn.page', '2')->where('listReturn.per_page', '1'));
+
+    $list = route('weddings.events.index', ['wedding' => $wedding, ...$filters]);
+    $this->delete(route('weddings.events.destroy', [
+        'wedding' => $wedding, 'event' => $event, 'return_status' => 'Draft',
+        'return_deleted' => 'active', 'return_page' => 2, 'return_per_page' => 1,
+    ]), [
+        'expected_version' => 0,
+        'expected_cycle' => eventCycle($wedding),
+        'confirmed' => true,
+    ])->assertRedirect($list);
+
+    $this->get($list)->assertRedirect(route('weddings.events.index', [
+        'wedding' => $wedding, ...$filters, 'page' => 1,
+    ]));
+});
+
+test('detail ignores ambiguous return filters and keeps deleted scope inaccessible to a member', function () {
+    [$owner, $wedding] = eventContext();
+    $member = User::factory()->create();
+    WeddingMember::factory()->for($member)->for($wedding)->create();
+    $event = Event::factory()->for($wedding)->create();
+    $view = route('weddings.events.show', [$wedding, $event]);
+
+    $this->actingAs($owner)->get($view.'?page=2&page=3')
+        ->assertInertia(fn (Assert $page) => $page->where('listReturn', []));
+    $this->actingAs($member)->get($view.'?deleted=only')
+        ->assertInertia(fn (Assert $page) => $page->where('listReturn', []));
+});

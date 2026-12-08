@@ -2,6 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, CalendarDays, Loader2, Plus } from 'lucide-react';
 import { EventTable } from '@/components/events/event-table';
+import { ManagementPagination } from '@/components/project/management-pagination';
 import { EventCommandSheet } from '@/components/events/event-command-sheet';
 import EventForm from '@/components/events/event-form';
 import { Button } from '@/components/ui/button';
@@ -50,6 +51,7 @@ export default function EventIndexPage(props: EventIndexProps) {
         status?: EventStatusValue | null;
         deleted?: 'active' | 'only';
         per_page?: number;
+        page?: number;
     }) => {
         if (!wedding) {
             return;
@@ -65,6 +67,9 @@ export default function EventIndexPage(props: EventIndexProps) {
         };
         if (next.status) {
             query.status = next.status;
+        }
+        if (patch.page && patch.page > 1) {
+            query.page = patch.page;
         }
         router.visit(eventsIndexRoute(wedding, query).url, {
             preserveScroll: true,
@@ -226,22 +231,25 @@ export default function EventIndexPage(props: EventIndexProps) {
                         </p>
                     </div>
                 ) : wedding ? (
-                    <EventTable events={events.data} weddingId={wedding} />
+                    <EventTable
+                        events={events.data}
+                        weddingId={wedding}
+                        listReturn={{
+                            ...(filters.status ? { status: filters.status } : {}),
+                            ...(filters.deleted === 'only' ? { deleted: 'only' } : {}),
+                            ...(filters.per_page !== 20 ? { per_page: filters.per_page } : {}),
+                            ...(events.meta.current_page > 1 ? { page: events.meta.current_page } : {}),
+                        }}
+                    />
                 ) : null}
-                <nav
-                    className="flex flex-wrap items-center justify-between gap-3"
-                    aria-label="Event pagination"
-                >
-                    <span
-                        className="text-muted-foreground text-sm"
-                        role="status"
-                    >
-                        Halaman {events.meta.current_page} dari{' '}
-                        {events.meta.last_page} · {events.meta.total} event
-                        {loading ? ' · memuat…' : ''}
-                    </span>
-                    <ul className="flex flex-wrap items-center gap-1">
-                        {events.links.map((link, index) => {
+                <ManagementPagination
+                    meta={events.meta}
+                    unit="event"
+                    label="Event pagination"
+                    busy={loading}
+                    onPage={(page) => visit({ page })}
+                    pageLinks={<ul className="flex flex-wrap items-center gap-1">
+                        {events.links.slice(1, -1).map((link, index) => {
                             const label = decodePaginatorLabel(link.label);
                             if (link.url === null) {
                                 return (
@@ -274,8 +282,8 @@ export default function EventIndexPage(props: EventIndexProps) {
                                 </li>
                             );
                         })}
-                    </ul>
-                </nav>
+                    </ul>}
+                />
                 <EventCommandSheet
                     open={createOpen}
                     onOpenChange={(next) => {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Actions\Weddings\ResolveNavigationContext;
 use App\Enums\AccountStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfilePhotoUpdateRequest;
@@ -18,7 +19,7 @@ class ProfilePhotoController extends Controller
     /**
      * Store a new profile photo and safely replace the previous file.
      */
-    public function update(ProfilePhotoUpdateRequest $request): RedirectResponse
+    public function update(ProfilePhotoUpdateRequest $request, ResolveNavigationContext $navigationContext): RedirectResponse
     {
         $user = $request->user();
         $disk = Storage::disk('public');
@@ -53,13 +54,13 @@ class ProfilePhotoController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile photo updated.')]);
 
-        return to_route('profile.edit');
+        return to_route('profile.edit', $navigationContext->profileReturnQuery($request));
     }
 
     /**
      * Remove the current profile photo without restoring a failed cleanup.
      */
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, ResolveNavigationContext $navigationContext): RedirectResponse
     {
         $user = $request->user();
         $oldPath = $user->getConnection()->transaction(function () use ($user): ?string {
@@ -84,7 +85,7 @@ class ProfilePhotoController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile photo removed.')]);
 
-        return to_route('profile.edit');
+        return to_route('profile.edit', $navigationContext->profileReturnQuery($request));
     }
 
     /**

@@ -1,4 +1,4 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
 import AccountDeactivation from '@/components/account-deactivation';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { edit, update } from '@/routes/profile';
 import { send } from '@/routes/verification';
+import { navigationQuery } from '@/types/navigation';
 import type { ProfileSettingsProps } from '@/types/settings';
 
 export default function Profile({
@@ -16,6 +17,8 @@ export default function Profile({
     mustVerifyEmail,
     status,
 }: ProfileSettingsProps) {
+    const contextQuery = navigationQuery(usePage().props.navigationContext);
+
     return (
         <>
             <Head title="Profile settings">
@@ -35,9 +38,11 @@ export default function Profile({
                     <ProfilePhotoControls
                         name={profile.name}
                         photoUrl={profile.profile_photo_url}
+                        canRemovePhoto={profile.can_remove_profile_photo}
+                        contextQuery={contextQuery}
                     />
                     <Form
-                        {...update.form()}
+                        {...update.form({ query: contextQuery })}
                         options={{ preserveScroll: true }}
                         className="space-y-5"
                     >

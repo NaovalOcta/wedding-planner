@@ -115,8 +115,8 @@ export default function AppointmentTable({
                             </th>
                         </tr>
                     </thead>
-                    <tbody className="divide-border divide-x divide-y">
-                        {loading ? (
+                    {loading ? (
+                        <tbody>
                             <tr>
                                 <td
                                     colSpan={10}
@@ -126,17 +126,17 @@ export default function AppointmentTable({
                                     Memuat Appointment…
                                 </td>
                             </tr>
-                        ) : (
-                            <AppointmentTableContent
-                                cards={cards}
-                                group={group}
-                                focus={focus}
-                                onEdit={onEdit}
-                                onDelete={onDelete}
-                                onExpand={onExpand}
-                            />
-                        )}
-                    </tbody>
+                        </tbody>
+                    ) : (
+                        <AppointmentTableContent
+                            cards={cards}
+                            group={group}
+                            focus={focus}
+                            onEdit={onEdit}
+                            onDelete={onDelete}
+                            onExpand={onExpand}
+                        />
+                    )}
                 </table>
             </div>
         </div>

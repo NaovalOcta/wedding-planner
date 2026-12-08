@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\Guests\ResolveRsvpSettingsReturn;
+use App\Actions\Weddings\ResolveNavigationContext;
 use App\Actions\Weddings\StaleWeddingCycle;
 use App\Http\Controllers\WeddingResetController;
 use App\Http\Middleware\EnsureAccountIsActive;
@@ -16,6 +18,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Session\Middleware\AuthenticateSession;
@@ -45,6 +48,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => route('login.owner'));
         $middleware->trimStrings(except: ['expected_cycle', fn (Request $request): bool => $request->is('weddings/*/reset')]);
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        $middleware->remove(TrustProxies::class);
+        Request::setTrustedProxies([], 0);
 
         $middleware->web(append: [
             AuthenticateSession::class,
@@ -89,7 +94,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 $target = $dashboardWriter
                     ? route('dashboard')
                     : ($formWriter ? route('weddings.show', $wedding) : route($fallback, $wedding));
-                if ($wedding instanceof Wedding && ! $dashboardWriter) {
+                if ($wedding instanceof Wedding && $request->routeIs('weddings.update')
+                    && ($request->query()['settings_context'] ?? null) === 'wedding-information') {
+                    $target = app(ResolveNavigationContext::class)->informationReturnFrom($request, $wedding) ?? route('dashboard');
+                } elseif ($wedding instanceof Wedding && ! $dashboardWriter) {
                     $root = route('weddings.show', $wedding);
                     $previous = $request->headers->get('referer', '');
                     $allowedPath = '~\A'.preg_quote($root, '~')
@@ -116,9 +124,15 @@ return Application::configure(basePath: dirname(__DIR__))
             if (! $isGuestRequest($request) || $exception instanceof AuthenticationException) {
                 return null;
             }
-            $guestErrorTarget = function () use ($request): string {
+            $guestErrorTarget = function () use ($request): ?string {
                 $wedding = $request->route('wedding');
                 $guest = $request->route('guest');
+                if ($request->routeIs('weddings.rsvp-settings.update')) {
+                    return $wedding instanceof Wedding
+                        ? app(ResolveRsvpSettingsReturn::class)->handle($request, $wedding)
+                        : null;
+                }
+
                 if ($guest instanceof Guest && ! $request->query->has('return_to')) {
                     return route('weddings.guests.show', [$wedding, $guest]);
                 }
@@ -126,7 +140,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 return route('weddings.guests.index', $wedding);
             };
             if ($exception instanceof StaleWeddingCycle && $request->routeIs('weddings.guests.*', 'weddings.rsvp-settings.*') && $request->header('X-Inertia')) {
-                return redirect()->to($guestErrorTarget())->withErrors(['expected_cycle' => 'The planning cycle has changed. Reload before trying again.']);
+                $target = $guestErrorTarget();
+
+                return $target === null
+                    ? response()->json(['message' => 'This action is unauthorized.'], 403)
+                    : redirect()->to($target)->withErrors(['expected_cycle' => 'The planning cycle has changed. Reload before trying again.']);
             }
             if ($exception instanceof ValidationException) {
                 if ($request->expectsJson() && ! $request->header('X-Inertia')) {
@@ -134,7 +152,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 }
 
                 if ($request->routeIs('weddings.guests.*', 'weddings.rsvp-settings.*')) {
-                    return redirect()->to($guestErrorTarget())->withErrors($exception->errors());
+                    $target = $guestErrorTarget();
+
+                    return $target === null
+                        ? response()->json(['message' => 'This action is unauthorized.'], 403)
+                        : redirect()->to($target)->withErrors($exception->errors(), $exception->errorBag);
                 }
 
                 return redirect()->to($request->routeIs('weddings.*') ? route('weddings.show', $request->route('wedding')) : route('guest-rsvp.show'))->withErrors($exception->errors());

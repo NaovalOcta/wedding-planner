@@ -12,6 +12,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
@@ -38,14 +39,21 @@ const mainNavItems: NavItem[] = [
 // ];
 
 export function AppSidebar() {
+  const { open, isMobile } = useSidebar();
+  const expanded = open || isMobile;
+
   return (
     <Sidebar collapsible="icon" variant="inset">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
-              <Link href={dashboard()} prefetch>
-                <AppLogo />
+              <Link
+                href={dashboard()}
+                prefetch
+                aria-label={expanded ? undefined : 'Eternia Wedding Planner'}
+              >
+                <AppLogo sidebar compact={!expanded} />
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

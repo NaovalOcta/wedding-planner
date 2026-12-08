@@ -1,5 +1,7 @@
 import { Head, useHttp, useForm } from '@inertiajs/react';
 import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { store as requestCode, verify } from '@/routes/guest-phone-challenges';
 import { own, reconfirm, store, update } from '@/routes/guest-rsvp';
 
@@ -36,12 +38,13 @@ export default function GuestInvitation({
     return (
         <>
             <Head title={invitation.wedding?.title ?? 'Undangan'} />
-            {statusMessage && <p role="status">{statusMessage}</p>}
+            {statusMessage && <p className="border-border bg-card rounded-lg border px-4 py-3 text-sm" role="status">{statusMessage}</p>}
             {invitation.state === 'unavailable' ? (
-                <h1>Undangan tidak tersedia</h1>
+                <h1 className="border-border bg-card rounded-xl border p-6 text-2xl font-semibold">Undangan tidak tersedia</h1>
             ) : (
                 <>
-                    <h1>{invitation.wedding?.title}</h1>
+                    <header className="border-border bg-card space-y-2 rounded-xl border p-5 wrap-anywhere sm:p-8">
+                    <h1 className="text-3xl font-semibold tracking-tight">{invitation.wedding?.title}</h1>
                     <p>
                         {invitation.wedding?.start_date} –{' '}
                         {invitation.wedding?.end_date}
@@ -49,16 +52,17 @@ export default function GuestInvitation({
                     <p>{invitation.wedding?.venue}</p>
                     <p>{invitation.wedding?.venue_address}</p>
                     <p>{invitation.wedding?.city}</p>
-                    <p role="status">
+                    <p role="status" className="text-muted-foreground pt-2 text-sm">
                         {invitation.state === 'view_only'
                             ? 'RSVP telah ditutup. Informasi undangan tetap tersedia.'
                             : 'RSVP dibuka.'}
                     </p>
+                    </header>
                     <GuestResponse
                         maxPax={invitation.max_pax_per_rsvp ?? 2}
                         open={invitation.state === 'open'}
                     />
-                    <p>
+                    <p className="text-muted-foreground text-sm">
                         Batas RSVP: {invitation.deadline_date} (
                         {invitation.timezone})
                     </p>
@@ -119,9 +123,10 @@ function GuestResponse({ maxPax, open }: { maxPax: number; open: boolean }) {
         pax_confirmed: 1,
     });
     return (
-        <section>
-            <h2>RSVP</h2>
+        <section aria-labelledby="guest-rsvp-heading" className="border-border bg-card space-y-4 rounded-xl border p-5 sm:p-8">
+            <h2 id="guest-rsvp-heading" className="text-xl font-semibold">RSVP</h2>
             <form
+                className="grid gap-4"
                 onSubmit={async (e) => {
                     e.preventDefault();
                     setVerified(false);
@@ -150,10 +155,11 @@ function GuestResponse({ maxPax, open }: { maxPax: number; open: boolean }) {
                     }
                 }}
             >
-                <label>
+                <label className="grid gap-1.5 text-sm font-medium">
                     Nomor WhatsApp Indonesia
-                    <input
+                    <Input
                         type="tel"
+                        autoComplete="tel"
                         required
                         value={issue.data.phone_number}
                         onChange={(e) =>
@@ -161,9 +167,10 @@ function GuestResponse({ maxPax, open }: { maxPax: number; open: boolean }) {
                         }
                     />
                 </label>
-                <label>
+                <label className="grid gap-1.5 text-sm font-medium">
                     Tujuan
                     <select
+                        className="border-input bg-background focus-visible:ring-ring h-11 w-full rounded-md border px-3 focus-visible:ring-2"
                         value={purpose}
                         onChange={(e) => {
                             const value = e.target.value as typeof purpose;
@@ -187,12 +194,12 @@ function GuestResponse({ maxPax, open }: { maxPax: number; open: boolean }) {
                         </option>
                     </select>
                 </label>
-                <button disabled={issue.processing}>Kirim kode baru</button>
+                <Button type="submit" disabled={issue.processing}>Kirim kode baru</Button>
             </form>
-            <p role="status">{message}</p>
-            <p role="alert">{Object.values(issue.errors).join(' ')}</p>
+            <p role="status" className="text-muted-foreground text-sm wrap-anywhere empty:hidden">{message}</p>
+            <p role="alert" className="text-destructive text-sm empty:hidden">{Object.values(issue.errors).join(' ')}</p>
             {challenge && challengeInfo && (
-                <p role="status">
+                <p role="status" className="text-muted-foreground text-sm wrap-anywhere">
                     Kode dikirim ke {challengeInfo.masked_phone}. Berlaku sampai{' '}
                     {challengeInfo.expires_at}. Kirim ulang setelah{' '}
                     {challengeInfo.resend_available_at}.
@@ -200,6 +207,7 @@ function GuestResponse({ maxPax, open }: { maxPax: number; open: boolean }) {
             )}
             {challenge && (
                 <form
+                    className="grid gap-4"
                     onSubmit={async (e) => {
                         e.preventDefault();
                         try {
@@ -242,9 +250,9 @@ function GuestResponse({ maxPax, open }: { maxPax: number; open: boolean }) {
                         }
                     }}
                 >
-                    <label>
+                    <label className="grid gap-1.5 text-sm font-medium">
                         Kode enam digit
-                        <input
+                        <Input
                             inputMode="numeric"
                             autoComplete="one-time-code"
                             pattern="[0-9]{6}"
@@ -255,8 +263,8 @@ function GuestResponse({ maxPax, open }: { maxPax: number; open: boolean }) {
                             }
                         />
                     </label>
-                    <button disabled={code.processing}>Verifikasi</button>
-                    <p role="alert">{Object.values(code.errors).join(' ')}</p>
+                    <Button type="submit" disabled={code.processing}>Verifikasi</Button>
+                    <p role="alert" className="text-destructive text-sm empty:hidden">{Object.values(code.errors).join(' ')}</p>
                 </form>
             )}
             {ownResponse && (
@@ -274,6 +282,7 @@ function GuestResponse({ maxPax, open }: { maxPax: number; open: boolean }) {
                     (purpose === 'reconfirm' &&
                         ownResponse?.can_reconfirm)) && (
                     <form
+                        className="grid gap-4"
                         onSubmit={(e) => {
                             e.preventDefault();
                             response.transform((data) =>
@@ -320,9 +329,9 @@ function GuestResponse({ maxPax, open }: { maxPax: number; open: boolean }) {
                         }}
                     >
                         {purpose === 'initial' && (
-                            <label>
+                            <label className="grid gap-1.5 text-sm font-medium">
                                 Nama
-                                <input
+                                <Input
                                     required
                                     value={response.data.name}
                                     onChange={(e) =>
@@ -331,9 +340,10 @@ function GuestResponse({ maxPax, open }: { maxPax: number; open: boolean }) {
                                 />
                             </label>
                         )}
-                        <label>
+                        <label className="grid gap-1.5 text-sm font-medium">
                             Kehadiran
                             <select
+                                className="border-input bg-background focus-visible:ring-ring h-11 w-full rounded-md border px-3 focus-visible:ring-2"
                                 value={response.data.attendance_status}
                                 onChange={(e) => {
                                     response.setData(
@@ -350,9 +360,9 @@ function GuestResponse({ maxPax, open }: { maxPax: number; open: boolean }) {
                                 <option value="tidak_hadir">Tidak Hadir</option>
                             </select>
                         </label>
-                        <label>
+                        <label className="grid gap-1.5 text-sm font-medium">
                             Jumlah orang, termasuk Anda
-                            <input
+                            <Input
                                 type="number"
                                 min={
                                     response.data.attendance_status === 'hadir'
@@ -373,12 +383,12 @@ function GuestResponse({ maxPax, open }: { maxPax: number; open: boolean }) {
                                 }
                             />
                         </label>
-                        <p role="alert">
+                        <p role="alert" className="text-destructive text-sm empty:hidden">
                             {Object.values(response.errors).join(' ')}
                         </p>
-                        <button disabled={response.processing}>
+                        <Button type="submit" disabled={response.processing}>
                             Simpan RSVP
-                        </button>
+                        </Button>
                     </form>
                 )}
         </section>

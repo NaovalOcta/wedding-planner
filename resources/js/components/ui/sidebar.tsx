@@ -1,4 +1,5 @@
 import { Slot } from "@radix-ui/react-slot"
+import { router } from "@inertiajs/react"
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority"
 import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react"
@@ -66,6 +67,20 @@ function SidebarProvider({
 }) {
   const isMobile = useIsMobile()
   const [openMobile, setOpenMobile] = React.useState(false)
+
+  React.useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 768px)")
+    const closeOnDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) setOpenMobile(false)
+    }
+    desktop.addEventListener("change", closeOnDesktop)
+    const removeNavigationListener = router.on("navigate", () => setOpenMobile(false))
+
+    return () => {
+      desktop.removeEventListener("change", closeOnDesktop)
+      removeNavigationListener()
+    }
+  }, [])
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
@@ -159,7 +174,8 @@ function Sidebar({
   variant?: "sidebar" | "floating" | "inset"
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
-  const { isMobile, state } = useSidebar()
+  const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+  const mobilePanel = React.useRef<HTMLDivElement>(null)
 
   if (collapsible === "none") {
     return (
@@ -176,8 +192,42 @@ function Sidebar({
     )
   }
 
-  // Automatic Lock to 'collapsed' when layer size on mobile
-  const currentState = isMobile ? "collapsed" : state
+  if (isMobile) {
+    return (
+      <Sheet open={openMobile} onOpenChange={setOpenMobile}>
+        <SheetContent
+          ref={mobilePanel}
+          side={side}
+          className="bg-sidebar text-sidebar-foreground w-(--sidebar-width) max-w-[85vw] gap-0"
+          style={{ "--sidebar-width": SIDEBAR_WIDTH_MOBILE } as React.CSSProperties}
+          onOpenAutoFocus={(event) => {
+            const closeButton = mobilePanel.current?.querySelector<HTMLButtonElement>(':scope > [data-slot="sheet-close"]')
+            if (closeButton) {
+              event.preventDefault()
+              closeButton.focus()
+            }
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            const trigger = document.querySelector<HTMLButtonElement>('[data-sidebar="trigger"][data-mobile-navigation]')
+            if (trigger?.getClientRects().length) {
+              trigger.focus()
+            } else {
+              document.querySelector<HTMLElement>('main[tabindex="-1"]')?.focus()
+            }
+          }}
+        >
+          <SheetHeader className="sr-only">
+            <SheetTitle>Navigasi</SheetTitle>
+            <SheetDescription>Buka halaman yang tersedia dalam menu.</SheetDescription>
+          </SheetHeader>
+          {children}
+        </SheetContent>
+      </Sheet>
+    )
+  }
+
+  const currentState = state
 
   return (
     <div
@@ -230,7 +280,7 @@ function SidebarTrigger({
   onClick,
   ...props
 }: React.ComponentProps<typeof Button>) {
-  const { toggleSidebar, isMobile, state } = useSidebar()
+  const { toggleSidebar, isMobile, state, openMobile } = useSidebar()
 
   return (
     <Button
@@ -238,10 +288,15 @@ function SidebarTrigger({
       data-slot="sidebar-trigger"
       variant="ghost"
       size="icon"
+      type="button"
+      aria-label={isMobile ? "Buka navigasi" : "Toggle sidebar"}
+      aria-haspopup={isMobile ? "dialog" : undefined}
+      aria-expanded={isMobile ? openMobile : state === "expanded"}
+      data-mobile-navigation={isMobile || undefined}
       className={cn("h-7 w-7", className)}
       onClick={(event) => {
         onClick?.(event)
-        toggleSidebar()
+        if (!event.defaultPrevented) toggleSidebar()
       }}
       {...props}
     >

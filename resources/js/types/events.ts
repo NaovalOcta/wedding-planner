@@ -115,4 +115,5 @@ export type EventShowProps = {
         unscheduled: RundownWire[];
     };
     warnings: EventWarning[];
+    listReturn?: Record<string, string | number>;
 };

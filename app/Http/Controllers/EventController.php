@@ -8,6 +8,7 @@ use App\Actions\Events\DeleteEvent;
 use App\Actions\Events\ListEvents;
 use App\Actions\Events\ReopenEvent;
 use App\Actions\Events\RescheduleEvent;
+use App\Actions\Events\ResolveEventListReturn;
 use App\Actions\Events\ResolveEventMembership;
 use App\Actions\Events\RestoreEvent;
 use App\Actions\Events\ScheduleEvent;
@@ -31,7 +32,7 @@ class EventController extends Controller
 {
     use HandlesEventPersistence;
 
-    public function __construct(private ResolveEventMembership $members) {}
+    public function __construct(private ResolveEventMembership $members, private ResolveEventListReturn $listReturn) {}
 
     public function index(IndexEventRequest $request, Wedding $wedding, ListEvents $list): Response|RedirectResponse
     {
@@ -42,6 +43,13 @@ class EventController extends Controller
             return $guard;
         }
         $events = $result['events'];
+        if ($events->currentPage() > $events->lastPage()) {
+            return to_route('weddings.events.index', [
+                'wedding' => $root,
+                ...$request->validated(),
+                'page' => $events->lastPage(),
+            ]);
+        }
         $request->attributes->set(ResolveNavigationContext::class, $root);
         request()->attributes->set(ResolveNavigationContext::class, $root);
 
@@ -63,40 +71,42 @@ class EventController extends Controller
         return $this->persistEvent(function () use ($request, $wedding, $create): RedirectResponse {
             $event = $create->handle($request->user(), $wedding, $request->validated());
 
-            return $this->saved($wedding, $event, 'create');
+            return $this->saved($request, $wedding, $event, 'create');
         });
     }
 
     public function update(EventMutationRequest $request, Wedding $wedding, Event $event, UpdateEvent $update): RedirectResponse
     {
-        return $this->persistEvent(fn (): RedirectResponse => $this->saved($wedding, $update->handle($request->user(), $wedding, $event, $request->validated()), 'update'));
+        return $this->persistEvent(fn (): RedirectResponse => $this->saved($request, $wedding, $update->handle($request->user(), $wedding, $event, $request->validated()), 'update'));
     }
 
     public function schedule(EventMutationRequest $request, Wedding $wedding, Event $event, ScheduleEvent $schedule): RedirectResponse
     {
-        return $this->persistEvent(fn (): RedirectResponse => $this->saved($wedding, $schedule->handle($request->user(), $wedding, $event, $request->validated()), 'schedule'));
+        return $this->persistEvent(fn (): RedirectResponse => $this->saved($request, $wedding, $schedule->handle($request->user(), $wedding, $event, $request->validated()), 'schedule'));
     }
 
-    private function saved(Wedding $wedding, Event $event, string $operation): RedirectResponse
+    private function saved(Request $request, Wedding $wedding, Event $event, string $operation): RedirectResponse
     {
         Inertia::flash('event_feedback', ['operation' => $operation, 'result' => 'saved', 'version' => $event->lock_version]);
 
-        return to_route('weddings.events.show', [$wedding, $event]);
+        return to_route('weddings.events.show', [
+            'wedding' => $wedding, 'event' => $event, ...$this->listReturn->handle($request, $wedding),
+        ]);
     }
 
     public function reschedule(RescheduleEventRequest $request, Wedding $wedding, Event $event, RescheduleEvent $reschedule): RedirectResponse
     {
-        return $this->persistEvent(fn (): RedirectResponse => $this->saved($wedding, $reschedule->handle($request->user(), $wedding, $event, $request->validated()), 'reschedule'));
+        return $this->persistEvent(fn (): RedirectResponse => $this->saved($request, $wedding, $reschedule->handle($request->user(), $wedding, $event, $request->validated()), 'reschedule'));
     }
 
     public function cancel(EventMutationRequest $request, Wedding $wedding, Event $event, CancelEvent $cancel): RedirectResponse
     {
-        return $this->persistEvent(fn (): RedirectResponse => $this->saved($wedding, $cancel->handle($request->user(), $wedding, $event, $request->validated()), 'cancel'));
+        return $this->persistEvent(fn (): RedirectResponse => $this->saved($request, $wedding, $cancel->handle($request->user(), $wedding, $event, $request->validated()), 'cancel'));
     }
 
     public function reopen(EventMutationRequest $request, Wedding $wedding, Event $event, ReopenEvent $reopen): RedirectResponse
     {
-        return $this->persistEvent(fn (): RedirectResponse => $this->saved($wedding, $reopen->handle($request->user(), $wedding, $event, $request->validated()), 'reopen'));
+        return $this->persistEvent(fn (): RedirectResponse => $this->saved($request, $wedding, $reopen->handle($request->user(), $wedding, $event, $request->validated()), 'reopen'));
     }
 
     public function destroy(EventMutationRequest $request, Wedding $wedding, Event $event, DeleteEvent $delete): RedirectResponse
@@ -105,7 +115,7 @@ class EventController extends Controller
             $result = $delete->handle($request->user(), $wedding, $event, $request->validated());
             Inertia::flash('event_feedback', ['operation' => 'delete', 'result' => $result]);
 
-            return to_route('weddings.events.index', $wedding);
+            return to_route('weddings.events.index', ['wedding' => $wedding, ...$this->listReturn->handle($request, $wedding)]);
         });
     }
 
@@ -121,7 +131,7 @@ class EventController extends Controller
         return $this->persistEvent(function () use ($request, $wedding, $deletedEvent, $restore): RedirectResponse {
             $event = $wedding->events()->onlyTrashed()->findOrFail($deletedEvent);
 
-            return $this->saved($wedding, $restore->handle($request->user(), $wedding, $event, $request->validated()), 'restore');
+            return $this->saved($request, $wedding, $restore->handle($request->user(), $wedding, $event, $request->validated()), 'restore');
         });
     }
 
@@ -137,7 +147,10 @@ class EventController extends Controller
         $request->attributes->set(ResolveNavigationContext::class, $root);
         request()->attributes->set(ResolveNavigationContext::class, $root);
 
-        return Inertia::render('events/show', $projection);
+        return Inertia::render('events/show', [
+            ...$projection,
+            'listReturn' => $this->listReturn->handle($request, $root, $view === 'deleted'),
+        ]);
     }
 
     /**

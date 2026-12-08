@@ -36,6 +36,43 @@ class ResolveNavigationContext
             return null;
         }
 
+        return $this->profileContextFromHints($request);
+    }
+
+    /**
+     * Return only an authorized finite navigation query for an existing Profile mutation.
+     *
+     * @return array{nav_origin?: string, nav_wedding?: string}
+     */
+    public function profileReturnQuery(Request $request): array
+    {
+        if (! $request->routeIs('profile.update', 'profile-photo.update', 'profile-photo.destroy')) {
+            return [];
+        }
+
+        $context = $this->profileContextFromHints($request);
+        if ($context['state'] !== 'ready') {
+            return [];
+        }
+
+        if ($context['origin'] === 'wedding-dashboard' && $context['weddingId'] !== null) {
+            return ['nav_origin' => 'wedding-dashboard', 'nav_wedding' => $context['weddingId']];
+        }
+
+        if ($context['origin'] === 'invited-projects') {
+            return ['nav_origin' => 'invited-projects'];
+        }
+
+        return [];
+    }
+
+    /**
+     * Resolve untrusted query hints into a server-authorized Settings context.
+     *
+     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, guestsTarget: ?string, rsvpsTarget: ?string, rsvpSettingsTarget: ?string, informationTarget: ?string, planningCycleVersion: ?string, eventsTarget: ?string}
+     */
+    private function profileContextFromHints(Request $request): array
+    {
         $hints = $this->hints($request);
         if ($hints === null) {
             return $this->account('invalid');
@@ -79,6 +116,28 @@ class ResolveNavigationContext
         }
 
         return (string) $wedding->getKey() === $id;
+    }
+
+    public function informationReturnFrom(Request $request, Wedding $wedding): ?string
+    {
+        if (($request->query()['settings_context'] ?? null) !== 'wedding-information'
+            || ! $request->user() instanceof User) {
+            return null;
+        }
+
+        $current = Wedding::query()->find($wedding->getRawOriginal('id'));
+
+        return $current === null ? null : $this->informationTarget($request->user(), $current, absolute: true);
+    }
+
+    private function informationTarget(User $actor, Wedding $wedding, bool $absolute = false): ?string
+    {
+        if ($wedding->onboarding_status !== 'completed' || ! $this->hasExactModelKey($wedding)
+            || ! Gate::forUser($actor)->allows('view', $wedding)) {
+            return null;
+        }
+
+        return route('weddings.information.show', (string) $wedding->getRawOriginal('id'), $absolute);
     }
 
     /**
@@ -155,7 +214,7 @@ class ResolveNavigationContext
             'guestsTarget' => route('weddings.guests.index', $id, false),
             'rsvpsTarget' => route('weddings.rsvps.index', $id, false),
             'rsvpSettingsTarget' => route('weddings.rsvp-settings.show', $id, false),
-            'informationTarget' => route('weddings.information.show', $id, false),
+            'informationTarget' => $this->informationTarget($actor, $wedding),
             'planningCycleVersion' => (string) $wedding->planning_cycle_version,
             'eventsTarget' => $this->eventsTarget($actor, $wedding, $id),
         ];

@@ -475,5 +475,6 @@ test('guest pagination omits empty filters rather than serializing null', () => 
         />,
     );
     expect(html).toContain('Berikutnya');
-    expect(html).toContain('halaman 1 dari 2');
+    expect(html).toContain('Halaman 1 dari 2');
+    expect(html).not.toContain('type="submit"');
 });

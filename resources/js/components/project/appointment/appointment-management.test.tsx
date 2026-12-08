@@ -4,6 +4,7 @@ import ReminderAssessments from './reminder-assessments';
 import { useAppointmentManagement } from '@/hooks/use-appointment-management';
 import Management from '@/pages/project/appointment/appointment-manage';
 import AppointmentTable from './table';
+import AppointmentReminderPreview from './appointment-reminder-preview';
 import { canonicalAppointmentStatuses } from '@/lib/appointment';
 import { withStringRouteIds } from '@/lib/wayfinder-route-ids';
 import { update } from '@/actions/App/Http/Controllers/AppointmentController';
@@ -115,6 +116,30 @@ test('off-page group focus retains an explicit whole-group delete action', () =>
         />,
     );
     expect(html).toContain('Hapus seluruh recurrence group');
+    expect(html).toContain('<tbody aria-label="Recurrence group di luar hasil filter"');
+    expect(html).toContain('Tidak ada Appointment yang cocok dengan filter.');
+});
+
+test('reminder preview initially shows at most three dated results in WIB', () => {
+    const reminders = [1, 2, 3, 4].map((sequence) => ({
+        sequence,
+        appointment_date: `2027-01-0${sequence}`,
+        due_at: `2027-01-0${sequence}T02:00:00Z`,
+        expired: sequence === 1,
+        eligible: sequence !== 1,
+    }));
+    const html = renderToStaticMarkup(
+        <AppointmentReminderPreview reminders={reminders} />,
+    );
+    expect(html).toContain('09.00');
+    expect(html).toContain('waktu pengingat sudah lewat');
+    expect(html).toContain('2027-01-03');
+    expect(html).not.toContain('2027-01-04');
+    expect(html).toContain('aria-expanded="false"');
+
+    const empty = renderToStaticMarkup(<AppointmentReminderPreview reminders={[]} />);
+    expect(empty).toContain('Tidak ada jadwal pengingat.');
+    expect(empty).not.toContain('<button');
 });
 
 test('primary Create action renders a native keyboard-accessible button', () => {

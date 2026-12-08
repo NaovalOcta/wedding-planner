@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import AppLogoIcon from '@/components/project/app-logo-icon';
+import AppLogoIcon from '@/components/app-logo-icon';
 import { owner as auth_login } from '@/routes/login';
 import type { AuthLayoutProps } from '@/types';
 

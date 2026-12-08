@@ -124,13 +124,14 @@ test('exact cycle failures produce 409 stale and 422 malformed without mutation'
     expect($fresh->planning_cycle_version)->toBe('2')->and($fresh->rsvp_max_pax)->toBe(2);
 })->with(['1' => ['1', 409], 'max' => ['18446744073709551615', 409], '0' => ['0', 422], '01' => ['01', 422], '0999' => ['0999', 422], 'abc' => ['abc', 422], '18446744073709551616' => ['18446744073709551616', 422]]);
 
-test('stale cycle under Inertia redirects to guests index with an error bag', function () {
+test('stale cycle under Inertia redirects to standalone settings with an error bag', function () {
     [$owner, $wedding] = guestRsvpContext();
     DB::table('weddings')->where('id', $wedding->id)->update(['planning_cycle_version' => '2']);
 
     $this->actingAs($owner)->withHeaders(['X-Inertia' => 'true'])
         ->patch(route('weddings.rsvp-settings.update', $wedding), ['expected_cycle' => '1', 'capacity' => 0, 'max_pax_per_rsvp' => 2, 'rsvp_deadline_days_before' => 15])
-        ->assertRedirect(route('weddings.guests.index', $wedding));
+        ->assertRedirect(route('weddings.rsvp-settings.show', $wedding))
+        ->assertSessionHasErrors('expected_cycle');
 });
 
 test('Inertia requests receive a redirect to the settings host after commit', function () {
@@ -138,10 +139,28 @@ test('Inertia requests receive a redirect to the settings host after commit', fu
 
     $this->actingAs($owner)->withHeaders(['X-Inertia' => 'true'])
         ->patch(route('weddings.rsvp-settings.update', $wedding), ['expected_cycle' => '1', 'capacity' => 0, 'max_pax_per_rsvp' => 2, 'rsvp_deadline_days_before' => 15])
-        ->assertRedirect(route('weddings.guests.index', $wedding));
+        ->assertRedirect(route('weddings.rsvp-settings.show', $wedding));
 
     expect($wedding->fresh()->rsvp_deadline_days_before)->toBe(15);
 });
+
+test('contextual RSVP settings preserve the authorized Guest listing on each redirect', function (string $cycle, int $capacity, ?string $error) {
+    [$owner, $wedding] = guestRsvpContext();
+    $filters = ['state' => 'removed', 'sort' => 'name', 'page' => 2];
+    $response = $this->actingAs($owner)->withHeader('X-Inertia', 'true')
+        ->patch(route('weddings.rsvp-settings.update', ['wedding' => $wedding, 'return_to' => 'guests', ...$filters]), [
+            'expected_cycle' => $cycle,
+            'capacity' => $capacity,
+            'max_pax_per_rsvp' => 2,
+            'rsvp_deadline_days_before' => 15,
+        ])
+        ->assertRedirect(route('weddings.guests.index', ['wedding' => $wedding, ...$filters]))
+        ->assertHeader('Referrer-Policy', 'no-referrer');
+
+    if ($error !== null) {
+        $response->assertSessionHasErrors($error);
+    }
+})->with([['1', 0, null], ['1', -1, 'capacity'], ['2', 0, 'expected_cycle']]);
 
 test('validation conflict rolls back a capacity reservation admission', function () {
     [$owner, $wedding] = guestRsvpContext();

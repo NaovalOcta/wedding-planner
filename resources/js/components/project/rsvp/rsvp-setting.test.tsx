@@ -1,5 +1,4 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { ReactNode } from 'react';
 import { expect, test, vi } from 'vite-plus/test';
 import RsvpSetting from '@/pages/project/rsvp/rsvp-setting';
 
@@ -85,4 +84,18 @@ test('member sees read-only settings and no invitation controls or save button',
     expect(html).not.toContain('Link Aktif');
     expect(html).toContain('Hanya pemilik Wedding');
     expect(html).toContain('RSVP Settings');
+});
+
+test('only limited capacity renders a required input with linked help', () => {
+    const props = baseProps(true, 'active');
+    const limited = renderToStaticMarkup(<RsvpSetting {...props} />);
+    expect(limited).toContain('aria-describedby="capacity-help"');
+    expect(limited).toMatch(/<input[^>]*id="capacity"[^>]*required|<input[^>]*required[^>]*id="capacity"/);
+    expect(limited).toContain('Jika tidak diaktifkan, kapasitas tidak dibatasi.');
+
+    const unlimited = renderToStaticMarkup(
+        <RsvpSetting {...props} settings={{ ...props.settings, capacity: 0 }} />,
+    );
+    expect(unlimited).not.toContain('id="capacity"');
+    expect(unlimited).toContain('aria-describedby="capacity-help"');
 });

@@ -2,10 +2,9 @@
 
 namespace App\Http\Requests\Events;
 
-use App\Enums\EventStatus;
+use App\Actions\Events\ResolveEventListReturn;
 use App\Models\Event;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class IndexEventRequest extends FormRequest
 {
@@ -17,6 +16,6 @@ class IndexEventRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return ['status' => ['nullable', Rule::enum(EventStatus::class)], 'deleted' => ['sometimes', 'in:active,only'], 'page' => ['sometimes', 'integer', 'min:1'], 'per_page' => ['sometimes', 'integer', 'between:1,100']];
+        return ResolveEventListReturn::rules();
     }
 }

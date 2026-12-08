@@ -8,7 +8,7 @@ const logoVariants = cva(
     variants: {
       size: {
         sm: 'min-w-22',
-        md: 'min-w-40',
+        md: 'min-w-22 sm:min-w-40',
       },
     },
     defaultVariants: {
@@ -22,6 +22,7 @@ type LogoIconProps = SVGAttributes<SVGElement> &
 
 export default function AppLogoIcon({
   size,
+  className,
   ...props
 }: LogoIconProps) {
   return (
@@ -29,7 +30,7 @@ export default function AppLogoIcon({
       {...props}
       viewBox="0 0 1000 700"
       xmlns="http://www.w3.org/2000/svg"
-      className={cn(logoVariants({ size }))}
+      className={cn(logoVariants({ size }), className)}
       preserveAspectRatio="xMidYMid meet"
     >
       {/* =================================
@@ -44,8 +45,8 @@ export default function AppLogoIcon({
           x2="100%"
           y2="100%"
         >
-          <stop offset="0%" stopColor="#FFD47A" />
-          <stop offset="100%" stopColor="#FFBD52" />
+          <stop offset="0%" stopColor="#a8357c" />
+          <stop offset="100%" stopColor="#a8357c" />
         </linearGradient>
 
         {/* Coral gradient */}

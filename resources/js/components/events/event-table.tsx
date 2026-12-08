@@ -9,10 +9,11 @@ type EventTableProps = {
     events: EventListRow[];
     /** Exact string Wedding identifier from the navigation scope. */
     weddingId: string;
+    listReturn?: Record<string, string | number>;
 };
 
 /** Server-backed table. Rows are ordered by the server; do not re-sort. */
-export function EventTable({ events, weddingId }: EventTableProps) {
+export function EventTable({ events, weddingId, listReturn }: EventTableProps) {
     return (
         <div className="border-border bg-card w-full overflow-x-auto rounded-xl border shadow-sm">
             <table className="w-full min-w-3xl text-left text-sm">
@@ -38,8 +39,8 @@ export function EventTable({ events, weddingId }: EventTableProps) {
                 <tbody className="divide-border divide-y">
                     {events.map((event) => {
                         const href = event.deleted_at
-                            ? eventDeletedShowRoute(weddingId, event.id).url
-                            : eventShowRoute(weddingId, event.id).url;
+                            ? eventDeletedShowRoute(weddingId, event.id, listReturn).url
+                            : eventShowRoute(weddingId, event.id, listReturn).url;
 
                         return (
                             <tr

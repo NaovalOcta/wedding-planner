@@ -19,9 +19,13 @@ import { destroy, update } from '@/routes/profile-photo';
 export default function ProfilePhotoControls({
     name,
     photoUrl,
+    canRemovePhoto,
+    contextQuery,
 }: {
     name: string;
     photoUrl: string | null;
+    canRemovePhoto: boolean;
+    contextQuery: Record<string, string>;
 }) {
     const [preview, setPreview] = useState<string | null>(null);
     const [processing, setProcessing] = useState(false);
@@ -64,7 +68,7 @@ export default function ProfilePhotoControls({
         previewUrl.current = URL.createObjectURL(photo);
         setPreview(previewUrl.current);
         router.post(
-            update.url(),
+            update.url({ query: contextQuery }),
             { _method: 'put', photo },
             {
                 forceFormData: true,
@@ -83,7 +87,7 @@ export default function ProfilePhotoControls({
         busy.current = true;
         setProcessing(true);
         setError(undefined);
-        router.delete(destroy.url(), {
+        router.delete(destroy.url({ query: contextQuery }), {
             preserveScroll: true,
             preserveState: true,
             onError: (errors) => setError(errors.photo ?? errors.account),
@@ -131,64 +135,66 @@ export default function ProfilePhotoControls({
                     >
                         Change Photo
                     </label>
-                    <Dialog
-                        open={removeOpen}
-                        onOpenChange={(open) => {
-                            if (!processing) {
-                                setRemoveOpen(open);
-                            }
-                        }}
-                    >
-                        <DialogTrigger asChild>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                data-settings-action
-                                disabled={processing || !photoUrl}
-                                className="justify-start text-xs text-red-600"
-                            >
-                                Remove Photo
-                            </Button>
-                        </DialogTrigger>
-                        <DialogContent
-                            className="settings-presentation"
-                            onEscapeKeyDown={(event) => {
-                                if (processing) {
-                                    event.preventDefault();
-                                }
-                            }}
-                            onInteractOutside={(event) => {
-                                if (processing) {
-                                    event.preventDefault();
+                    {canRemovePhoto && (
+                        <Dialog
+                            open={removeOpen}
+                            onOpenChange={(open) => {
+                                if (!processing) {
+                                    setRemoveOpen(open);
                                 }
                             }}
                         >
-                            <DialogTitle>Remove profile photo?</DialogTitle>
-                            <DialogDescription>
-                                Your initials will be displayed in place of your
-                                photo.
-                            </DialogDescription>
-                            <InputError message={error} />
-                            <DialogFooter>
-                                <DialogClose asChild>
-                                    <Button
-                                        type="button"
-                                        variant="secondary"
-                                        disabled={processing}
-                                    >
-                                        Cancel
-                                    </Button>
-                                </DialogClose>
+                            <DialogTrigger asChild>
                                 <Button
                                     type="button"
+                                    variant="ghost"
+                                    data-settings-action
                                     disabled={processing}
-                                    onClick={remove}
+                                    className="justify-start text-xs text-red-600"
                                 >
-                                    {processing && <Spinner />}Remove Photo
+                                    Remove Photo
                                 </Button>
-                            </DialogFooter>
-                        </DialogContent>
-                    </Dialog>
+                            </DialogTrigger>
+                            <DialogContent
+                                className="settings-presentation"
+                                onEscapeKeyDown={(event) => {
+                                    if (processing) {
+                                        event.preventDefault();
+                                    }
+                                }}
+                                onInteractOutside={(event) => {
+                                    if (processing) {
+                                        event.preventDefault();
+                                    }
+                                }}
+                            >
+                                <DialogTitle>Remove profile photo?</DialogTitle>
+                                <DialogDescription>
+                                    Your initials will be displayed in place of your
+                                    photo.
+                                </DialogDescription>
+                                <InputError message={error} />
+                                <DialogFooter>
+                                    <DialogClose asChild>
+                                        <Button
+                                            type="button"
+                                            variant="secondary"
+                                            disabled={processing}
+                                        >
+                                            Cancel
+                                        </Button>
+                                    </DialogClose>
+                                    <Button
+                                        type="button"
+                                        disabled={processing}
+                                        onClick={remove}
+                                    >
+                                        {processing && <Spinner />}Remove Photo
+                                    </Button>
+                                </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
+                    )}
                 </div>
                 {processing && (
                     <span

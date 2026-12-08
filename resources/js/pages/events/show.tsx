@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import {
     ArrowLeft,
@@ -19,7 +19,7 @@ import EventRescheduleForm from '@/components/events/event-reschedule-form';
 import { Button } from '@/components/ui/button';
 import { useEventCommand } from '@/hooks/use-event-command';
 import { scopedWeddingId, safeInternalPath } from '@/lib/event-scope';
-import { eventsIndexRoute, eventShowRoute } from '@/lib/event-routes';
+import { eventDeletedShowRoute, eventsIndexRoute, eventShowRoute } from '@/lib/event-routes';
 import { formatWibDateTime } from '@/lib/event-datetime';
 import type { EventShowProps, RundownWire } from '@/types/events';
 import type { NavigationContext } from '@/types/navigation';
@@ -29,6 +29,7 @@ export default function EventShowPage({
     rundown,
     warnings,
     serverNow,
+    listReturn,
 }: EventShowProps) {
     const { props: pageProps } = usePage<{
         navigationContext?: NavigationContext | null;
@@ -37,7 +38,7 @@ export default function EventShowPage({
     const wedding = scopedWeddingId(context);
     const deleted = event.deleted_at !== null;
     const backHref = wedding
-        ? eventsIndexRoute(wedding, deleted ? { deleted: 'only' } : undefined)
+        ? eventsIndexRoute(wedding, listReturn ?? (deleted ? { deleted: 'only' } : undefined))
               .url
         : safeInternalPath(context?.fallbackTarget);
     const [editor, setEditor] = useState<
@@ -49,24 +50,76 @@ export default function EventShowPage({
     const [dirty, setDirty] = useState(false);
     const [rundownDirty, setRundownDirty] = useState(false);
     const [rescheduleDirty, setRescheduleDirty] = useState(false);
-    const command = useEventCommand();
+    const command = useEventCommand(listReturn);
+    const [draftBaseline, setDraftBaseline] = useState<{
+        event: EventShowProps['event'];
+        rundown: EventShowProps['rundown'];
+        cycle: string;
+    } | null>(null);
+    const requiresReview = ['conflict', 'cycle', 'uncertain'].includes(command.state.phase);
+
+    function captureBaseline() {
+        if (!command.scope || requiresReview || command.pending) return false;
+        setDraftBaseline({ event, rundown, cycle: command.scope.cycle });
+        return true;
+    }
+
+    function finishEditing() {
+        setEditor(null);
+        setRundownEditor(null);
+        setDirty(false);
+        setRundownDirty(false);
+        setRescheduleDirty(false);
+        setDraftBaseline(null);
+    }
 
     useEffect(() => {
         if (command.state.phase === 'saved') {
-            setEditor(null);
-            setRundownEditor(null);
-            setDirty(false);
-            setRundownDirty(false);
+            finishEditing();
             command.dismiss();
         }
     }, [command]);
 
     const reviewLatest = () => {
-        if (!wedding) {
+        if (!wedding || command.pending) {
             return;
         }
-        setEditor(null);
-        command.reviewLatest(eventShowRoute(wedding, event.id).url);
+        if ((dirty || rundownDirty || rescheduleDirty)
+            && !window.confirm('Buang perubahan draft dan muat data Event terbaru?')) {
+            return;
+        }
+        const detail = deleted
+            ? eventDeletedShowRoute(wedding, event.id, listReturn)
+            : eventShowRoute(wedding, event.id, listReturn);
+        const nextTargets = [detail.url];
+        if (editor === null && rundownEditor === null && command.state.phase === 'uncertain') {
+            if (event.permissions.view_deleted) {
+                nextTargets.push(deleted
+                    ? eventShowRoute(wedding, event.id, listReturn).url
+                    : eventDeletedShowRoute(wedding, event.id, listReturn).url);
+            }
+            if (backHref) nextTargets.push(backHref);
+        }
+
+        const read = (target: string) => {
+            router.visit(target, {
+                method: 'get',
+                preserveState: true,
+                preserveScroll: true,
+                onSuccess: () => {
+                    finishEditing();
+                    command.dismiss();
+                },
+                onHttpException: (response) => {
+                    const next = response.status === 404 ? nextTargets.shift() : undefined;
+                    if (next) read(next);
+                    return false;
+                },
+                onNetworkError: () => false,
+            });
+        };
+        const first = nextTargets.shift();
+        if (first) read(first);
     };
 
     const eventButtons =
@@ -78,7 +131,8 @@ export default function EventShowPage({
                             type="button"
                             variant="outline"
                             size="sm"
-                            onClick={() => setEditor('update')}
+                            disabled={requiresReview || command.pending}
+                            onClick={() => { if (captureBaseline()) setEditor('update'); }}
                         >
                             <Pencil className="size-4" aria-hidden="true" />
                             Edit Event
@@ -87,7 +141,8 @@ export default function EventShowPage({
                             type="button"
                             variant="outline"
                             size="sm"
-                            onClick={() => setEditor('reschedule')}
+                            disabled={requiresReview || command.pending}
+                            onClick={() => { if (captureBaseline()) setEditor('reschedule'); }}
                         >
                             <CalendarRange
                                 className="size-4"
@@ -101,6 +156,7 @@ export default function EventShowPage({
                     <Button
                         type="button"
                         size="sm"
+                        disabled={requiresReview || command.pending}
                         onClick={() => setEditor('schedule')}
                     >
                         <CalendarClock className="size-4" aria-hidden="true" />
@@ -182,6 +238,8 @@ export default function EventShowPage({
                             event={event}
                             pending={command.pending}
                             errors={command.state.errors}
+                            feedback={editor === null && rundownEditor === null ? command.state : undefined}
+                            review={wedding ? reviewLatest : undefined}
                             execute={(lifecycleCommand, fields) =>
                                 command.submit(
                                     lifecycleCommand,
@@ -232,7 +290,8 @@ export default function EventShowPage({
                             type="button"
                             variant="outline"
                             size="sm"
-                            onClick={() => setRundownEditor('create')}
+                            disabled={requiresReview || command.pending}
+                            onClick={() => { if (captureBaseline()) setRundownEditor('create'); }}
                         >
                             Tambah Item
                         </Button>
@@ -247,12 +306,13 @@ export default function EventShowPage({
                     deleted={deleted}
                     onEdit={
                         !deleted && event.permissions.manage_rundown
-                            ? (item) => setRundownEditor(item)
+                            ? (item) => { if (captureBaseline()) setRundownEditor(item); }
                             : undefined
                     }
                     onDelete={
                         !deleted && event.permissions.manage_rundown
                             ? (item) => {
+                                  if (requiresReview || command.pending) return;
                                   if (
                                       window.confirm(
                                           `Hapus item rundown "${item.activity_name}"?`,
@@ -276,9 +336,8 @@ export default function EventShowPage({
                     open={rundownEditor !== null}
                     onOpenChange={(next) => {
                         if (!next) {
-                            command.dismiss();
-                            setRundownDirty(false);
-                            setRundownEditor(null);
+                            if (!requiresReview) command.dismiss();
+                            finishEditing();
                         }
                     }}
                     title={
@@ -289,6 +348,7 @@ export default function EventShowPage({
                     description="Waktu dalam WIB (Asia/Jakarta)."
                     dirty={rundownDirty}
                     state={command.state}
+                    requireFreshDraft
                     onConfirmWarning={command.confirmWarning}
                     onBackToEditor={command.dismiss}
                     onReviewLatest={reviewLatest}
@@ -298,7 +358,7 @@ export default function EventShowPage({
                         setRundownEditor(null);
                     }}
                 >
-                    {rundownEditor ? (
+                    {rundownEditor && draftBaseline ? (
                         <RundownForm
                             key={
                                 rundownEditor === 'create'
@@ -323,7 +383,8 @@ export default function EventShowPage({
                                             event: event.id,
                                         },
                                         fields,
-                                        event.version,
+                                        draftBaseline.event.version,
+                                        draftBaseline.cycle,
                                     );
                                     return;
                                 }
@@ -334,13 +395,13 @@ export default function EventShowPage({
                                         rundownItem: rundownEditor.id,
                                     },
                                     fields,
-                                    event.version,
+                                    draftBaseline.event.version,
+                                    draftBaseline.cycle,
                                 );
                             }}
                             onCancel={() => {
-                                command.dismiss();
-                                setRundownDirty(false);
-                                setRundownEditor(null);
+                                if (!requiresReview) command.dismiss();
+                                finishEditing();
                             }}
                             onDirtyChange={setRundownDirty}
                         />
@@ -350,10 +411,8 @@ export default function EventShowPage({
                     open={editor !== null}
                     onOpenChange={(next) => {
                         if (!next) {
-                            command.dismiss();
-                            setDirty(false);
-                            setRescheduleDirty(false);
-                            setEditor(null);
+                            if (!requiresReview) command.dismiss();
+                            finishEditing();
                         }
                     }}
                     title={
@@ -372,6 +431,7 @@ export default function EventShowPage({
                     }
                     dirty={editor === 'reschedule' ? rescheduleDirty : dirty}
                     state={command.state}
+                    requireFreshDraft={editor !== 'schedule'}
                     onConfirmWarning={command.confirmWarning}
                     onBackToEditor={command.dismiss}
                     onReviewLatest={reviewLatest}
@@ -382,38 +442,32 @@ export default function EventShowPage({
                         setEditor(null);
                     }}
                 >
-                    {editor === 'reschedule' ? (
+                    {editor === 'reschedule' && draftBaseline ? (
                         <EventRescheduleForm
-                            key={`reschedule-${event.version}`}
-                            event={event}
-                            rundown={rundown}
+                            key="reschedule"
+                            event={draftBaseline.event}
+                            rundown={draftBaseline.rundown}
                             pending={command.pending}
                             errors={command.state.errors}
                             onSubmit={(fields) =>
                                 command.submit(
                                     { kind: 'reschedule', event: event.id },
                                     fields,
-                                    event.version,
+                                    draftBaseline.event.version,
+                                    draftBaseline.cycle,
                                 )
                             }
                             onCancel={() => {
-                                command.dismiss();
-                                setRescheduleDirty(false);
-                                setEditor(null);
+                                if (!requiresReview) command.dismiss();
+                                finishEditing();
                             }}
                             onDirtyChange={setRescheduleDirty}
                         />
-                    ) : editor ? (
+                    ) : editor === 'update' || editor === 'schedule' ? (
                         <EventForm
                             key={editor}
                             mode={editor}
-                            initial={{
-                                title: event.title,
-                                description: event.description,
-                                location: event.location,
-                                start_at: event.start_at,
-                                end_at: event.end_at,
-                            }}
+                            initial={editor === 'update' ? draftBaseline?.event : event}
                             serverNow={serverNow}
                             pending={command.pending}
                             errors={command.state.errors}
@@ -426,16 +480,17 @@ export default function EventShowPage({
                                     );
                                     return;
                                 }
+                                if (!draftBaseline) return;
                                 command.submit(
                                     { kind: 'update', event: event.id },
                                     fields,
-                                    event.version,
+                                    draftBaseline.event.version,
+                                    draftBaseline.cycle,
                                 );
                             }}
                             onCancel={() => {
-                                command.dismiss();
-                                setDirty(false);
-                                setEditor(null);
+                                if (!requiresReview) command.dismiss();
+                                finishEditing();
                             }}
                             onDirtyChange={setDirty}
                         />

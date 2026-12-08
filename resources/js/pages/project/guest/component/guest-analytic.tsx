@@ -97,16 +97,16 @@ export default function GuestAnalytics({ statistics }: GuestAnalyticsProps) {
       return (
         <div
           key={relationship}
-          className="p-3 rounded-lg border border-border/60 bg-muted/30 hover:bg-muted/60 transition-colors flex flex-col justify-between"
+          className="border-border/60 bg-muted/30 hover:bg-muted/60 flex min-w-0 flex-col justify-between rounded-lg border p-3 transition-colors"
         >
           <div className="flex flex-wrap items-center gap-1.5 mb-2">
-            <span className={`p-1 rounded-md ${config.bgColor}`}>{config.icon}</span>
-            <span className="text-xs font-medium capitalize text-muted-foreground truncate">
+            <span className={`shrink-0 rounded-md p-1 ${config.bgColor}`}>{config.icon}</span>
+            <span className="text-muted-foreground min-w-0 text-xs font-medium wrap-anywhere capitalize">
               {config.label}
             </span>
           </div>
           <div className="flex flex-wrap items-center">
-            <span className="text-lg font-bold text-foreground">{count}</span>
+            <span className="text-foreground text-lg font-bold wrap-anywhere tabular-nums">{count}</span>
             <span className="text-[10px] text-muted-foreground ml-1">({percentage}%)</span>
           </div>
         </div>
@@ -115,30 +115,30 @@ export default function GuestAnalytics({ statistics }: GuestAnalyticsProps) {
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+    <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-4">
       {/* Total Guest Card */}
-      <div className="lg:col-span-1 rounded-xl border border-border bg-card p-5 shadow-sm flex flex-col justify-between">
+      <div className="border-border bg-card flex min-w-0 flex-col justify-between rounded-xl border p-4 shadow-sm sm:p-5">
         <div>
-          <div className="flex items-center justify-between truncate">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-medium text-muted-foreground">Total Invited Guests</span>
-            <div className="p-2.5 rounded-lg bg-primary/10 text-primary">
+            <div className="bg-primary/10 text-primary shrink-0 rounded-lg p-2.5">
               <Users className="size-5" />
             </div>
           </div>
           <div className="mt-4">
-            <h2 className="text-3xl font-bold text-foreground">{total}</h2>
+            <h2 className="text-foreground text-3xl font-bold wrap-anywhere tabular-nums">{total}</h2>
             <p className="text-xs text-muted-foreground mt-1">Tamu tercatat</p>
           </div>
         </div>
-        <div className="mt-4 pt-3 border-t border-border/60 text-xs text-muted-foreground flex flex-wrap justify-between items-center truncate">
+        <div className="border-border/60 text-muted-foreground mt-4 flex flex-wrap items-center justify-between gap-1 border-t pt-3 text-xs">
           <span>Konfirmasi Hadir</span>
           <span className="font-semibold text-foreground">{Number(statistics.attending_people ?? 0)} orang</span>
         </div>
       </div>
 
       {/* Breakdown Distribution Graph / Progress Bar Card */}
-      <div className="p-5 space-y-4 lg:col-span-3 rounded-xl border border-border bg-card shadow-sm">
-        <div className="gap-2 flex flex-col sm:flex-row sm:items-center justify-between truncate">
+      <div className="border-border bg-card min-w-0 space-y-4 rounded-xl border p-4 shadow-sm sm:p-5 xl:col-span-3">
+        <div className="flex min-w-0 flex-col justify-between gap-2 sm:flex-row sm:items-center">
           <div>
             <h3 className="text-xl font-semibold text-foreground">Distribusi Relationship Guest</h3>
             <p className="text-sm text-muted-foreground">Perbandingan jumlah tamu berdasarkan hubungan</p>
@@ -151,7 +151,7 @@ export default function GuestAnalytics({ statistics }: GuestAnalyticsProps) {
         </div>
 
         {/* Individual Category Badge Grid */}
-        <div className="pt-2 gap-3 grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 ">
+        <div className="grid grid-cols-1 gap-3 pt-2 min-[380px]:grid-cols-2 md:grid-cols-3 2xl:grid-cols-6">
           {renderCategoryBadge()}
         </div>
       </div>

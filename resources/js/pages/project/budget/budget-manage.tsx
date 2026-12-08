@@ -8,7 +8,6 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { ArrowUpDown, Filter } from 'lucide-react';
 import { useDrawerForm } from '@/hooks/use-drawer-form';
 import BudgetForm from '@/components/project/budget/budget-form';
 import BudgetTable from '@/components/project/budget/table';
@@ -80,15 +79,13 @@ function ManageBudgetContent({ page }: { page: BudgetPageProps }) {
                     </div>
                     {/* Add Budget */}
                     <Button
+                        type="button"
                         onClick={handleCreateWithDrawer}
                         disabled={!permissions.create_budget || pending}
                         className="hover:text-white"
-                        asChild
                     >
-                        <div className="flex flex-row items-center">
-                            <i className="fa-solid fa-plus mr-2 hover:text-white"></i>
-                            <p>Tambah Budget</p>
-                        </div>
+                        <i className="fa-solid fa-plus mr-2 hover:text-white" aria-hidden="true"></i>
+                        <span>Tambah Budget</span>
                     </Button>
                 </div>
                 {/* Dashboard Budget */}
@@ -172,11 +169,8 @@ function ManageBudgetContent({ page }: { page: BudgetPageProps }) {
                                     setSelectedCategory(value)
                                 }
                             >
-                                <SelectTrigger className="border-border bg-card text-muted-foreground hover:text-accent hover:border-accent w-full cursor-pointer rounded-lg border px-4 py-2 text-sm capitalize outline-0">
-                                    <div className="flex w-full items-center justify-between gap-5">
-                                        <SelectValue placeholder="Filter" />
-                                        <Filter className="size-5" />
-                                    </div>
+                                <SelectTrigger aria-label="Filter kategori Budget" className="border-border bg-card text-muted-foreground hover:text-accent hover:border-accent w-full cursor-pointer rounded-lg border px-4 py-2 text-sm capitalize outline-0">
+                                    <SelectValue placeholder="Filter" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem
@@ -205,11 +199,8 @@ function ManageBudgetContent({ page }: { page: BudgetPageProps }) {
                                 onValueChange={setSorting}
                                 disabled={pending}
                             >
-                                <SelectTrigger className="border-border bg-card text-muted-foreground hover:text-accent hover:border-accent w-full cursor-pointer rounded-lg border px-4 py-2 text-sm outline-0">
-                                    <div className="flex items-center justify-between gap-5">
-                                        <SelectValue placeholder="Sort By" />
-                                        <ArrowUpDown className="size-5" />
-                                    </div>
+                                <SelectTrigger aria-label="Urutkan Budget" className="border-border bg-card text-muted-foreground hover:text-accent hover:border-accent w-full cursor-pointer rounded-lg border px-4 py-2 text-sm outline-0">
+                                    <SelectValue placeholder="Sort By" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem
@@ -284,6 +275,9 @@ function ManageBudgetContent({ page }: { page: BudgetPageProps }) {
                     pending={pending}
                     onPendingChange={setPending}
                 />
+                <p className="text-muted-foreground text-sm" role="status">
+                    Menampilkan {filteredBudgets.length} budget
+                </p>
             </div>
         </>
     );

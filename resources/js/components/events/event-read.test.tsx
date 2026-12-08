@@ -3,6 +3,7 @@ import { expect, test, vi } from 'vite-plus/test';
 import type { ReactNode } from 'react';
 import EventIndexPage from '@/pages/events/index';
 import EventShowPage from '@/pages/events/show';
+import EventLifecycleActions from '@/components/events/event-lifecycle-actions';
 import { fromWibInput, toWibInput } from '@/lib/event-datetime';
 import {
     assertSafeNumericId,
@@ -306,6 +307,42 @@ test('canonical index page renders pagination with passive ellipsis and preserve
     expect(html).toContain('/weddings/9007199254740993/events?page=2');
     expect(html).toContain('…');
     expect(html).toContain('per_page');
+});
+
+test('detail uses its server-projected Event list scope for the back link', () => {
+    const html = renderToStaticMarkup(
+        <EventShowPage {...showProps} listReturn={{ status: 'Scheduled', page: 2, per_page: 10 }} />,
+    );
+    const href = html.match(/href="([^"]+)"/)?.[1];
+    const url = new URL(href?.replaceAll('&amp;', '&') ?? '/', 'http://localhost');
+    expect(url.pathname).toBe('/weddings/9007199254740993/events');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+        status: 'Scheduled',
+        page: '2',
+        per_page: '10',
+    });
+});
+
+test('an uncertain lifecycle outcome shows an alert and disables a repeat deletion until review', () => {
+    const html = renderToStaticMarkup(
+        <EventLifecycleActions
+            event={{ ...eventWire, permissions: { ...eventWire.permissions, delete: true } }}
+            pending={false}
+            errors={{}}
+            execute={vi.fn()}
+            review={vi.fn()}
+            feedback={{
+                phase: 'uncertain',
+                errors: {},
+                confirmation: null,
+                message: 'Hasil permintaan belum diketahui.',
+                feedback: null,
+            }}
+        />,
+    );
+    expect(html).toContain('role="alert">Hasil permintaan belum diketahui.');
+    expect(html).toContain('Periksa data terbaru');
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Delete Event/s);
 });
 
 test('canonical index page shows deleted filter only with view_deleted permission', () => {

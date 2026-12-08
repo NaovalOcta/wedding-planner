@@ -45,6 +45,7 @@ type PendingAttempt = {
     wedding: string;
     cycle: string;
     version?: number;
+    listReturn?: Record<string, string | number>;
 };
 
 const SAVED_MESSAGES: Record<string, string> = {
@@ -88,7 +89,7 @@ function scopeOf(
  * by every mutating affordance. Transport is Inertia's router with
  * `preserveState` so recoverable responses keep the editor open.
  */
-export function useEventCommand() {
+export function useEventCommand(listReturn?: Record<string, string | number>) {
     const { props } = usePage<{
         navigationContext?: NavigationContext | null;
     }>();
@@ -164,7 +165,10 @@ export function useEventCommand() {
 
             const isCurrent = () => attemptRef.current?.token === attempt.token;
 
-            router.visit(visit.url, {
+            const query = new URLSearchParams(
+                Object.entries(attempt.listReturn ?? {}).map(([key, value]) => [`return_${key}`, String(value)]),
+            );
+            router.visit(query.size > 0 ? `${visit.url}?${query}` : visit.url, {
                 method: visit.method,
                 data: visit.data as unknown as NonNullable<
                     Parameters<typeof router.visit>[1]
@@ -276,9 +280,20 @@ export function useEventCommand() {
                         });
                     }
                 },
-                onHttpException: () => {
+                onHttpException: (response) => {
                     if (!isCurrent()) {
                         return true;
+                    }
+                    if ([401, 403, 404].includes(response.status)) {
+                        setState({
+                            phase: 'invalid',
+                            errors: { event: 'Event tidak tersedia atau Anda tidak memiliki izin untuk tindakan ini.' },
+                            confirmation: null,
+                            message: null,
+                            feedback: null,
+                        });
+
+                        return false;
                     }
                     setState({
                         phase: 'uncertain',
@@ -321,11 +336,12 @@ export function useEventCommand() {
             command: EventCommand,
             fields: Record<string, unknown>,
             version?: number,
+            draftCycle?: string,
         ) => {
             if (inFlightRef.current) {
                 return;
             }
-            if (!scope) {
+            if (!scope || (draftCycle !== undefined && draftCycle !== scope.cycle)) {
                 setState({
                     phase: 'cycle',
                     errors: {},
@@ -344,6 +360,7 @@ export function useEventCommand() {
                 wedding: scope.wedding,
                 cycle: scope.cycle,
                 version,
+                listReturn,
             };
             attemptRef.current = attempt;
             inFlightRef.current = true;
@@ -356,7 +373,7 @@ export function useEventCommand() {
             });
             runAttempt(attempt);
         },
-        [scope, runAttempt],
+        [scope, runAttempt, listReturn],
     );
 
     const confirmWarning = useCallback(() => {

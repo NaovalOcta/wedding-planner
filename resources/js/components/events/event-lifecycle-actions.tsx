@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
     Sheet,
     SheetContent,
@@ -11,13 +11,50 @@ import { TextArea } from '@/components/ui/input-text-area';
 import { Loader2, RotateCcw, Trash2, XCircle } from 'lucide-react';
 import type { EventCommand } from '@/lib/event-commands';
 import type { EventWire } from '@/types/events';
+import type { EventCommandState } from '@/hooks/use-event-command';
 
 type EventLifecycleActionsProps = {
     event: EventWire;
     pending: boolean;
     errors: Record<string, string>;
     execute: (command: EventCommand, fields?: Record<string, unknown>) => void;
+    feedback?: EventCommandState;
+    review?: () => void;
 };
+
+function LifecycleFeedback({
+    feedback,
+    review,
+}: {
+    feedback: EventCommandState | undefined;
+    review: (() => void) | undefined;
+}) {
+    const messageRef = useRef<HTMLParagraphElement>(null);
+    const requiresReadback = feedback?.phase === 'conflict' || feedback?.phase === 'cycle' || feedback?.phase === 'uncertain';
+    const messages = feedback?.phase === 'invalid' ? Object.values(feedback.errors) : [];
+    const message = feedback?.message ?? messages.join(' ');
+
+    useEffect(() => {
+        if (message) messageRef.current?.focus();
+    }, [message]);
+
+    if (!message && feedback?.phase !== 'submitting') return null;
+
+    return (
+        <div className="border-border bg-muted/40 w-full space-y-2 rounded-md border p-3 text-sm">
+            {message ? (
+                <p ref={messageRef} tabIndex={-1} role="alert">{message}</p>
+            ) : (
+                <p role="status">Sedang memproses tindakan Event…</p>
+            )}
+            {requiresReadback && review && (
+                <Button variant="outline" size="sm" type="button" onClick={review}>
+                    Periksa data terbaru
+                </Button>
+            )}
+        </div>
+    );
+}
 
 /**
  * Cancel / reopen / delete / restore affordances driven purely by the
@@ -29,14 +66,24 @@ export default function EventLifecycleActions({
     pending,
     errors,
     execute,
+    feedback,
+    review,
 }: EventLifecycleActionsProps) {
     const [cancelOpen, setCancelOpen] = useState(false);
     const [reason, setReason] = useState('');
     const deleted = event.deleted_at !== null;
+    const blocked = pending || feedback?.phase === 'conflict' || feedback?.phase === 'cycle' || feedback?.phase === 'uncertain';
+
+    useEffect(() => {
+        if (feedback?.phase === 'saved') {
+            setCancelOpen(false);
+            setReason('');
+        }
+    }, [feedback?.phase]);
 
     const submitCancel = (formEvent: FormEvent) => {
         formEvent.preventDefault();
-        if (pending) {
+        if (blocked) {
             return;
         }
         const trimmed = reason.trim();
@@ -44,17 +91,16 @@ export default function EventLifecycleActions({
             { kind: 'cancel', event: event.id },
             trimmed === '' ? {} : { cancellation_reason: trimmed },
         );
-        setCancelOpen(false);
-        setReason('');
     };
 
     if (deleted) {
         return event.permissions.restore ? (
+            <div className="space-y-2">
             <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={pending}
+                disabled={blocked}
                 onClick={() => {
                     if (
                         window.confirm(
@@ -75,6 +121,8 @@ export default function EventLifecycleActions({
                 )}
                 Restore Event
             </Button>
+            <LifecycleFeedback feedback={feedback} review={review} />
+            </div>
         ) : null;
     }
 
@@ -85,7 +133,7 @@ export default function EventLifecycleActions({
                     type="button"
                     variant="outline"
                     size="sm"
-                    disabled={pending}
+                    disabled={blocked}
                     onClick={() => setCancelOpen(true)}
                 >
                     <XCircle className="size-4" aria-hidden="true" />
@@ -97,7 +145,7 @@ export default function EventLifecycleActions({
                     type="button"
                     variant="outline"
                     size="sm"
-                    disabled={pending}
+                    disabled={blocked}
                     onClick={() => {
                         if (
                             window.confirm(
@@ -117,7 +165,7 @@ export default function EventLifecycleActions({
                     type="button"
                     variant="destructive"
                     size="sm"
-                    disabled={pending}
+                    disabled={blocked}
                     onClick={() => {
                         if (
                             window.confirm(
@@ -135,6 +183,9 @@ export default function EventLifecycleActions({
                     Delete Event
                 </Button>
             ) : null}
+            {!cancelOpen && (
+                <LifecycleFeedback feedback={feedback} review={review} />
+            )}
             <Sheet
                 open={cancelOpen}
                 onOpenChange={(next) => {
@@ -195,6 +246,7 @@ export default function EventLifecycleActions({
                                 </p>
                             ) : null}
                         </div>
+                        <LifecycleFeedback feedback={feedback} review={review} />
                         <div className="border-border flex justify-end gap-2 border-t pt-4">
                             <Button
                                 type="button"
@@ -207,7 +259,7 @@ export default function EventLifecycleActions({
                             <Button
                                 type="submit"
                                 variant="destructive"
-                                disabled={pending}
+                                disabled={blocked}
                             >
                                 {pending ? (
                                     <Loader2

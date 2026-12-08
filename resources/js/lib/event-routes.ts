@@ -67,25 +67,27 @@ export function eventsIndexRoute(
 export function eventShowRoute(
     wedding: string,
     event: number,
+    query?: Record<string, string | number>,
 ): RouteDefinition<'get'> {
     return {
         method: 'get',
         url: eventShowUrl({
             wedding: assertWeddingIdString(wedding),
             event: assertSafeNumericId(event, 'event'),
-        }),
+        }, query ? { query } : undefined),
     };
 }
 
 export function eventDeletedShowRoute(
     wedding: string,
     deletedEvent: number,
+    query?: Record<string, string | number>,
 ): RouteDefinition<'get'> {
     return {
         method: 'get',
         url: eventDeletedShowUrl({
             wedding: assertWeddingIdString(wedding),
             deletedEvent: assertSafeNumericId(deletedEvent, 'event'),
-        }),
+        }, query ? { query } : undefined),
     };
 }

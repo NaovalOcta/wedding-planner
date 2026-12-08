@@ -250,6 +250,32 @@ test('an Inertia stale-cycle update from Information is redirected with cycle fe
     expect($wedding->fresh()->wedding_name)->toBe('Keep Me');
 });
 
+test('Settings Information returns to its canonical same Wedding for saved invalid and stale submissions', function (string $name, string $cycle, ?string $error) {
+    $owner = User::factory()->create();
+    $wedding = Wedding::factory()->create(['wedding_name' => 'Original Wedding']);
+    WeddingMember::factory()->owner()->for($owner)->for($wedding)->create();
+
+    $response = $this->actingAs($owner)->withHeader('X-Inertia', 'true')
+        ->patch(route('weddings.update', ['wedding' => $wedding, 'settings_context' => 'wedding-information']), [
+            'wedding_name' => $name,
+            'bride_name' => 'Bride',
+            'groom_name' => 'Groom',
+            'wedding_date' => '2030-10-01',
+            'wedding_end_date' => '2030-10-02',
+            'venue' => 'Venue',
+            'address' => 'Address',
+            'city' => 'Jakarta',
+            'expected_cycle' => $cycle,
+        ])
+        ->assertStatus(303)
+        ->assertRedirect(route('weddings.information.show', $wedding));
+
+    if ($error !== null) {
+        $response->assertSessionHasErrors($error);
+    }
+    expect($wedding->fresh()->wedding_name)->toBe($error === null ? $name : 'Original Wedding');
+})->with([['New Wedding', '1', null], ['', '1', 'wedding_name'], ['New Wedding', '2', 'expected_cycle']]);
+
 test('an Inertia stale-cycle completion from onboarding is redirected with cycle feedback and mutates nothing', function () {
     $owner = User::factory()->create();
     $wedding = Wedding::factory()->create(['onboarding_status' => 'incomplete', 'wedding_name' => 'Keep Me']);

@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/react';
 import { useCallback, useEffect, useRef } from 'react';
 import { index } from '@/actions/App/Http/Controllers/WeddingVendorController';
 import { Button } from '@/components/ui/button';
+import { ManagementPagination } from '@/components/project/management-pagination';
 import { SearchBar } from '@/components/search-bar';
 import {
     Select,
@@ -20,7 +21,6 @@ import type {
 import {
     vendorBookingLabels,
     vendorRecovery,
-    vendorRange,
 } from '@/lib/wedding-vendor';
 import VendorForm from '@/components/project/vendor/vendor-form';
 import VendorTable from '@/components/project/vendor/table';
@@ -93,7 +93,8 @@ export default function ManageVendor(props: WeddingVendorIndexProps) {
                 ? filters.direction === 'desc'
                     ? 'newest'
                     : 'oldest'
-                : 'all';
+                : filters.sort;
+    const externalSort = !['vendor_name', 'priority', 'created_at'].includes(filters.sort);
     return (
         <>
             <Head title="Manage Vendor" />
@@ -110,14 +111,12 @@ export default function ManageVendor(props: WeddingVendorIndexProps) {
                     {/* Add Vendor */}
                     {permissions.create && (
                         <Button
+                            type="button"
                             onClick={handleCreateWithDrawer}
                             className="hover:text-white"
-                            asChild
                         >
-                            <div className="flex flex-row items-center">
-                                <i className="fa-solid fa-plus mr-2 hover:text-white"></i>
-                                <p>Tambah Vendor</p>
-                            </div>
+                            <i className="fa-solid fa-plus mr-2 hover:text-white" aria-hidden="true"></i>
+                            <span>Tambah Vendor</span>
                         </Button>
                     )}
                 </div>
@@ -250,7 +249,7 @@ export default function ManageVendor(props: WeddingVendorIndexProps) {
                                                     ? 'asc'
                                                     : 'desc',
                                         });
-                                    else
+                                    else if (value === 'oldest' || value === 'newest')
                                         visit({
                                             sort: 'created_at',
                                             direction:
@@ -260,19 +259,18 @@ export default function ManageVendor(props: WeddingVendorIndexProps) {
                                         });
                                 }}
                             >
-                                <SelectTrigger className="border-border bg-card text-muted-foreground hover:text-accent hover:border-accent w-full cursor-pointer rounded-lg border px-4 py-2 text-sm outline-0">
+                                <SelectTrigger aria-label="Urutkan Vendor" className="border-border bg-card text-muted-foreground hover:text-accent hover:border-accent w-full cursor-pointer rounded-lg border px-4 py-2 text-sm outline-0">
                                     <div className="flex items-center justify-between gap-5">
                                         <SelectValue placeholder="Sort By" />
                                         <ArrowUpDown className="size-4.5" />
                                     </div>
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem
-                                        value="all"
-                                        className="cursor-pointer"
-                                    >
-                                        All
-                                    </SelectItem>
+                                    {externalSort && (
+                                        <SelectItem value={sortValue}>
+                                            {filters.sort.replaceAll('_', ' ')} ({filters.direction})
+                                        </SelectItem>
+                                    )}
                                     <SelectItem
                                         value="name_asc"
                                         className="cursor-pointer"
@@ -316,14 +314,12 @@ export default function ManageVendor(props: WeddingVendorIndexProps) {
                 </div>
                 {/* Main Content Section */}
                 <VendorTable vendors={vendors.data} />
-                <div
-                    className="flex flex-wrap items-center justify-between gap-3"
-                    aria-label="Vendor pagination"
-                >
-                    <span className="text-muted-foreground text-sm">
-                        {vendorRange(vendors.meta)}
-                    </span>
-                    <div className="flex flex-wrap items-center gap-3">
+                <ManagementPagination
+                    meta={vendors.meta}
+                    unit="vendor"
+                    label="Vendor pagination"
+                    onPage={(page) => visit({ page })}
+                    pageSizeControl={<>
                         <label htmlFor="vendor-per-page" className="text-sm">
                             Tampilkan
                         </label>
@@ -348,33 +344,8 @@ export default function ManageVendor(props: WeddingVendorIndexProps) {
                             </SelectContent>
                         </Select>
                         <span className="text-sm">baris per halaman</span>
-                        <Button
-                            variant="outline"
-                            disabled={vendors.meta.current_page <= 1}
-                            onClick={() =>
-                                visit({ page: vendors.meta.current_page - 1 })
-                            }
-                        >
-                            Previous
-                        </Button>
-                        <span className="text-sm">
-                            {vendors.meta.current_page} /{' '}
-                            {vendors.meta.last_page}
-                        </span>
-                        <Button
-                            variant="outline"
-                            disabled={
-                                vendors.meta.current_page >=
-                                vendors.meta.last_page
-                            }
-                            onClick={() =>
-                                visit({ page: vendors.meta.current_page + 1 })
-                            }
-                        >
-                            Next
-                        </Button>
-                    </div>
-                </div>
+                    </>}
+                />
             </div>
         </>
     );

@@ -30,7 +30,10 @@ export default function Information({
     const form = useForm({ ...toWeddingFormValues(wedding), expected_cycle: expectedCycle });
     const canEdit = editing && permissions.update;
     const showUrl = withStringRouteIds(show.url)({ wedding: wedding.id });
-    const updateUrl = withStringRouteIds(update.url)({ wedding: wedding.id });
+    const updateUrl = withStringRouteIds(update.url)(
+        { wedding: wedding.id },
+        { query: { settings_context: 'wedding-information' } },
+    );
     setLayoutProps({
         breadcrumbs: [
             { title: 'Dashboard', href: showUrl },
@@ -95,6 +98,8 @@ export default function Information({
                             form.submit({ url: updateUrl, method: 'put' }, {
                                 preserveScroll: true,
                                 onSuccess: () => {
+                                    setEditing(false);
+                                    requestAnimationFrame(() => editButton.current?.focus());
                                     toast.success(
                                         'Informasi Wedding berhasil disimpan.',
                                     );

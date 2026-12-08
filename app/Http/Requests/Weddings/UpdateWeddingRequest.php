@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Weddings;
 
 use App\Actions\Weddings\RequireCurrentWeddingCycle;
+use App\Actions\Weddings\ResolveNavigationContext;
 use App\Concerns\WeddingValidationRules;
 use App\Models\Wedding;
 use Closure;
@@ -21,6 +22,17 @@ class UpdateWeddingRequest extends FormRequest
         $wedding = $this->route('wedding');
 
         return $wedding instanceof Wedding && (bool) $this->user()?->can('update', $wedding);
+    }
+
+    protected function getRedirectUrl(): string
+    {
+        $wedding = $this->route('wedding');
+        if ($wedding instanceof Wedding && ($this->query()['settings_context'] ?? null) === 'wedding-information') {
+            return app(ResolveNavigationContext::class)->informationReturnFrom($this, $wedding)
+                ?? route('dashboard');
+        }
+
+        return parent::getRedirectUrl();
     }
 
     /**

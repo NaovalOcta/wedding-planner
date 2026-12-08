@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Guests\GuestRsvpEligibility;
 use App\Actions\Guests\ManageGuestInvitation;
+use App\Actions\Guests\ResolveRsvpSettingsReturn;
 use App\Actions\Guests\UpdateGuestRsvpSettings;
 use App\Actions\Weddings\ResolveNavigationContext;
 use App\Actions\Weddings\ResolveWeddingMembership;
@@ -56,7 +57,7 @@ class GuestRsvpSettingsController extends Controller
         ]);
     }
 
-    public function update(UpdateGuestRsvpSettingsRequest $request, Wedding $wedding, UpdateGuestRsvpSettings $update): JsonResponse|RedirectResponse
+    public function update(UpdateGuestRsvpSettingsRequest $request, Wedding $wedding, UpdateGuestRsvpSettings $update, ResolveRsvpSettingsReturn $return): JsonResponse|RedirectResponse
     {
         $update->handle($request->user(), $wedding, [
             'capacity' => $request->integer('capacity'),
@@ -69,21 +70,9 @@ class GuestRsvpSettingsController extends Controller
             return response()->json(['state' => 'saved']);
         }
 
-        $filters = [];
-        if ($request->query('return_to') === 'guests') {
-            $validator = validator($request->query(), [
-                'search' => ['nullable', 'string', 'max:255'],
-                'state' => ['nullable', 'in:active,hadir,tidak_hadir,without_rsvp,removed,pending'],
-                'sort' => ['nullable', 'in:name,created_at,id'],
-                'direction' => ['nullable', 'in:asc,desc'],
-                'page' => ['integer', 'min:1'],
-                'per_page' => ['integer', 'between:1,100'],
-            ]);
-            if (! $validator->fails()) {
-                $filters = $validator->validated();
-            }
-        }
+        $target = $return->handle($request, $wedding);
+        abort_if($target === null, 403);
 
-        return to_route('weddings.guests.index', ['wedding' => $wedding, ...$filters]);
+        return redirect()->to($target);
     }
 }

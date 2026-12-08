@@ -575,13 +575,13 @@ export default function ManageAppointment(props: AppointmentManagementProps) {
 
                     onExpand={actions.expand}
                 />
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-muted-foreground text-sm">
-                        {appointments.meta.total} grup/appointment dalam daftar
-                        · Halaman {appointments.meta.current_page} /{' '}
-                        {appointments.meta.last_page}
-                    </p>
-                    <select
+                <ManagementPagination
+                    meta={appointments.meta}
+                    unit="kartu appointment"
+                    label="Halaman Appointment"
+                    busy={actions.loading}
+                    onPage={(page) => actions.change({ page })}
+                    pageSizeControl={<select
                         aria-label="Jumlah per halaman"
                         value={filters.per_page}
                         onChange={(event) =>
@@ -596,38 +596,10 @@ export default function ManageAppointment(props: AppointmentManagementProps) {
                                 {size}
                             </option>
                         ))}
-                    </select>
-                    <Button
-                        variant="outline"
-                        disabled={
-                            actions.loading ||
-                            appointments.meta.current_page <= 1
-                        }
-                        onClick={() =>
-                            actions.change({
-                                page: appointments.meta.current_page - 1,
-                            })
-                        }
-                    >
-                        Sebelumnya
-                    </Button>
-                    <Button
-                        variant="outline"
-                        disabled={
-                            actions.loading ||
-                            appointments.meta.current_page >=
-                                appointments.meta.last_page
-                        }
-                        onClick={() =>
-                            actions.change({
-                                page: appointments.meta.current_page + 1,
-                            })
-                        }
-                    >
-                        Berikutnya
-                    </Button>
-                </div>
+                    </select>}
+                />
             </div>
         </>
     );
 }
+import { ManagementPagination } from '@/components/project/management-pagination';

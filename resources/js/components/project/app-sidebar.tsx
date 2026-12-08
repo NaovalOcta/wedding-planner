@@ -19,6 +19,7 @@ import {
 import AppLogo from '@/components/project/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
+import { matchesNavigationPath } from '@/hooks/use-current-url';
 import {
     Sidebar,
     SidebarContent,
@@ -33,10 +34,7 @@ import {
 import type { NavItem } from '@/types';
 
 export function AppSidebar() {
-    {
-        /* Membuat AppLogo hanya muncul ketika sidebar sedang terbuka. */
-    }
-    const { open } = useSidebar();
+    const { open, isMobile } = useSidebar();
     const { url, props } = usePage();
     const dashboardTarget = props.navigationContext?.dashboardTarget;
     if (!dashboardTarget) {
@@ -51,65 +49,61 @@ export function AppSidebar() {
     const guestTarget = navigationContext?.guestsTarget ?? undefined;
     const rsvpTarget = navigationContext?.rsvpsTarget ?? undefined;
     const rsvpSettingTarget = navigationContext?.rsvpSettingsTarget ?? undefined;
+    const checklistTarget = navigationContext?.checklistTarget ?? undefined;
+    const budgetTarget = budgetWeddingId ? withStringRouteIds(budgetIndex.url)({ wedding: budgetWeddingId }) : undefined;
+    const vendorTarget = budgetWeddingId ? withStringRouteIds(vendorIndex.url)({ wedding: budgetWeddingId }) : undefined;
+    const appointmentTarget = budgetWeddingId ? withStringRouteIds(appointmentIndex.url)({ wedding: budgetWeddingId }) : undefined;
+    const eventTarget = navigationContext?.eventsTarget ?? undefined;
+    const activeUnder = (path?: string) => path !== undefined && matchesNavigationPath(path, url, true);
+    const expanded = open || isMobile;
 
     const mainNavItems: NavItem[] = [
         {
             title: 'Dashboard',
             href: dashboardTarget,
             icon: LayoutGrid,
-            isActive: url.split('?')[0] === dashboardTarget,
+            isActive: matchesNavigationPath(dashboardTarget, url),
         },
 
         // Category 1: Planning
         {
             title: 'Planning',
             icon: CalendarRange,
-            isActive: [
-                'checklist',
-                'budget',
-                'vendor',
-                'appointment',
-                'event',
-            ].some((path) => url.includes(path)),
             items: [
                 {
                     title: 'Checklist',
-                    href: props.navigationContext?.checklistTarget ?? undefined,
-                    disabled: !props.navigationContext?.checklistTarget,
+                    href: checklistTarget,
+                    disabled: !checklistTarget,
                     icon: ListCheck,
-                    isActive: url.includes('checklist'),
+                    isActive: activeUnder(checklistTarget) || activeUnder(`${dashboardTarget}/tasks`),
                 },
                 {
                     title: 'Budget',
-                    href: budgetWeddingId
-                        ? withStringRouteIds(budgetIndex.url)({ wedding: budgetWeddingId })
-                        : undefined,
+                    href: budgetTarget,
                     disabled: !budgetWeddingId,
                     icon: DollarSignIcon,
-                    isActive: url.includes('budget'),
+                    isActive: activeUnder(budgetTarget),
                 },
                 {
                     title: 'Vendor',
-                    href: budgetWeddingId
-                        ? withStringRouteIds(vendorIndex.url)({ wedding: budgetWeddingId })
-                        : undefined,
+                    href: vendorTarget,
                     disabled: !budgetWeddingId,
                     icon: Users,
-                    isActive: url.includes('vendor'),
+                    isActive: activeUnder(vendorTarget),
                 },
                 {
                     title: 'Appointment',
-                    href: budgetWeddingId ? withStringRouteIds(appointmentIndex.url)({ wedding: budgetWeddingId }) : undefined,
+                    href: appointmentTarget,
                     disabled: !budgetWeddingId,
                     icon: CalendarClock,
-                    isActive: url.includes('appointment'),
+                    isActive: activeUnder(appointmentTarget) || activeUnder(`${dashboardTarget}/recurrence-groups`),
                 },
                 {
                     title: 'Event',
-                    href: navigationContext?.eventsTarget ?? undefined,
-                    disabled: !navigationContext?.eventsTarget,
+                    href: eventTarget,
+                    disabled: !eventTarget,
                     icon: CalendarDays,
-                    isActive: url.includes('/events'),
+                    isActive: activeUnder(eventTarget),
                 },
             ],
         },
@@ -117,45 +111,27 @@ export function AppSidebar() {
         {
             title: 'Guest',
             icon: UserCheck,
-            isActive: ['/guests', '/rsvps', 'rsvp-settings'].some((path) =>
-                url.includes(path),
-            ),
             items: [
                 {
                     title: 'Guest',
                     href: guestTarget,
                     disabled: !guestTarget,
                     icon: User,
-                    isActive: url.includes('/guests'),
+                    isActive: activeUnder(guestTarget),
                 },
                 {
                     title: 'RSVP',
                     href: rsvpTarget,
                     disabled: !rsvpTarget,
                     icon: CheckCircle,
-                    isActive: url.includes('/rsvps'),
+                    isActive: activeUnder(rsvpTarget),
                 },
                 {
                     title: 'RSVP Setting',
                     href: rsvpSettingTarget,
                     disabled: !rsvpSettingTarget,
                     icon: Settings,
-                    isActive: url.includes('rsvp-settings'),
-                },
-            ],
-        },
-        // Category 3: Wedding Settings
-        {
-            title: 'Wedding Settings',
-            icon: Settings,
-            isActive: url.includes('/information'),
-            items: [
-                {
-                    title: 'Wedding Information',
-                    href: navigationContext?.informationTarget ?? undefined,
-                    disabled: !navigationContext?.informationTarget,
-                    icon: Settings,
-                    isActive: url.includes('/information'),
+                    isActive: activeUnder(rsvpSettingTarget),
                 },
             ],
         },
@@ -168,11 +144,10 @@ export function AppSidebar() {
             className="border-border border-r-2 shadow-sm"
         >
             <div
-                className={`${open ? '' : 'p-2'} flex items-center justify-between`}
+                className={`${expanded ? '' : 'p-2'} flex min-w-0 items-center justify-between`}
             >
-                {/* SidebarHeader hanya tampil jika sidebar sedang terbuka */}
-                {open && (
-                    <SidebarHeader className="overflow-hidden">
+                {expanded && (
+                    <SidebarHeader className={isMobile ? 'min-w-0 flex-1 pr-10' : 'min-w-0 flex-1'}>
                         <SidebarMenu>
                             <SidebarMenuItem>
                                 <SidebarMenuButton
@@ -180,21 +155,22 @@ export function AppSidebar() {
                                     size="lg"
                                     asChild
                                 >
-                                    <Link href={dashboardTarget}>
-                                        <AppLogo />
+                                    <Link href={dashboardTarget} aria-label="Dashboard Wedding">
+                                        <AppLogo sidebar />
                                     </Link>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
                         </SidebarMenu>
                     </SidebarHeader>
                 )}
-                {/* SidebarTrigger tetap dirender di luar kondisi agar selalu muncul */}
-                <SidebarTrigger
-                    className={`${open ? 'mr-1 -ml-1' : 'mx-auto'} hidden md:flex`}
-                />
+                {!isMobile && (
+                    <SidebarTrigger
+                        className={`${open ? 'mr-2' : 'mx-auto'} hidden shrink-0 md:flex`}
+                    />
+                )}
             </div>
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                <NavMain key={dashboardTarget} items={mainNavItems} flattenGroups={!expanded} />
             </SidebarContent>
             {/* TODO: Implement Footer Navigation */}
             <SidebarFooter>

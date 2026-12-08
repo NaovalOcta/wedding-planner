@@ -243,6 +243,9 @@ function ManageChecklistContent() {
                 </p>
                 {/* Main Content Section */}
                 <ChecklistTable checklists={ctm.checklists} />
+                <p className="text-muted-foreground text-sm" role="status">
+                    Menampilkan {ctm.checklists.length} checklist
+                </p>
             </div>
         </>
     );

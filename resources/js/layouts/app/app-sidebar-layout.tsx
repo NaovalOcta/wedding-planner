@@ -6,6 +6,7 @@ import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import { AppContent } from '@/components/project/app-content';
 import { AppShell } from '@/components/project/app-shell';
 import { AppSidebar } from '@/components/project/app-sidebar';
+import { SidebarTrigger } from '@/components/ui/sidebar';
 // import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import type { AppLayoutProps } from '@/types';
 
@@ -18,7 +19,7 @@ export default function AppSidebarLayout({
     return (
       <AccountShell variant="sidebar">
         <AccountSidebar />
-        <AccountContent variant="sidebar" className="min-w-0 overflow-x-clip">
+        <AccountContent variant="sidebar" tabIndex={-1} className="min-w-0 overflow-x-clip">
           <AppSidebarHeader breadcrumbs={breadcrumbs} />
           {children}
         </AccountContent>
@@ -28,8 +29,10 @@ export default function AppSidebarLayout({
   return (
     <AppShell variant="sidebar">
       <AppSidebar />
-      <AppContent variant="sidebar" className="min-w-0 overflow-x-clip">
-        {/* <AppSidebarHeader breadcrumbs={breadcrumbs} /> */}
+      <AppContent variant="sidebar" tabIndex={-1} className="min-w-0 overflow-x-clip">
+        <header className="border-border flex items-center border-b px-4 py-2 md:hidden">
+          <SidebarTrigger className="size-11" />
+        </header>
         {children}
       </AppContent>
     </AppShell>

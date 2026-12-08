@@ -21,7 +21,7 @@ void createInertiaApp({
         return GuestInvitationLayout;
       case name.startsWith('auth/'):
         return AuthLayout;
-      case name.startsWith('settings/'):
+      case name.startsWith('settings/') || name === 'weddings/information':
         return [outer, SettingsLayout];
       default:
         return outer;

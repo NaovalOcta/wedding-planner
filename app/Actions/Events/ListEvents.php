@@ -11,7 +11,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 
 class ListEvents
 {
@@ -24,7 +23,7 @@ class ListEvents
     {
         $wedding = Wedding::findOrFail($wedding->id);
         Gate::forUser($user)->authorize('viewAny', [Event::class, $wedding]);
-        Validator::make($filters, ['status' => ['nullable', Rule::enum(EventStatus::class)], 'deleted' => ['sometimes', 'in:active,only'], 'page' => ['sometimes', 'integer', 'min:1'], 'per_page' => ['sometimes', 'integer', 'between:1,100']])->validate();
+        Validator::make($filters, ResolveEventListReturn::rules())->validate();
         $deleted = ($filters['deleted'] ?? 'active') === 'only';
         if ($deleted) {
             Gate::forUser($user)->authorize('viewDeleted', [Event::class, $wedding]);

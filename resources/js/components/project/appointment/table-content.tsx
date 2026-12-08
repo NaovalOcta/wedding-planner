@@ -219,6 +219,7 @@ export default function AppointmentTableContent({
 
     return (
         <>
+            <tbody aria-label="Hasil filter Appointment" className="divide-border divide-x divide-y">
             {cards.map((card) => (
                 <Fragment key={card.key}>
                     {row(card.representative, card)}
@@ -250,35 +251,9 @@ export default function AppointmentTableContent({
                         colSpan={10}
                         className="text-muted-foreground px-5 py-8 text-center"
                     >
-                        Tidak ada data Appointment.
+                        Tidak ada Appointment yang cocok dengan filter.
                     </td>
                 </tr>
-            )}
-            {group && !cards.some((card) => card.group_id === group.id) && (
-                <>
-                    <tr>
-                        <td
-                            colSpan={10}
-                            className="text-muted-foreground px-5 py-3"
-                        >
-                            Recurrence group yang dibuka berada di luar hasil
-                            saat ini ({group.surviving_count} occurrence; tidak
-                            termasuk total daftar).
-                            {group.permissions.delete && (
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => onDelete(group)}
-                                >
-                                    Hapus seluruh recurrence group
-                                </Button>
-                            )}
-                        </td>
-                    </tr>
-                    {group.occurrences.map((appointment) =>
-                        row(appointment, undefined, true),
-                    )}
-                </>
             )}
             {focus &&
                 !cards.some((card) => card.representative.id === focus.id) &&
@@ -298,6 +273,30 @@ export default function AppointmentTableContent({
                         {row(focus)}
                     </>
                 )}
+            </tbody>
+            {group && !cards.some((card) => card.group_id === group.id) && (
+                <tbody aria-label="Recurrence group di luar hasil filter" className="border-border border-t divide-y">
+                    <tr>
+                        <td colSpan={10} className="text-muted-foreground px-5 py-3">
+                            Recurrence group yang dibuka berada di luar hasil
+                            saat ini ({group.surviving_count} occurrence; tidak
+                            termasuk total daftar).
+                            {group.permissions.delete && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => onDelete(group)}
+                                >
+                                    Hapus seluruh recurrence group
+                                </Button>
+                            )}
+                        </td>
+                    </tr>
+                    {group.occurrences.map((appointment) =>
+                        row(appointment, undefined, true),
+                    )}
+                </tbody>
+            )}
         </>
     );
 }

@@ -18,7 +18,11 @@ import * as ConfirmationPage from '@/pages/auth/confirm-password';
 import type { SecuritySettingsProps } from '@/types/settings';
 
 const state = vi.hoisted(() => ({
-    props: { auth: { user: { account_status: 'active' } }, errors: {} },
+    props: {
+        auth: { user: { account_status: 'active' } },
+        errors: {},
+        navigationContext: null as import('@/types/navigation').NavigationContext | null,
+    },
     post: vi.fn(),
     destroy: vi.fn(),
     failure: null as { message: string; unknownOutcome: boolean } | null,
@@ -109,7 +113,11 @@ vi.mock('@/components/ui/dialog', () => {
 });
 
 beforeEach(() => {
-    state.props = { auth: { user: { account_status: 'active' } }, errors: {} };
+    state.props = {
+        auth: { user: { account_status: 'active' } },
+        errors: {},
+        navigationContext: null,
+    };
     state.forms = [];
     state.failure = null;
     state.cooldownActive = false;
@@ -138,6 +146,7 @@ test('Profile displays escaped live data and keeps credential and deletion field
                 email_verified_at: null,
                 phone_number: null,
                 profile_photo_url: null,
+                can_remove_profile_photo: false,
                 has_local_password: true,
             }}
         />,
@@ -149,6 +158,7 @@ test('Profile displays escaped live data and keeps credential and deletion field
     expect(html).toContain('id="profile-photo"');
     expect(html.match(/id="profile-photo"/g)).toHaveLength(1);
     expect(html).toContain('name="photo"');
+    expect(html).not.toContain('Remove Photo');
     expect(html).toContain('Your email address is unverified.');
     const profileForm = html.match(
         /<form[^>]*action="\/settings\/profile[^>]*>[\s\S]*?<\/form>/,
@@ -160,6 +170,67 @@ test('Profile displays escaped live data and keeps credential and deletion field
     expect(profileForm).not.toContain('name="photo"');
     expect(html).not.toContain('Delete account');
     expect(state.post).not.toHaveBeenCalled();
+});
+
+test('Profile mutation route retains the authorized Wedding ID as an exact string', () => {
+    state.props.navigationContext = {
+        state: 'ready',
+        origin: 'wedding-dashboard',
+        weddingId: '9007199254740993',
+        dashboardTarget: null,
+        checklistTarget: null,
+        returnTarget: null,
+        fallbackTarget: null,
+    };
+
+    renderToStaticMarkup(
+        <Profile
+            mustVerifyEmail={false}
+            status={null}
+            profile={{
+                name: 'Profile Owner',
+                email: 'owner@example.test',
+                email_verified_at: null,
+                phone_number: null,
+                profile_photo_url: null,
+                can_remove_profile_photo: false,
+                has_local_password: true,
+            }}
+        />,
+    );
+
+    const profileForm = state.forms.find((form) =>
+        form.action.startsWith('/settings/profile'),
+    );
+    expect(profileForm?.action).toContain('nav_origin=wedding-dashboard');
+    expect(profileForm?.action).toContain('nav_wedding=9007199254740993');
+});
+
+test('Profile shows Remove Photo when a persisted reference remains without a display URL', () => {
+    const html = renderToStaticMarkup(
+        <Profile
+            mustVerifyEmail={false}
+            status={null}
+            profile={{
+                name: 'Profile Owner',
+                email: 'owner@example.test',
+                email_verified_at: null,
+                phone_number: null,
+                profile_photo_url: null,
+                can_remove_profile_photo: true,
+                has_local_password: true,
+            }}
+        />,
+    );
+    const removeButton = html.match(
+        /<button[^>]*data-settings-action[^>]*>Remove Photo<\/button>/,
+    )?.[0];
+
+    expect(html).toMatch(/data-slot="avatar-fallback"[^>]*>PO<\/span>/);
+    expect(removeButton).toBeDefined();
+    expect(removeButton).not.toContain('disabled=""');
+    expect(html).toContain('Remove profile photo?');
+    expect(state.destroy).not.toHaveBeenCalled();
 });
 
 const googleProps: SecuritySettingsProps = {
@@ -431,6 +502,7 @@ test.each([false, true])(
                     email_verified_at: null,
                     phone_number: null,
                     profile_photo_url: null,
+                    can_remove_profile_photo: false,
                     has_local_password: true,
                 }}
             />,

@@ -41,7 +41,7 @@ export function ProjectSidebar() {
               <SidebarMenuItem>
                 <SidebarMenuButton variant="muted" size="lg" className="hidden md:flex" asChild>
                   <Link href={member_invited_projects()} prefetch>
-                    <AppLogo />
+                    <AppLogo sidebar />
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

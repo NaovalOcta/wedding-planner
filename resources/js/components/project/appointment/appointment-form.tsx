@@ -696,28 +696,10 @@ export default function AppointmentForm({
                             Pilih pengingat yang sesuai dengan mode waktu.
                         </p>
                     )}
-                    <div
-                        className="text-muted-foreground mt-2 space-y-1 text-xs"
-                        aria-live="polite"
-                    >
-                        <p>
-                            Perkiraan pengingat (Asia/Jakarta); hasil server
-                            setelah simpan menjadi acuan.
-                        </p>
-                        {preview
-                            .filter((item) => item.due_at !== null)
-                            .map((item) => (
-                                <p key={item.sequence}>
-                                    {item.sequence}. {item.appointment_date}:{' '}
-                                    {item.due_at?.replace('T', ' ')}
-                                    {item.expired
-                                        ? ' — waktu pengingat sudah lewat'
-                                        : !item.eligible
-                                          ? ' — tidak aktif'
-                                          : ''}
-                                </p>
-                            ))}
-                    </div>
+                    <AppointmentReminderPreview
+                        key={JSON.stringify(preview)}
+                        reminders={preview}
+                    />
                 </div>
                 <div>
                     <label
@@ -910,3 +892,4 @@ export default function AppointmentForm({
         </form>
     );
 }
+import AppointmentReminderPreview from './appointment-reminder-preview';

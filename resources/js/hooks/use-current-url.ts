@@ -26,6 +26,28 @@ export type UseCurrentUrlReturn = {
     whenCurrentUrl: WhenCurrentUrlFn;
 };
 
+export function matchesNavigationPath(
+    href: string,
+    current: string,
+    includeChildren = false,
+): boolean {
+    try {
+        const origin = typeof window === 'undefined' ? 'http://localhost' : window.location.origin;
+        const currentUrl = new URL(current, origin);
+        const destination = new URL(href, currentUrl);
+        if (destination.origin !== currentUrl.origin) {
+            return false;
+        }
+
+        const path = destination.pathname.replace(/\/+$/, '') || '/';
+        const currentPath = currentUrl.pathname.replace(/\/+$/, '') || '/';
+
+        return currentPath === path || (includeChildren && path !== '/' && currentPath.startsWith(`${path}/`));
+    } catch {
+        return false;
+    }
+}
+
 export function useCurrentUrl(): UseCurrentUrlReturn {
     const page = usePage();
     const currentUrlPath = new URL(
@@ -40,23 +62,7 @@ export function useCurrentUrl(): UseCurrentUrlReturn {
         currentUrl?: string,
         startsWith: boolean = false,
     ) => {
-        const urlToCompare = currentUrl ?? currentUrlPath;
-        const urlString = toUrl(urlToCheck);
-
-        const comparePath = (path: string): boolean =>
-            startsWith ? urlToCompare.startsWith(path) : path === urlToCompare;
-
-        if (!urlString.startsWith('http')) {
-            return comparePath(urlString);
-        }
-
-        try {
-            const absoluteUrl = new URL(urlString);
-
-            return comparePath(absoluteUrl.pathname);
-        } catch {
-            return false;
-        }
+        return matchesNavigationPath(toUrl(urlToCheck), currentUrl ?? page.url, startsWith);
     };
 
     const isCurrentOrParentUrl: IsCurrentOrParentUrlFn = (

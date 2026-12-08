@@ -84,9 +84,13 @@ class WeddingController extends Controller
     /**
      * Update the specified wedding and synchronize its lifecycle status.
      */
-    public function update(UpdateWeddingRequest $request, Wedding $wedding, UpdateWedding $updateWedding): RedirectResponse
+    public function update(UpdateWeddingRequest $request, Wedding $wedding, UpdateWedding $updateWedding, ResolveNavigationContext $context): RedirectResponse
     {
-        $updateWedding->handle($request->user(), $wedding, $request->weddingData());
+        $updated = $updateWedding->handle($request->user(), $wedding, $request->weddingData());
+
+        if (($request->query()['settings_context'] ?? null) === 'wedding-information') {
+            return redirect()->to($context->informationReturnFrom($request, $updated) ?? route('dashboard'));
+        }
 
         return to_route('weddings.show', $wedding);
     }

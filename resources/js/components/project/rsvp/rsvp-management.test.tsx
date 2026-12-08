@@ -1,5 +1,4 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { ReactNode } from 'react';
 import { expect, test, vi } from 'vite-plus/test';
 import RsvpManage from '@/pages/project/rsvp/rsvp-manage';
 
@@ -59,7 +58,9 @@ test('rsvp listing renders guest identity, attendance labels and masked phone ex
     expect(html).toContain('Menunggu Konfirmasi');
     expect(html).toContain('+62****7890');
     expect(html).toContain('2');
-    expect(html).toContain('halaman 1 dari 1');
+    expect(html).toContain('Halaman 1 dari 1');
+    expect(html).toContain('Menampilkan 1–2 dari 2 respons RSVP');
+    expect(html).not.toContain('type="submit"');
 });
 
 test('override control renders only for rows the server marked override-eligible', () => {
@@ -75,5 +76,5 @@ test('rsvp listing shows an empty state instead of fabricated rows', () => {
     props.rsvps = { data: [], total: 0, current_page: 1, per_page: 25, last_page: 1 };
     const html = renderToStaticMarkup(<RsvpManage {...props} />);
     expect(html).toContain('Tidak ada data RSVP.');
-    expect(html).toContain('Tidak ada respons RSVP');
+    expect(html).toContain('Menampilkan 0 dari 0 respons RSVP');
 });

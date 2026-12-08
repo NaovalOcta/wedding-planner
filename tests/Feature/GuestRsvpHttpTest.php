@@ -236,6 +236,30 @@ test('S02 untrusted forwarding headers cannot select a different IP budget', fun
     expect($key)->toBe(hash_hmac('sha256', 'ip|192.0.2.10', Crypt::getKey()));
 });
 
+test('spoofed forwarding addresses cannot split the direct IP request budget', function () {
+    [, , $token] = guestRsvpContext();
+    $this->get(route('guest-invitations.show', $token));
+
+    for ($index = 1; $index <= 30; $index++) {
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10'])
+            ->withHeader('X-Forwarded-For', '203.0.113.'.$index)
+            ->postJson(route('guest-phone-challenges.store'), ['phone_number' => guestOtpPhone($index), 'purpose' => 'initial'])
+            ->assertOk();
+    }
+
+    $blocked = $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10'])
+        ->withHeader('X-Forwarded-For', '203.0.113.31')
+        ->postJson(route('guest-phone-challenges.store'), ['phone_number' => guestOtpPhone(31), 'purpose' => 'initial']);
+
+    $blocked->assertStatus(429)->assertHeader('Retry-After', '900');
+
+    $reservations = IsolatedGuestVerification::rows('guest_otp_request_reservations')->get();
+    $expectedIpKey = hash_hmac('sha256', 'ip|192.0.2.10', Crypt::getKey());
+
+    expect($reservations)->toHaveCount(30);
+    expect($reservations->pluck('ip_key')->unique()->values()->all())->toBe([$expectedIpKey]);
+});
+
 test('D14 Owner and Member projections exclude legacy profile fields and isolate management internals', function () {
     [$owner, $wedding] = guestRsvpContext();
     $member = User::factory()->create();
