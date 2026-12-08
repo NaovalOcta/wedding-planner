@@ -18,7 +18,6 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
-use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Session\Middleware\AuthenticateSession;
@@ -48,8 +47,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => route('login.owner'));
         $middleware->trimStrings(except: ['expected_cycle', fn (Request $request): bool => $request->is('weddings/*/reset')]);
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
-        $middleware->remove(TrustProxies::class);
-        Request::setTrustedProxies([], 0);
+        $middleware->trustProxies(at: '*');
 
         $middleware->web(append: [
             AuthenticateSession::class,

@@ -48,6 +48,12 @@ final class IsolatedGuestVerification
     /** @var array<string, mixed>|null */
     private static ?array $mutexPreimage = null;
 
+    /**
+     * Open committed test fixtures only at a reviewed empty root transaction boundary.
+     *
+     * The caller must exclusively own the disposable test database and must not have pending
+     * writes or transaction callbacks in the root transaction.
+     */
     public static function open(): void
     {
         if (self::$cleanupFailed) {
@@ -68,8 +74,18 @@ final class IsolatedGuestVerification
         $testTransactions = app('db.transactions');
         $testTransactionLevel = $connection->transactionLevel();
 
-        if ($testTransactionLevel !== 1) {
-            throw new LogicException('Committed Guest fixtures require the single outer RefreshDatabase transaction.');
+        if (! $testTransactions instanceof DatabaseTransactionsManager || $testTransactionLevel !== 1) {
+            throw new LogicException('Committed Guest fixtures require one root transaction from a RefreshDatabase test.');
+        }
+
+        $pendingTransactions = $testTransactions->getPendingTransactions();
+        $rootTransaction = $pendingTransactions->first();
+
+        if ($pendingTransactions->count() !== 1 || $rootTransaction === null
+            || $rootTransaction->connection !== $connection->getName() || $rootTransaction->level !== 1
+            || $rootTransaction->getCallbacks() !== [] || $rootTransaction->getCallbacksForRollback() !== []
+            || $testTransactions->getCommittedTransactions()->isNotEmpty()) {
+            throw new LogicException('Committed Guest fixtures require an empty root transaction with no pending callbacks.');
         }
 
         $mutexTable = (string) (config('cache.stores.database.lock_table') ?? 'cache_locks');
@@ -171,7 +187,7 @@ final class IsolatedGuestVerification
             throw new RuntimeException('Committed Guest fixture cleanup or transaction restoration failed; stop this test process.', 0, $errors[0]);
         }
 
-        self::clearFixtureState();
+        self::clearFixtureState(clearBaseline: false);
     }
 
     public static function rows(string $table): QueryBuilder
@@ -279,12 +295,16 @@ final class IsolatedGuestVerification
         }
     }
 
-    private static function clearFixtureState(): void
+    private static function clearFixtureState(bool $clearBaseline = true): void
     {
         self::$testTransactions = null;
         self::$testTransactionLevel = 0;
         self::$ownsFixtures = false;
-        self::$baseline = [];
+
+        if ($clearBaseline) {
+            self::$baseline = [];
+        }
+
         self::$mutexTable = 'cache_locks';
         self::$mutexPreimage = null;
     }
