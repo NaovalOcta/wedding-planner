@@ -9,6 +9,11 @@ use Illuminate\Support\Facades\DB;
 
 class BuildAppointmentReadQuery
 {
+    public function rankRepresentatives(Builder $query): Builder
+    {
+        return DB::query()->fromSub($query, 'r')->select('r.*')->selectRaw('ROW_NUMBER() OVER (PARTITION BY kind,unit_id ORDER BY priority ASC, CASE WHEN priority < 2 THEN effective_start END ASC, CASE WHEN priority = 2 THEN effective_start END DESC, recurrence_sequence ASC, id ASC) AS row_rank, COUNT(*) OVER (PARTITION BY kind,unit_id) AS surviving_count');
+    }
+
     public function handle(Wedding $wedding, CarbonImmutable $now): Builder
     {
         $periods = DB::table('appointments as a')->where('a.wedding_id', $wedding->id)

@@ -62,19 +62,9 @@ class BuildWeddingGuestQuery
      */
     public function statistics(Wedding $wedding): array
     {
-        $row = Guest::query()->where('guests.wedding_id', $wedding->id)
-            ->leftJoin('rsvps', 'rsvps.guest_id', '=', 'guests.id')
-            ->selectRaw(
-                'COUNT(*) AS registered_groups, '.
-                'COALESCE(SUM(CASE WHEN ('.$this->activeCondition()." AND rsvps.attendance_status = 'hadir') THEN 1 ELSE 0 END), 0) AS attending_groups, ".
-                'COALESCE(SUM(CASE WHEN ('.$this->activeCondition()." AND rsvps.attendance_status = 'tidak_hadir') THEN 1 ELSE 0 END), 0) AS declining_groups, ".
-                'COALESCE(SUM(CASE WHEN guests.removed_at IS NULL AND guests.requires_reconfirmation = 0 AND rsvps.id IS NULL THEN 1 ELSE 0 END), 0) AS without_rsvp, '.
-                'COALESCE(SUM(CASE WHEN guests.removed_at IS NOT NULL THEN 1 ELSE 0 END), 0) AS removed_groups, '.
-                'COALESCE(SUM(CASE WHEN guests.removed_at IS NULL AND guests.requires_reconfirmation = 1 THEN 1 ELSE 0 END), 0) AS pending_reconfirmation, '.
-                'COALESCE(SUM(CASE WHEN ('.$this->activeCondition()." AND rsvps.attendance_status = 'hadir') THEN rsvps.pax_confirmed ELSE 0 END), 0) AS attending_people, ".
-                'COALESCE(SUM(CASE WHEN ('.$this->reservedCondition().') THEN guests.reconfirmation_reserved_pax ELSE 0 END), 0) AS reserved_pax',
-                [now('UTC')],
-            )->first();
+        $row = $this->statisticsQuery($wedding)
+            ->selectRaw('COALESCE(SUM(CASE WHEN ('.$this->reservedCondition().') THEN guests.reconfirmation_reserved_pax ELSE 0 END), 0) AS reserved_pax', [now('UTC')])
+            ->first();
 
         $relationshipRows = Guest::query()->where('wedding_id', $wedding->id)
             ->whereNull('removed_at')
@@ -95,6 +85,41 @@ class BuildWeddingGuestQuery
             'reserved_pax' => (int) $row->reserved_pax,
             'relationship_counts' => $relationshipRows,
         ];
+    }
+
+    /** @return array<string, int> */
+    public function dashboardStatistics(Wedding $wedding): array
+    {
+        $row = $this->statisticsQuery($wedding)->selectRaw(
+            'COALESCE(SUM(CASE WHEN guests.removed_at IS NULL AND guests.requires_reconfirmation = 0 AND rsvps.id IS NOT NULL THEN CASE WHEN '.$this->activeCondition().' THEN 0 ELSE 1 END ELSE 0 END), 0) AS review_groups'
+        )->first();
+
+        return [
+            'registered_groups' => (int) $row->registered_groups,
+            'removed_groups' => (int) $row->removed_groups,
+            'attending_groups' => (int) $row->attending_groups,
+            'declining_groups' => (int) $row->declining_groups,
+            'without_rsvp' => (int) $row->without_rsvp,
+            'pending_reconfirmation' => (int) $row->pending_reconfirmation,
+            'attending_people' => (int) $row->attending_people,
+            'review_groups' => (int) $row->review_groups,
+        ];
+    }
+
+    /** @return Builder<Guest> */
+    private function statisticsQuery(Wedding $wedding): Builder
+    {
+        return Guest::query()->where('guests.wedding_id', $wedding->id)
+            ->leftJoin('rsvps', 'rsvps.guest_id', '=', 'guests.id')
+            ->selectRaw(
+                'COUNT(*) AS registered_groups, '.
+                'COALESCE(SUM(CASE WHEN ('.$this->activeCondition()." AND rsvps.attendance_status = 'hadir') THEN 1 ELSE 0 END), 0) AS attending_groups, ".
+                'COALESCE(SUM(CASE WHEN ('.$this->activeCondition()." AND rsvps.attendance_status = 'tidak_hadir') THEN 1 ELSE 0 END), 0) AS declining_groups, ".
+                'COALESCE(SUM(CASE WHEN guests.removed_at IS NULL AND guests.requires_reconfirmation = 0 AND rsvps.id IS NULL THEN 1 ELSE 0 END), 0) AS without_rsvp, '.
+                'COALESCE(SUM(CASE WHEN guests.removed_at IS NOT NULL THEN 1 ELSE 0 END), 0) AS removed_groups, '.
+                'COALESCE(SUM(CASE WHEN guests.removed_at IS NULL AND guests.requires_reconfirmation = 1 THEN 1 ELSE 0 END), 0) AS pending_reconfirmation, '.
+                'COALESCE(SUM(CASE WHEN ('.$this->activeCondition()." AND rsvps.attendance_status = 'hadir') THEN rsvps.pax_confirmed ELSE 0 END), 0) AS attending_people"
+            );
     }
 
     private function escapeLike(string $value): string

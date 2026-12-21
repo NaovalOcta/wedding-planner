@@ -30,7 +30,7 @@ class ListAppointmentCards
         $filters = $this->appointmentFilters($filters);
         $now ??= CarbonImmutable::now('Asia/Jakarta');
         $priorities = $this->read->handle($wedding, $now);
-        $ranked = DB::query()->fromSub($priorities, 'r')->select('r.*')->selectRaw('ROW_NUMBER() OVER (PARTITION BY kind,unit_id ORDER BY priority ASC, CASE WHEN priority < 2 THEN effective_start END ASC, CASE WHEN priority = 2 THEN effective_start END DESC, recurrence_sequence ASC, id ASC) AS row_rank, COUNT(*) OVER (PARTITION BY kind,unit_id) AS surviving_count');
+        $ranked = $this->read->rankRepresentatives($priorities);
         $history = $filters['classification'] === 'history';
         $query = DB::query()->fromSub($ranked, 'cards')->select('cards.*')->where('row_rank', 1);
         if ($filters['status'] === 'all') {

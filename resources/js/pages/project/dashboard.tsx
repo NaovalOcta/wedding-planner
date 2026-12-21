@@ -1,35 +1,12 @@
-import { Head } from '@inertiajs/react';
-import { PlaceholderPattern } from '@/components/ui/placeholder-pattern';
+import { Head, usePage } from '@inertiajs/react';
+import DashboardOverview from '@/components/project/dashboard/dashboard-overview';
+import { resolveDashboardLinks } from '@/components/project/dashboard/dashboard-navigation';
+import type { DashboardView } from '@/components/project/dashboard/dashboard-view';
+
+const unavailable = { state: 'unavailable' } as const;
+const view: DashboardView = { wedding: unavailable, planning: unavailable, budget: unavailable, activities: unavailable, guests: unavailable };
 
 export default function Dashboard() {
-  return (
-    <>
-      <Head title="Dashboard" />
-      <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-        <div className="grid auto-rows-min gap-4 md:grid-cols-3">
-          <div className="border-sidebar-border/70 dark:border-sidebar-border relative aspect-video overflow-hidden rounded-xl border">
-            <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-          </div>
-          <div className="border-sidebar-border/70 dark:border-sidebar-border relative aspect-video overflow-hidden rounded-xl border">
-            <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-          </div>
-          <div className="border-sidebar-border/70 dark:border-sidebar-border relative aspect-video overflow-hidden rounded-xl border">
-            <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-          </div>
-        </div>
-        <div className="border-sidebar-border/70 dark:border-sidebar-border relative min-h-[100vh] flex-1 overflow-hidden rounded-xl border md:min-h-min">
-          <PlaceholderPattern className="absolute inset-0 size-full stroke-neutral-900/20 dark:stroke-neutral-100/20" />
-        </div>
-      </div>
-    </>
-  );
+    const { props } = usePage<{ dashboard?: DashboardView }>();
+    return <><Head title="Wedding Dashboard" /><DashboardOverview view={props.dashboard ?? view} links={resolveDashboardLinks(props.navigationContext)} /></>;
 }
-
-// Dashboard.layout = {
-//   breadcrumbs: [
-//     {
-//       title: 'Dashboard',
-//       href: project_dashboard({ role: window.location.pathname.includes('/admin') ? 'admin' : 'member', id: "1" }),
-//     },
-//   ],
-// };

@@ -1,0 +1,10 @@
+import { Link } from '@inertiajs/react';
+import { ArrowUpRight, CalendarClock, MapPin } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import type { ActivityState } from './dashboard-view';
+
+export default function UpcomingActivitiesCard({ state, href }: { state: ActivityState; href: string | null }) {
+    return <Card className="min-w-0"><CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2"><div><CardTitle className="flex items-center gap-2 text-lg"><CalendarClock aria-hidden="true" className="size-5 text-primary" />Upcoming Activities</CardTitle><CardDescription>Aktivitas pernikahan terdekat</CardDescription></div>{href && <Button variant="ghost" size="sm" asChild><Link href={href}>Acara <ArrowUpRight aria-hidden="true" className="size-4" /></Link></Button>}</CardHeader><CardContent>{state.state !== 'ready' ? <p className="text-sm text-muted-foreground">{state.state === 'empty' ? state.sources.length === 1 ? (state.sources[0] === 'event' ? 'Tidak ada acara yang memenuhi syarat.' : 'Tidak ada janji temu yang memenuhi syarat.') : 'Tidak ada aktivitas yang memenuhi syarat.' : 'Data ringkasan belum tersedia.'}</p> : <ul className="space-y-3">{state.data.map(item => <li className="min-w-0 rounded-lg border p-3" key={`${item.kind}:${item.key}`}><div className="flex flex-wrap items-center justify-between gap-2"><strong className="break-words">{item.title}</strong><span className="text-xs text-muted-foreground">{item.kind === 'event' ? 'Acara' : 'Janji Temu'}</span><Badge variant="secondary">{item.timing === 'ongoing' ? 'Berlangsung' : 'Mendatang'}</Badge></div><p className="text-sm text-muted-foreground">{item.dateLabel}{item.timeLabel && ` · ${item.timeLabel}`}</p>{item.location && <p className="flex items-center gap-1 break-words text-sm text-muted-foreground"><MapPin aria-hidden="true" className="size-4 shrink-0" />{item.location}</p>}</li>)}</ul>}</CardContent></Card>;
+}

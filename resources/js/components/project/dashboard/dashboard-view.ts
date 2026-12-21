@@ -1,0 +1,10 @@
+export type CardState<T> = { state: 'unavailable' } | { state: 'empty' } | { state: 'ready'; data: T };
+export type DashboardLinks = { checklist: string | null; budget: string | null; events: string | null; guests: string | null; rsvps: string | null };
+export type WeddingSummary = { name: string; statusLabel: 'Planning' | 'In Progress' | 'Completed' | 'Cancelled' | 'Status belum tersedia'; description: string | null; dateLabel: string | null; venueLabel: string | null; estimateLabel: string | null; countdownLabel: string | null };
+export type PlanningSummary = { eligibleTasks: number; completedTasks: number; progressPercent: number };
+export type BudgetSummary = { estimate: string; actualExpense: string; remainingBudget: string; knownPaid: string; totalPaid: string | null; remainingPayment: string | null; paymentPercent: string | null; paymentDataComplete: boolean; unknownPaymentExpenses: number; overBudget: boolean; categories: readonly { key: string; name: string; estimate: string }[] };
+export type Activity = { key: string; kind: 'event' | 'appointment'; timing: 'ongoing' | 'upcoming'; title: string; dateLabel: string; timeLabel: string | null; location: string | null };
+export type GuestSummary = { totalGroups: number; attendingGroups: number; decliningGroups: number; pendingGroups: number; attendingPeople: number; confirmationPercent: number; requiresReview: boolean };
+export type ActivitySources = readonly [Activity['kind'], ...Activity['kind'][]];
+export type ActivityState = { state: 'unavailable' } | { state: 'empty'; sources: ActivitySources } | { state: 'ready'; sources: ActivitySources; data: readonly Activity[] };
+export type DashboardView = { wedding: CardState<WeddingSummary>; planning: CardState<PlanningSummary>; budget: CardState<BudgetSummary>; activities: ActivityState; guests: CardState<GuestSummary> };

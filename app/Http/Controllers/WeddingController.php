@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Auth\AuthenticationEntryContext;
 use App\Actions\Auth\DetermineAuthenticatedDestination;
 use App\Actions\Guests\ManageGuestInvitation;
+use App\Actions\Weddings\BuildWeddingDashboardData;
 use App\Actions\Weddings\CompleteWeddingOnboarding;
 use App\Actions\Weddings\CreateWedding;
 use App\Actions\Weddings\ListAccessibleWeddings;
@@ -20,12 +21,15 @@ use App\Http\Requests\Weddings\UpdateWeddingRequest;
 use App\Models\User;
 use App\Models\Wedding;
 use App\Support\WeddingResetTestingGate;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 use Throwable;
 
 class WeddingController extends Controller
@@ -148,27 +152,74 @@ class WeddingController extends Controller
     /**
      * Render the existing Wedding Project entry component for an authorized member.
      */
-    public function show(Request $request, Wedding $wedding, AuthenticationEntryContext $context, ManageGuestInvitation $guestInvitation): Response|RedirectResponse
+    public function show(Request $request, Wedding $wedding, AuthenticationEntryContext $context, ManageGuestInvitation $guestInvitation, BuildWeddingDashboardData $dashboard, ResolveNavigationContext $navigation): HttpResponse
     {
-        Gate::authorize('view', $wedding);
+        abort_unless(BuildWeddingDashboardData::hasExactKey($wedding), 404);
 
         $role = $request->user()->weddingMemberships()->where('wedding_id', $wedding->id)->value('role');
+        $actor = $request->user();
+        $snapshot = [(string) $wedding->getRawOriginal('id'), (string) $wedding->planning_cycle_version, $wedding->status, $wedding->onboarding_status, $role, $actor->getRawOriginal('account_status'), $actor->getRawOriginal('email_verified_at')];
+        $invitation = null;
+        $projection = $dashboard->handle($actor, $wedding, CarbonImmutable::now('Asia/Jakarta')->startOfSecond());
 
-        if ($role === 'owner') {
-            if ($wedding->onboarding_status === 'incomplete') {
-                return to_route('weddings.onboarding.edit', $wedding);
+        $currentActor = User::query()->findOrFail($actor->getKey());
+        if (! $currentActor->hasVerifiedEmail()) {
+            return to_route('verification.notice');
+        }
+        if (! $currentActor->isEligibleForWeddingInvitation()) {
+            return to_route('account.reactivate.show');
+        }
+        $current = Wedding::query()->findOrFail($wedding->getRawOriginal('id'));
+        $currentRole = $currentActor->weddingMemberships()->where('wedding_id', $current->getRawOriginal('id'))->value('role');
+        if ($request->routeIs('invited-projects.show')) {
+            abort_unless($currentRole === 'member', 403);
+        }
+        if ($currentRole === 'owner') {
+            if ($current->onboarding_status === 'incomplete') {
+                return to_route('weddings.onboarding.edit', $current);
             }
-
-            abort_unless($wedding->onboarding_status === 'completed', 409, 'Wedding onboarding status requires reconciliation.');
+            abort_unless($current->onboarding_status === 'completed', 409, 'Wedding onboarding status requires reconciliation.');
         }
-
-        if ($context->peek($request, $request->user())?->value === $role) {
-            $context->consume($request, $request->user());
+        $freshSnapshot = [(string) $current->getRawOriginal('id'), (string) $current->planning_cycle_version, $current->status, $current->onboarding_status, $currentRole, $currentActor->getRawOriginal('account_status'), $currentActor->getRawOriginal('email_verified_at')];
+        // The current source policies depend on the root, membership role and account eligibility captured here.
+        if ($snapshot !== $freshSnapshot) {
+            $projection = BuildWeddingDashboardData::unavailable();
+            if ($currentRole === 'owner') {
+                $currentCapabilities = $dashboard->capabilities($currentActor, $current);
+                $verifiedActor = User::query()->findOrFail($currentActor->getKey());
+                $verifiedWedding = Wedding::query()->findOrFail($current->getRawOriginal('id'));
+                $verifiedRole = $verifiedActor->weddingMemberships()->where('wedding_id', $verifiedWedding->getRawOriginal('id'))->value('role');
+                $verifiedSnapshot = [(string) $verifiedWedding->getRawOriginal('id'), (string) $verifiedWedding->planning_cycle_version, $verifiedWedding->status, $verifiedWedding->onboarding_status, $verifiedRole, $verifiedActor->getRawOriginal('account_status'), $verifiedActor->getRawOriginal('email_verified_at')];
+                abort_unless($verifiedSnapshot === $freshSnapshot && $verifiedActor->isEligibleForWeddingInvitation()
+                    && Gate::forUser($verifiedActor)->allows('view', $verifiedWedding)
+                    && $dashboard->capabilities($verifiedActor, $verifiedWedding) === $currentCapabilities, 403);
+                $currentActor = $verifiedActor;
+                $current = $verifiedWedding;
+            } else {
+                Gate::forUser($currentActor)->authorize('view', $current);
+            }
         }
+        if ($currentRole !== null && $context->peek($request, $currentActor)?->value === $currentRole) {
+            $context->consume($request, $currentActor);
+        }
+        $invitation = $currentRole === 'owner' ? $guestInvitation->metadata($currentActor, $current) : null;
+        $request->setUserResolver(fn () => $currentActor);
+        $request->attributes->set(ResolveNavigationContext::class, $current);
 
-        $request->attributes->set(ResolveNavigationContext::class, $wedding);
+        $props = [
+            'dashboard' => Inertia::always($projection),
+            'navigationContext' => Inertia::always($navigation->handle($request)),
+            'auth' => Inertia::always(['user' => [...Arr::except($currentActor->toArray(), ['profile_photo']), 'avatar' => $currentActor->profilePhotoUrl()]]),
+        ];
+        if ($currentRole === 'owner' || $request->header('X-Inertia-Partial-Component') === 'project/dashboard') {
+            $props['guestInvitation'] = Inertia::always($invitation);
+        }
+        $response = Inertia::render('project/dashboard', $props)->toResponse($request);
+        $response->headers->set('Cache-Control', 'no-store, private');
+        $response->headers->set('Referrer-Policy', 'no-referrer');
+        $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
 
-        return Inertia::render('project/dashboard', $role === 'owner' ? ['guestInvitation' => $guestInvitation->metadata($request->user(), $wedding)] : []);
+        return $response;
     }
 
     public function editOnboarding(Request $request, Wedding $wedding, AuthenticationEntryContext $context): Response
@@ -263,10 +314,11 @@ class WeddingController extends Controller
         ]);
     }
 
-    public function invitedShow(Request $request, Wedding $wedding, ResolveWeddingMembership $resolveWeddingMembership, AuthenticationEntryContext $context, ManageGuestInvitation $guestInvitation): Response|RedirectResponse
+    public function invitedShow(Request $request, Wedding $wedding, ResolveWeddingMembership $resolveWeddingMembership, AuthenticationEntryContext $context, ManageGuestInvitation $guestInvitation, BuildWeddingDashboardData $dashboard, ResolveNavigationContext $navigation): HttpResponse
     {
+        abort_unless(BuildWeddingDashboardData::hasExactKey($wedding), 404);
         abort_unless($resolveWeddingMembership->handle($request->user(), $wedding)?->role === 'member', 403);
 
-        return $this->show($request, $wedding, $context, $guestInvitation);
+        return $this->show($request, $wedding, $context, $guestInvitation, $dashboard, $navigation);
     }
 }
