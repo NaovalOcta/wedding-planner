@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\WeddingVendors\BuildWeddingVendorDeletionFingerprints;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Appointment;
 use App\Models\Budget;
@@ -13,6 +14,7 @@ use App\Models\Wedding;
 use App\Models\WeddingInvitation;
 use App\Models\WeddingMember;
 use App\Models\WeddingVendor;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Support\SessionKey;
@@ -172,7 +174,8 @@ test('stale cycle refuses an expense creation and persists nothing', function ()
     $budget = Budget::factory()->for($wedding)->create(['estimated_amount' => 50000000]);
 
     $this->actingAs($user)->postJson(route('weddings.budgets.expenses.store', [$wedding, $budget]), ['expected_cycle' => '1',
-        'paid_amount' => '0', 'amount' => 100, 'expense_date' => '2030-01-01', 'description' => 'Invoice',
+        'name' => 'Invoice', 'paid_amount' => '0', 'amount' => 100,
+        'expense_date' => '2030-01-01', 'description' => 'Invoice',
     ])->assertStatus(409);
 
     expect($budget->expenses()->count())->toBe(0);
@@ -222,8 +225,16 @@ test('stale cycle refuses a vendor update and preserves the row', function () {
 test('stale cycle refuses a vendor deletion and preserves the row', function () {
     [$user, $wedding] = staleCycleOwnerContext();
     $vendor = WeddingVendor::factory()->for($wedding)->create();
+    $fingerprint = app(BuildWeddingVendorDeletionFingerprints::class)->handle(
+        $wedding,
+        new Collection([$vendor]),
+    )[(string) $vendor->id];
 
-    $this->actingAs($user)->deleteJson(route('weddings.vendors.destroy', [$wedding, $vendor]), ['expected_cycle' => '1', 'confirmed' => true])
+    $this->actingAs($user)->deleteJson(route('weddings.vendors.destroy', [$wedding, $vendor]), [
+        'expected_cycle' => '1',
+        'confirmed' => true,
+        'deletion_fingerprint' => $fingerprint,
+    ])
         ->assertStatus(409);
 
     expect(WeddingVendor::query()->whereKey($vendor->id)->exists())->toBeTrue();
@@ -232,8 +243,17 @@ test('stale cycle refuses a vendor deletion and preserves the row', function () 
 test('stale cycle refuses a vendor bulk deletion and preserves the rows', function () {
     [$user, $wedding] = staleCycleOwnerContext();
     $vendor = WeddingVendor::factory()->for($wedding)->create();
+    $fingerprints = app(BuildWeddingVendorDeletionFingerprints::class)->handle(
+        $wedding,
+        new Collection([$vendor]),
+    );
 
-    $this->actingAs($user)->deleteJson(route('weddings.vendors.bulk-destroy', $wedding), ['expected_cycle' => '1', 'ids' => [(string) $vendor->id], 'confirmed' => true])
+    $this->actingAs($user)->deleteJson(route('weddings.vendors.bulk-destroy', $wedding), [
+        'expected_cycle' => '1',
+        'ids' => [(string) $vendor->id],
+        'deletion_fingerprints' => $fingerprints,
+        'confirmed' => true,
+    ])
         ->assertStatus(409);
 
     expect(WeddingVendor::query()->whereKey($vendor->id)->exists())->toBeTrue();

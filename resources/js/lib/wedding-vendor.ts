@@ -35,6 +35,10 @@ export function vendorQuery(filters: object): string {
         'direction',
         'page',
         'per_page',
+        'budget_q',
+        'budget_page',
+        'budget_per_page',
+        'budget_match_category_id',
     ];
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(filters)) {
@@ -45,7 +49,8 @@ export function vendorQuery(filters: object): string {
             value === ''
         )
             continue;
-        if (key === 'budget_category_id') resourceId(value);
+        if (key === 'budget_category_id' || key === 'budget_match_category_id')
+            resourceId(value);
         query.set(key, String(value));
     }
     return query.toString();
@@ -58,6 +63,7 @@ export type VendorDraft = {
     booking_status: string;
     priority: string;
     agreed_price: string;
+    budget_id: string;
     contact_person: string;
     phone_number: string;
     email: string;
@@ -77,6 +83,7 @@ export function vendorPayload(
         'booking_status',
         'priority',
         'agreed_price',
+        'budget_id',
         'contact_person',
         'phone_number',
         'email',

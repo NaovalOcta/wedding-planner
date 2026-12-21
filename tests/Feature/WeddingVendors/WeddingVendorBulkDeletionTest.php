@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\WeddingVendors\BuildWeddingVendorDeletionFingerprints;
 use App\Actions\WeddingVendors\DeleteWeddingVendors;
 use App\Models\Appointment;
 use App\Models\Budget;
@@ -10,6 +11,7 @@ use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingMember;
 use App\Models\WeddingVendor;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -32,9 +34,11 @@ test('bulk deletion accepts up to fifty exact identifiers in one atomic request'
     $expense = Expense::factory()->for($budget)->for($vendors->first())->create(['paid_amount' => '0']);
     $before = $expense->fresh()->getAttributes();
     $appointment = Appointment::factory()->for($wedding)->for($vendors->last())->create();
+    $fingerprints = app(BuildWeddingVendorDeletionFingerprints::class)->handle($wedding, $vendors->fresh());
 
     $this->actingAs($user)->deleteJson(route('weddings.vendors.bulk-destroy', $wedding), ['expected_cycle' => '1',
-        'ids' => $vendors->map(fn ($vendor) => (string) $vendor->id)->all(), 'confirmed' => true,
+        'ids' => $vendors->map(fn ($vendor) => (string) $vendor->id)->all(),
+        'deletion_fingerprints' => $fingerprints, 'confirmed' => true,
     ])->assertRedirect(route('weddings.vendors.index', $wedding));
 
     $this->assertDatabaseCount('wedding_vendors', 0);
@@ -77,8 +81,20 @@ test('mixed foreign or missing bulk targets disclose no subset and preserve ever
     [$user, $wedding] = vendorBulkContext();
     $local = WeddingVendor::factory()->for($wedding)->create();
     $foreign = WeddingVendor::factory()->create();
+    $localFingerprint = app(BuildWeddingVendorDeletionFingerprints::class)->handle(
+        $wedding,
+        new Collection([$local]),
+    )[(string) $local->id];
 
-    $this->actingAs($user)->deleteJson(route('weddings.vendors.bulk-destroy', $wedding), ['expected_cycle' => '1', 'ids' => [(string) $local->id, (string) $foreign->id], 'confirmed' => true])
+    $this->actingAs($user)->deleteJson(route('weddings.vendors.bulk-destroy', $wedding), [
+        'expected_cycle' => '1',
+        'ids' => [(string) $local->id, (string) $foreign->id],
+        'deletion_fingerprints' => [
+            (string) $local->id => $localFingerprint,
+            (string) $foreign->id => str_repeat('b', 64),
+        ],
+        'confirmed' => true,
+    ])
         ->assertUnprocessable()->assertJsonValidationErrors('ids');
 
     $this->assertModelExists($local);

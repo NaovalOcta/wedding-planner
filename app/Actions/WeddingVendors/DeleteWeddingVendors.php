@@ -34,12 +34,22 @@ class DeleteWeddingVendors
                 if ($vendors->count() !== count($validated['ids'])) {
                     throw ValidationException::withMessages(['ids' => __('The selected Vendors are unavailable. Reload the list.')]);
                 }
-                $this->locked->handle($wedding, $vendors);
+                $fingerprints = $validated['deletion_fingerprints'] ?? null;
+                if ($fingerprints !== null) {
+                    $expectedIds = array_map('strval', $validated['ids']);
+                    $fingerprintIds = array_map('strval', array_keys($fingerprints));
+                    sort($expectedIds);
+                    sort($fingerprintIds);
+                    if ($expectedIds !== $fingerprintIds) {
+                        throw ValidationException::withMessages(['deletion_fingerprints' => __('Reload the Vendor list and confirm the complete selection again.')]);
+                    }
+                }
+                $this->locked->handle($wedding, $vendors, $fingerprints);
             }, 3);
         } catch (AuthorizationException|ModelNotFoundException $exception) {
             throw $exception;
         } catch (ValidationException $exception) {
-            if (array_intersect(array_keys($exception->errors()), ['vendor', 'appointment'])) {
+            if (array_intersect(array_keys($exception->errors()), ['vendor', 'appointment', 'deletion_fingerprint', 'deletion_fingerprints'])) {
                 throw ValidationException::withMessages(['ids' => __('The selected Vendors could not be deleted safely. No changes were saved.')]);
             }
             throw $exception;

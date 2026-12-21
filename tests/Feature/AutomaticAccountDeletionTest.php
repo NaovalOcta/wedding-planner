@@ -343,7 +343,7 @@ test('automatic deletion removes the complete owned aggregate and preserves the 
         $records['events'] = DB::table('events')->insertGetId(['wedding_id' => $wedding->id, 'title' => 'Event', 'status' => 'planned']);
         $records['tasks'] = DB::table('tasks')->insertGetId(['wedding_id' => $wedding->id, 'checklist_id' => $records['checklists'], 'event_id' => $records['events'], 'title' => 'Task', 'due_date' => now()->toDateString(), 'status' => 'pending', 'priority' => 'normal']);
         $records['budgets'] = DB::table('budgets')->insertGetId(['wedding_id' => $wedding->id, 'budget_category_id' => $categoryId, 'estimated_amount' => 1000, 'currency' => 'IDR', 'name' => 'Budget']);
-        $records['expenses'] = DB::table('expenses')->insertGetId(['budget_id' => $records['budgets'], 'description' => 'Expense', 'vendor_name' => 'Fixture Vendor', 'amount' => 500, 'expense_date' => now()->toDateString(), 'payment_status' => 'paid']);
+        $records['expenses'] = DB::table('expenses')->insertGetId(['budget_id' => $records['budgets'], 'name' => 'Expense', 'description' => 'Expense', 'vendor_name' => 'Fixture Vendor', 'amount' => 500, 'expense_date' => now()->toDateString(), 'payment_status' => 'paid', 'payment_history_protected' => true]);
         $records['guests'] = DB::table('guests')->insertGetId(['wedding_id' => $wedding->id, 'name' => 'Guest', 'created_at' => now()]);
         $records['rsvps'] = DB::table('rsvps')->insertGetId(['guest_id' => $records['guests'], 'attendance_status' => 'attending', 'change_count' => 0, 'responded_at' => now()]);
         $records['rundown_items'] = DB::table('rundown_items')->insertGetId(['event_id' => $records['events'], 'activity_name' => 'Activity', 'start_at' => now(), 'end_at' => now()->addHour()]);

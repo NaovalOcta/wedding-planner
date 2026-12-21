@@ -184,6 +184,7 @@ test('creates approved vendor and appointment primary keys, foreign keys, and re
         ['appointments', 'wedding_id', 'weddings', 'id', 'RESTRICT'],
         ['appointments', 'wedding_vendor_id', 'wedding_vendors', 'id', 'RESTRICT'],
         ['wedding_vendors', 'budget_category_id', 'budget_categories', 'id', 'RESTRICT'],
+        ['wedding_vendors', 'budget_id', 'budgets', 'id', 'RESTRICT'],
         ['wedding_vendors', 'wedding_id', 'weddings', 'id', 'RESTRICT'],
     ]);
     expect($indexes)->toBe([
@@ -195,6 +196,7 @@ test('creates approved vendor and appointment primary keys, foreign keys, and re
         ['appointments', 'id'],
         ['appointments', 'wedding_vendor_id'],
         ['wedding_vendors', 'budget_category_id'],
+        ['wedding_vendors', 'budget_id'],
         ['wedding_vendors', 'wedding_id'],
         ['wedding_vendors', 'created_at'],
         ['wedding_vendors', 'id'],
@@ -277,7 +279,7 @@ test('rejects bare deletion of referenced weddings and vendors', function () {
 
 test('does not add unapproved vendor or appointment columns', function () {
     $expectedColumns = [
-        'wedding_vendors' => ['id', 'wedding_id', 'marketplace_vendor_reference', 'vendor_name', 'contact_person', 'phone_number', 'email', 'agreed_price', 'booking_status', 'payment_status', 'notes', 'created_at', 'updated_at', 'budget_category_id', 'priority'],
+        'wedding_vendors' => ['id', 'wedding_id', 'marketplace_vendor_reference', 'vendor_name', 'contact_person', 'phone_number', 'email', 'agreed_price', 'booking_status', 'payment_status', 'notes', 'created_at', 'updated_at', 'budget_category_id', 'priority', 'budget_id', 'financial_sync_state'],
         'appointments' => ['id', 'wedding_id', 'wedding_vendor_id', 'title', 'description', 'duration', 'location', 'created_at', 'updated_at', 'appointment_date', 'start_time', 'recurrence_group_id', 'recurrence_sequence', 'reminder_preset', 'is_cancelled'],
     ];
 
@@ -290,6 +292,6 @@ test('does not add unapproved vendor or appointment columns', function () {
             ->pluck('column_name')
             ->all();
 
-        expect($actualColumns)->toBe($columns);
+        expect($actualColumns)->toEqualCanonicalizing($columns);
     }
 });

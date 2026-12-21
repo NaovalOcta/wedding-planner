@@ -8,9 +8,15 @@ use App\Actions\Budgets\DeleteBudget;
 use App\Actions\Budgets\DeleteBudgets;
 use App\Actions\Budgets\GetWeddingBudgetSummary;
 use App\Actions\Budgets\UpdateBudget;
+use App\Actions\Expenses\HasPotentialExpenseDuplicate;
+use App\Actions\Tasks\ParseChecklistTaskIdentifier;
 use App\Actions\Weddings\ResolveNavigationContext;
+use App\Actions\WeddingVendors\BuildVendorObligationFingerprint;
 use App\Actions\WeddingVendors\ListWeddingVendors;
 use App\Concerns\LocksWeddingCycle;
+use App\Enums\ExpenseSource;
+use App\Enums\WeddingVendorBookingStatus;
+use App\Enums\WeddingVendorFinancialSyncState;
 use App\Http\Requests\Budgets\BulkDeleteBudgetsRequest;
 use App\Http\Requests\Budgets\DeleteBudgetRequest;
 use App\Http\Requests\Budgets\StoreBudgetRequest;
@@ -21,6 +27,7 @@ use App\Models\BudgetCategory;
 use App\Models\Expense;
 use App\Models\Wedding;
 use App\Models\WeddingVendor;
+use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -50,22 +57,51 @@ class BudgetController extends Controller
         ]);
     }
 
-    public function show(VendorSelectorRequest $request, Wedding $wedding, Budget $budget, ListWeddingVendors $listVendors, GetWeddingBudgetSummary $getWeddingBudgetSummary): Response|JsonResponse
-    {
+    public function show(
+        VendorSelectorRequest $request,
+        Wedding $wedding,
+        Budget $budget,
+        ListWeddingVendors $listVendors,
+        GetWeddingBudgetSummary $getWeddingBudgetSummary,
+        HasPotentialExpenseDuplicate $hasPotentialExpenseDuplicate,
+        BuildVendorObligationFingerprint $obligationFingerprints,
+    ): Response|JsonResponse {
         Gate::authorize('view', $budget);
         $request->attributes->set(ResolveNavigationContext::class, $wedding);
         request()->attributes->set(ResolveNavigationContext::class, $wedding);
         $canManage = $request->user()->can('update', $wedding);
-        $budget = $wedding->budgets()->withExpenseTotals()->with(['budgetCategory', 'expenses'])->findOrFail($budget->id);
+        $filters = $request->validated();
+        if (! $request->header('X-Inertia') && $request->wantsJson() && array_key_exists('expense_duplicate_name', $filters)) {
+            Gate::authorize('update', $wedding);
+            $vendorId = (new ParseChecklistTaskIdentifier)->handle($filters['expense_duplicate_vendor_id']);
+            $excludeExpenseId = isset($filters['expense_duplicate_exclude_id'])
+                ? (new ParseChecklistTaskIdentifier)->handle($filters['expense_duplicate_exclude_id'])
+                : null;
 
-        $expenses = $budget->expenses->map(fn (Expense $expense): array => [
-            'id' => (string) $expense->id, 'vendor_name' => $expense->vendor_name,
-            'wedding_vendor_id' => $expense->wedding_vendor_id === null ? null : (string) $expense->wedding_vendor_id,
-            'amount' => $expense->amount, 'paid_amount' => $expense->paid_amount,
-            'expense_date' => $expense->expense_date->toDateString(),
-            'description' => $expense->description, 'notes' => $expense->notes,
-            'permissions' => ['update' => $canManage, 'delete' => $canManage],
-        ]);
+            return response()->json([
+                'duplicate' => $hasPotentialExpenseDuplicate->handle(
+                    $wedding,
+                    $vendorId,
+                    $filters['expense_duplicate_name'],
+                    $excludeExpenseId,
+                ),
+            ])->header('Cache-Control', 'private, no-store')->setVary(['Accept', 'X-Inertia'], false);
+        }
+        $budget = $wedding->budgets()->withExpenseTotals()
+            ->with([
+                'budgetCategory',
+                'expenses.weddingVendor.budgetCategory',
+                'expenses.canonicalVendor.budgetCategory',
+            ])
+            ->findOrFail($budget->id);
+
+        $expenses = $budget->expenses->map(fn (Expense $expense): array => $this->expenseData(
+            $expense,
+            $canManage,
+            $wedding,
+            $request->user()->id,
+            $obligationFingerprints,
+        ));
         if (! $request->header('X-Inertia') && $request->wantsJson()) {
             return response()->json([
                 'weddingId' => (string) $wedding->id, 'budget' => $this->budgetData($budget, $canManage),
@@ -95,6 +131,116 @@ class BudgetController extends Controller
             'availableCategories' => $this->categoryData($wedding, $canManage),
             'permissions' => ['create_budget' => $canManage, 'create_custom_category' => $canManage, 'create_expense' => $canManage],
         ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function expenseData(
+        Expense $expense,
+        bool $canManage,
+        Wedding $wedding,
+        int $actorId,
+        BuildVendorObligationFingerprint $obligationFingerprint,
+    ): array {
+        $weddingId = (int) $wedding->id;
+        $source = $expense->getRawOriginal('source');
+        $linkedVendor = $expense->weddingVendor;
+        $linkedVendorCategory = $linkedVendor?->budgetCategory;
+        if ($source === ExpenseSource::Manual->value && $expense->canonical_vendor_id !== null) {
+            abort(404);
+        }
+        if ($source === ExpenseSource::Manual->value
+            && $expense->wedding_vendor_id !== null
+            && ($linkedVendor === null
+                || $linkedVendorCategory === null
+                || $linkedVendor->wedding_id !== $weddingId
+                || ($linkedVendorCategory->wedding_id !== null && $linkedVendorCategory->wedding_id !== $weddingId))) {
+            abort(404);
+        }
+        if ($source === ExpenseSource::HistoricalVendorAgreement->value
+            && ($expense->canonical_vendor_id !== null || $expense->wedding_vendor_id !== null)) {
+            abort(404);
+        }
+        if ($source === ExpenseSource::VendorAgreement->value) {
+            $vendor = $expense->canonicalVendor;
+            $vendorCategory = $vendor?->budgetCategory;
+            if ($vendor === null
+                || $vendorCategory === null
+                || $vendor->wedding_id !== $weddingId
+                || ($vendorCategory->wedding_id !== null && $vendorCategory->wedding_id !== $weddingId)
+                || $vendor->financial_sync_state !== WeddingVendorFinancialSyncState::Enabled
+                || $vendor->budget_id !== $expense->budget_id
+                || $vendor->agreed_price === null
+                || ! BigDecimal::of((string) $vendor->agreed_price)->isGreaterThan('0')
+                || $expense->wedding_vendor_id !== $vendor->id
+                || ! BigDecimal::of((string) $vendor->agreed_price)->isEqualTo((string) $expense->amount)
+                || $expense->payment_history_protected === null) {
+                abort(404);
+            }
+        }
+        $mode = match ($source) {
+            ExpenseSource::Manual->value => $expense->wedding_vendor_id === null ? 'manual_unlinked' : 'manual_linked',
+            ExpenseSource::VendorAgreement->value => (
+                ($expense->canonicalVendor ?? $expense->weddingVendor)?->booking_status
+                    === WeddingVendorBookingStatus::Cancelled
+            ) ? 'auto_cancelled' : 'auto_active',
+            ExpenseSource::HistoricalVendorAgreement->value => 'historical',
+            default => abort(404),
+        };
+        $isManual = str_starts_with($mode, 'manual_');
+        $vendor = $expense->canonicalVendor ?? $expense->weddingVendor;
+        $canDelete = $canManage
+            && $isManual
+            && $expense->paid_amount !== null
+            && BigDecimal::of((string) $expense->paid_amount)->isZero()
+            && $expense->payment_history_protected === false;
+        $obligationEligible = $canManage
+            && $source === ExpenseSource::HistoricalVendorAgreement->value
+            && $expense->paid_amount !== null
+            && BigDecimal::of((string) $expense->paid_amount)->isZero()
+            && $expense->payment_history_protected === false;
+
+        return [
+            'id' => (string) $expense->id,
+            'name' => $expense->name,
+            'source' => $source,
+            'mode' => $mode,
+            'vendor_name' => $expense->vendor_name,
+            'wedding_vendor_id' => $expense->wedding_vendor_id === null ? null : (string) $expense->wedding_vendor_id,
+            'vendor' => $vendor === null ? null : [
+                'id' => (string) $vendor->id,
+                'vendor_name' => $vendor->vendor_name,
+                'budget_category' => [
+                    'id' => (string) $vendor->budgetCategory->id,
+                    'name' => $vendor->budgetCategory->name,
+                ],
+                'booking_status' => $vendor->booking_status->value,
+                'priority' => $vendor->priority->value,
+            ],
+            'amount' => $expense->amount,
+            'paid_amount' => $expense->paid_amount,
+            'expense_date' => $expense->expense_date->toDateString(),
+            'description' => $expense->description,
+            'notes' => $expense->notes,
+            'permissions' => ['update' => $canManage, 'delete' => $canDelete || $obligationEligible],
+            'obligation' => [
+                'eligible' => $obligationEligible,
+                'fingerprint' => $obligationEligible
+                    ? $obligationFingerprint->handle($wedding, $actorId, null, $expense)
+                    : null,
+                'paid_amount' => $expense->paid_amount,
+            ],
+            'capabilities' => [
+                'name' => $canManage && $isManual,
+                'vendor' => $canManage && $isManual,
+                'payee' => $canManage && $mode === 'manual_unlinked',
+                'amount' => $canManage && $isManual,
+                'expense_date' => $canManage && $isManual,
+                'paid_amount' => $canManage,
+                'description' => $canManage,
+                'notes' => $canManage,
+                'delete' => $canDelete,
+            ],
+        ];
     }
 
     public function store(StoreBudgetRequest $request, Wedding $wedding, CreateBudget $createBudget): RedirectResponse

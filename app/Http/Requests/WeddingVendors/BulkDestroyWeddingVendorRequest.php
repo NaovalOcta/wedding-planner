@@ -40,6 +40,6 @@ class BulkDestroyWeddingVendorRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return [...$this->planningCycleRules(), ...$this->vendorBulkDeletionRules($this->validationData())];
+        return [...$this->planningCycleRules(), ...$this->vendorBulkDeletionRules($this->validationData(), requireFingerprints: true)];
     }
 }

@@ -97,7 +97,7 @@ class ListWeddingVendors
         $query = $wedding->weddingVendors()->getQuery()->select('wedding_vendors.*')
             ->join('budget_categories', 'budget_categories.id', '=', 'wedding_vendors.budget_category_id')
             ->where(fn (Builder $query) => $query->whereNull('budget_categories.wedding_id')->orWhere('budget_categories.wedding_id', $wedding->id))
-            ->with('budgetCategory');
+            ->with(['budgetCategory', 'budget.budgetCategory', 'canonicalExpense']);
         if ($search !== '') {
             $term = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search).'%';
             $query->where(function (Builder $query) use ($term): void {

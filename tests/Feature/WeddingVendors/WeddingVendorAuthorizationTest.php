@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\WeddingVendors\BuildWeddingVendorDeletionFingerprints;
 use App\Actions\WeddingVendors\CreateWeddingVendor;
 use App\Actions\WeddingVendors\UpdateWeddingVendor;
 use App\Models\User;
@@ -7,6 +8,7 @@ use App\Models\Wedding;
 use App\Models\WeddingMember;
 use App\Models\WeddingVendor;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 
 test('Vendor policy delegates contextual Wedding lifecycle permissions', function (string $role, string $status, bool $read, bool $write) {
@@ -72,11 +74,19 @@ test('HTTP deletion requires confirmation and current Owner authority and return
     $member = User::factory()->create();
     WeddingMember::factory()->for($member)->for($wedding)->create();
     $vendor = WeddingVendor::factory()->for($wedding)->create();
+    $fingerprint = app(BuildWeddingVendorDeletionFingerprints::class)->handle(
+        $wedding,
+        new Collection([$vendor->fresh()]),
+    )[(string) $vendor->id];
     $url = route('weddings.vendors.destroy', [$wedding, $vendor]);
     $this->actingAs($member)->delete($url, ['confirmed' => true, 'expected_cycle' => '1'])->assertForbidden();
     $this->actingAs($owner)->delete($url, ['expected_cycle' => '1'])->assertSessionHasErrors('confirmed');
     $this->assertModelExists($vendor);
-    $this->delete($url, ['confirmed' => true, 'expected_cycle' => '1'])->assertSessionHasNoErrors()->assertRedirect(route('weddings.vendors.index', $wedding));
+    $this->delete($url, [
+        'confirmed' => true,
+        'deletion_fingerprint' => $fingerprint,
+        'expected_cycle' => '1',
+    ])->assertSessionHasNoErrors()->assertRedirect(route('weddings.vendors.index', $wedding));
     $this->assertModelMissing($vendor);
     $this->delete($url, ['confirmed' => true, 'expected_cycle' => '1'])->assertNotFound();
 });

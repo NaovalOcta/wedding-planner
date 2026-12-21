@@ -48,6 +48,22 @@ export type WeddingVendorDTO = {
     id: string;
     vendor_name: string;
     budget_category: { id: string; name: string; is_predefined: boolean };
+    budget_id: string | null;
+    budget: {
+        id: string;
+        name: string;
+        budget_category_id: string;
+        budget_category_name: string;
+    } | null;
+    financial_sync_state: 'pending_review' | 'enabled' | 'blocked';
+    financial_sync_reason: string | null;
+    can_edit_agreement: boolean;
+    deletion_fingerprint: string | null;
+    obligation: {
+        eligible: boolean;
+        fingerprint: string | null;
+        paid_amount: string | null;
+    };
     booking_status: 'not_booked' | 'booked' | 'cancelled';
     priority: 'low' | 'medium' | 'high' | 'urgent';
     agreed_price: string | null;
@@ -79,6 +95,28 @@ export type WeddingVendorFilters = {
     direction: 'asc' | 'desc';
     page: number;
     per_page: number;
+    budget_q?: string;
+    budget_page?: number;
+    budget_per_page?: number;
+    budget_match_category_id?: string;
+};
+
+export type VendorBudgetSelector = {
+    data: {
+        id: string;
+        name: string;
+        budget_category_id: string;
+        budget_category_name: string;
+    }[];
+    links: { url: string | null; label: string; active: boolean }[];
+    meta: {
+        current_page: number;
+        last_page: number;
+        per_page: number;
+        total: number;
+        from: number | null;
+        to: number | null;
+    };
 };
 
 export type WeddingVendorIndexProps = {
@@ -96,6 +134,7 @@ export type WeddingVendorIndexProps = {
             to: number | null;
         };
     };
+    budgetSelector?: VendorBudgetSelector;
     filters: WeddingVendorFilters;
     defaults: {
         budget_category_id: string | null;

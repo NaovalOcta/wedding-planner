@@ -22,7 +22,7 @@ function budgetOwnerContext(): array
     return [$user, $wedding, BudgetCategory::factory()->create()];
 }
 
-test('Owner creates reads partially updates and deletes an individual Budget with expense cascade', function () {
+test('Owner creates reads updates and deletes an unreferenced Budget without cascading Expense data', function () {
     [$user, $wedding, $category] = budgetOwnerContext();
     $this->actingAs($user)->post(route('weddings.budgets.store', $wedding), ['expected_cycle' => '1',
         'name' => '  Venue rental  ', 'estimated_amount' => '999999999999999',
@@ -42,7 +42,16 @@ test('Owner creates reads partially updates and deletes an individual Budget wit
     $this->patch(route('weddings.budgets.update', [$wedding, $budget]), ['expected_cycle' => '1', 'notes' => null, 'estimated_amount' => 0])->assertSessionHasNoErrors();
     expect($budget->fresh()->notes)->toBeNull();
     expect($budget->fresh()->estimated_amount)->toBe('0');
-    $expense = Expense::factory()->for($budget)->create();
+    $expense = Expense::factory()->for($budget)->create([
+        'paid_amount' => '0',
+        'payment_history_protected' => false,
+    ]);
+    $this->delete(route('weddings.budgets.destroy', [$wedding, $budget]), ['expected_cycle' => '1'])
+        ->assertSessionHasErrors('budget_ids');
+    $this->assertModelExists($budget);
+    $this->assertModelExists($expense);
+    $this->delete(route('weddings.budgets.expenses.destroy', [$wedding, $budget, $expense]), ['expected_cycle' => '1'])
+        ->assertSessionHasNoErrors();
     $this->delete(route('weddings.budgets.destroy', [$wedding, $budget]), ['expected_cycle' => '1'])
         ->assertRedirect(route('weddings.budgets.index', $wedding));
     $this->assertModelMissing($budget);

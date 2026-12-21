@@ -77,8 +77,25 @@ function seedResetGraph(string $key, int $sharedGlobalCategoryId): array
     $vendor1 = WeddingVendor::factory()->create(['wedding_id' => $wedding->id, 'vendor_name' => "Vendor {$key} 1", 'budget_category_id' => $customCategory, 'booking_status' => 'not_booked', 'payment_status' => 'unpaid', 'priority' => 'low']);
     $vendor2 = WeddingVendor::factory()->create(['wedding_id' => $wedding->id, 'vendor_name' => "Vendor {$key} 2", 'budget_category_id' => $sharedGlobalCategoryId, 'booking_status' => 'not_booked', 'payment_status' => 'unpaid', 'priority' => 'low']);
 
-    $expense1 = DB::table('expenses')->insertGetId(['budget_id' => $budget1, 'vendor_name' => null, 'description' => "Expense {$key} 1", 'notes' => null, 'amount' => 500000, 'expense_date' => '2030-10-05', 'payment_status' => 'unpaid', 'wedding_vendor_id' => $vendor1->id, 'paid_amount' => 0]);
-    $expense2 = DB::table('expenses')->insertGetId(['budget_id' => $budget2, 'vendor_name' => 'Freetext vendor', 'description' => "Expense {$key} 2", 'notes' => null, 'amount' => 250000, 'expense_date' => '2030-10-06', 'payment_status' => 'unpaid', 'wedding_vendor_id' => null, 'paid_amount' => 0]);
+    $expense1 = DB::table('expenses')->insertGetId(['budget_id' => $budget1, 'name' => "Expense {$key} 1", 'vendor_name' => null, 'description' => "Expense {$key} 1", 'notes' => null, 'amount' => 500000, 'expense_date' => '2030-10-05', 'payment_status' => 'unpaid', 'wedding_vendor_id' => $vendor1->id, 'paid_amount' => 0, 'payment_history_protected' => false]);
+    $expense2 = DB::table('expenses')->insertGetId(['budget_id' => $budget2, 'name' => "Expense {$key} 2", 'vendor_name' => 'Freetext vendor', 'description' => "Expense {$key} 2", 'notes' => null, 'amount' => 250000, 'expense_date' => '2030-10-06', 'payment_status' => 'unpaid', 'wedding_vendor_id' => null, 'paid_amount' => 0, 'payment_history_protected' => false]);
+    $resolution = DB::table('vendor_obligation_resolutions')->insertGetId([
+        'wedding_id_snapshot' => $wedding->id,
+        'cycle_token' => (string) $wedding->planning_cycle_version,
+        'vendor_id_snapshot' => $vendor1->id,
+        'expense_id_snapshot' => $expense1,
+        'budget_id_snapshot' => $budget1,
+        'actor_id_snapshot' => $owner->id,
+        'actor_reference' => str_repeat('a', 64),
+        'confirmed_at' => now('UTC'),
+        'operation' => 'termination',
+        'outcome' => 'resolved',
+        'amount' => 500000,
+        'paid_amount' => 0,
+        'payment_history_protected' => false,
+        'state_fingerprint' => str_repeat('b', 64),
+        'idempotency_key' => "reset-{$key}-resolution",
+    ]);
 
     $group = DB::table('recurrence_groups')->insertGetId(['wedding_id' => $wedding->id, 'anchor_date' => '2030-10-01', 'recurrence_interval' => 1, 'recurrence_unit' => 'day', 'recurrence_count' => 4, 'created_at' => now(), 'updated_at' => now()]);
     $appointment1 = DB::table('appointments')->insertGetId(['wedding_id' => $wedding->id, 'wedding_vendor_id' => $vendor1->id, 'title' => "Vendor meeting {$key}", 'description' => null, 'duration' => 60, 'location' => 'Jakarta', 'created_at' => now(), 'updated_at' => now(), 'appointment_date' => '2030-10-03', 'start_time' => '10:00:00', 'recurrence_group_id' => $group, 'recurrence_sequence' => 1, 'reminder_preset' => 'none', 'is_cancelled' => false]);
@@ -113,7 +130,7 @@ function seedResetGraph(string $key, int $sharedGlobalCategoryId): array
         'guests' => [$hadir->id, $pending->id, $removed->id, $noRsvp->id],
         'event' => $event, 'checklistA' => $checklistA, 'checklistB' => $checklistB,
         'budget1' => $budget1, 'budget2' => $budget2, 'expense1' => $expense1, 'expense2' => $expense2,
-        'vendor1' => $vendor1->id, 'vendor2' => $vendor2->id, 'group' => $group,
+        'vendor1' => $vendor1->id, 'vendor2' => $vendor2->id, 'resolution' => $resolution, 'group' => $group,
         'appointment1' => $appointment1, 'appointment2' => $appointment2,
         'customCategory' => $customCategory,
         'acceptedInvitation' => $acceptedInvitation->id,
@@ -289,6 +306,8 @@ test('cleanup removes the whole cycle graph and preserves root owner and account
         expect(DB::table($table)->where(fn ($query) => $query->where('wedding_id', $weddingA->id))->count())->toBe(0);
     }
     expect(DB::table('expenses')->whereIn('budget_id', [$a['budget1'], $a['budget2']])->count())->toBe(0);
+    expect(DB::table('vendor_obligation_resolutions')->where('id', $a['resolution'])->count())->toBe(0)
+        ->and(DB::table('vendor_obligation_resolutions')->where('id', $b['resolution'])->count())->toBe(1);
     expect(DB::table('rsvps')->whereIn('guest_id', $a['guests'])->count())->toBe(0);
     expect(DB::table('guest_message_deliveries')->whereIn('guest_id', $a['guests'])->count())->toBe(0);
     expect(DB::table('event_guest')->where(fn ($query) => $query->where('event_id', $a['event'])->orWhereIn('guest_id', $a['guests']))->count())->toBe(0);
@@ -343,6 +362,8 @@ function scopedSnapshot(int $weddingId, int $sharedGlobalCategoryId): string
         'budgets' => DB::table('budgets')->where('wedding_id', $weddingId)->orderBy('id')->get()->all(),
         'budget_categories' => DB::table('budget_categories')->where(fn ($q) => $q->where('wedding_id', $weddingId)->orWhere('id', $sharedGlobalCategoryId))->orderBy('id')->get()->all(),
         'expenses' => DB::table('expenses')->whereIn('budget_id', $budgetIds)->orderBy('id')->get()->all(),
+        'vendor_obligation_resolutions' => DB::table('vendor_obligation_resolutions')
+            ->where('wedding_id_snapshot', $weddingId)->orderBy('id')->get()->all(),
         'wedding_vendors' => DB::table('wedding_vendors')->where('wedding_id', $weddingId)->orderBy('id')->get()->all(),
         'appointments' => DB::table('appointments')->where('wedding_id', $weddingId)->orderBy('id')->get()->all(),
         'recurrence_groups' => DB::table('recurrence_groups')->where('wedding_id', $weddingId)->orderBy('id')->get()->all(),

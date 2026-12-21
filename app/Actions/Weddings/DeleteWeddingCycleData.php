@@ -47,9 +47,25 @@ class DeleteWeddingCycleData
         $deliveryIds = GuestMessageDelivery::query()->whereIn('guest_id', $guestIds)->orderBy('id')->lockForUpdate()->pluck('id');
         $rsvpIds = Rsvp::query()->whereIn('guest_id', $guestIds)->orderBy('id')->lockForUpdate()->pluck('id');
         $checklistIds = Checklist::query()->where('wedding_id', $weddingId)->orderBy('id')->lockForUpdate()->pluck('id');
-        $budgetIds = Budget::query()->where('wedding_id', $weddingId)->orderBy('id')->lockForUpdate()->pluck('id');
-        $groupIds = RecurrenceGroup::query()->where('wedding_id', $weddingId)->orderBy('id')->lockForUpdate()->pluck('id');
         $vendorIds = WeddingVendor::query()->where('wedding_id', $weddingId)->orderBy('id')->lockForUpdate()->pluck('id');
+        $budgetIds = Budget::query()->where('wedding_id', $weddingId)->orderBy('id')->pluck('id');
+        BudgetCategory::query()
+            ->whereIn('id', Budget::query()->whereIn('id', $budgetIds)->select('budget_category_id'))
+            ->orWhereIn('id', WeddingVendor::query()->whereIn('id', $vendorIds)->select('budget_category_id'))
+            ->orderBy('id')->lockForUpdate()->get(['id']);
+        $budgetIds = Budget::query()->where('wedding_id', $weddingId)->orderBy('id')->lockForUpdate()->pluck('id');
+        $expenseIds = Expense::query()
+            ->where(fn (Builder $query): Builder => $query->whereIn('budget_id', $budgetIds)
+                ->orWhereIn('wedding_vendor_id', $vendorIds)->orWhereIn('canonical_vendor_id', $vendorIds))
+            ->orderBy('id')->lockForUpdate()->pluck('id');
+        $appointmentIds = Appointment::query()
+            ->where(fn (Builder $query): Builder => $query->where('wedding_id', $weddingId)->orWhereIn('wedding_vendor_id', $vendorIds))
+            ->orderBy('id')->lockForUpdate()->pluck('id');
+        $groupIds = RecurrenceGroup::query()->where('wedding_id', $weddingId)->orderBy('id')->lockForUpdate()->pluck('id');
+        $resolutionIds = DB::table('vendor_obligation_resolutions')
+            ->where('wedding_id_snapshot', $weddingId)
+            ->where('cycle_token', (string) $lockedWedding->planning_cycle_version)
+            ->orderBy('id')->lockForUpdate()->pluck('id');
 
         $this->guardIntegrity($weddingId, $eventIds, $guestIds, $budgetIds, $groupIds, $vendorIds);
 
@@ -61,16 +77,19 @@ class DeleteWeddingCycleData
         DB::table('notifications')->where('wedding_id', $weddingId)->lockForUpdate()->delete();
 
         $this->deleteEach(Task::query()->where('wedding_id', $weddingId), null, 'Tasks could not be deleted.');
-        $this->deleteEach(Expense::query()->whereIn('budget_id', $budgetIds), null, 'Expenses could not be deleted.');
-        $this->deleteEach(Appointment::query()->where('wedding_id', $weddingId), null, 'Appointments could not be deleted.');
+        $this->deleteEach(Expense::query()->whereIn('id', $expenseIds), $expenseIds->count(), 'Expenses could not be deleted.');
+        $this->deleteEach(Appointment::query()->whereIn('id', $appointmentIds), $appointmentIds->count(), 'Appointments could not be deleted.');
+        $this->deleteEach(RecurrenceGroup::query()->whereIn('id', $groupIds), $groupIds->count(), 'Recurrence groups could not be deleted.');
+        if ($resolutionIds->isNotEmpty()
+            && DB::table('vendor_obligation_resolutions')->whereIn('id', $resolutionIds)->delete() !== $resolutionIds->count()) {
+            throw new RuntimeException('Vendor obligation evidence could not be deleted.');
+        }
 
         $this->deleteEach(Guest::query()->whereIn('id', $guestIds), $guestIds->count(), 'Guests could not be deleted.');
         DB::table('events')->whereIn('id', $eventIds)->lockForUpdate()->delete();
         $this->deleteEach(Checklist::query()->whereIn('id', $checklistIds), $checklistIds->count(), 'Checklist could not be deleted.');
-        $this->deleteEach(Budget::query()->whereIn('id', $budgetIds), $budgetIds->count(), 'Budgets could not be deleted.');
-        $this->deleteEach(RecurrenceGroup::query()->whereIn('id', $groupIds), $groupIds->count(), 'Recurrence groups could not be deleted.');
-
         $this->deleteEach(WeddingVendor::query()->whereIn('id', $vendorIds), $vendorIds->count(), 'Wedding vendors could not be deleted.');
+        $this->deleteEach(Budget::query()->whereIn('id', $budgetIds), $budgetIds->count(), 'Budgets could not be deleted.');
         $this->deleteEach(BudgetCategory::query()->where('wedding_id', $weddingId), null, 'Custom budget categories could not be deleted.');
 
         $this->deleteEach(WeddingMember::query()->where('wedding_id', $weddingId)->where('role', '!=', 'owner'), null, 'Wedding members could not be removed.');
@@ -108,6 +127,17 @@ class DeleteWeddingCycleData
         $foreignExpenseVendor = DB::table('expenses')
             ->join('budgets', 'budgets.id', '=', 'expenses.budget_id')
             ->join('wedding_vendors', 'wedding_vendors.id', '=', 'expenses.wedding_vendor_id')
+            ->where(fn ($query) => $query->where('wedding_vendors.wedding_id', $weddingId)->orWhere('budgets.wedding_id', $weddingId))
+            ->whereColumn('budgets.wedding_id', '!=', 'wedding_vendors.wedding_id')
+            ->exists();
+        $foreignCanonicalExpenseVendor = DB::table('expenses')
+            ->join('budgets', 'budgets.id', '=', 'expenses.budget_id')
+            ->join('wedding_vendors', 'wedding_vendors.id', '=', 'expenses.canonical_vendor_id')
+            ->where(fn ($query) => $query->where('wedding_vendors.wedding_id', $weddingId)->orWhere('budgets.wedding_id', $weddingId))
+            ->whereColumn('budgets.wedding_id', '!=', 'wedding_vendors.wedding_id')
+            ->exists();
+        $foreignVendorBudget = DB::table('wedding_vendors')
+            ->join('budgets', 'budgets.id', '=', 'wedding_vendors.budget_id')
             ->where(fn ($query) => $query->where('wedding_vendors.wedding_id', $weddingId)->orWhere('budgets.wedding_id', $weddingId))
             ->whereColumn('budgets.wedding_id', '!=', 'wedding_vendors.wedding_id')
             ->exists();
@@ -149,7 +179,8 @@ class DeleteWeddingCycleData
             ->whereNotIn('reconfirmation_guest_id', $guestIds)
             ->exists();
 
-        if ($foreignTaskChecklist || $foreignTaskEvent || $foreignExpenseVendor || $foreignAppointmentVendor || $foreignAppointmentGroup
+        if ($foreignTaskChecklist || $foreignTaskEvent || $foreignExpenseVendor || $foreignCanonicalExpenseVendor || $foreignVendorBudget
+            || $foreignAppointmentVendor || $foreignAppointmentGroup
             || $foreignBudgetCategory || $foreignVendorCategory || $eventGuestAnomaly || $foreignChallengeIn || $foreignChallengeOut) {
             throw new RuntimeException('Wedding cycle data is inconsistent.');
         }

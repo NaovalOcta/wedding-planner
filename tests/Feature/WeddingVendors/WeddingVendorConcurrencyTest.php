@@ -5,6 +5,7 @@ use App\Actions\Appointments\UpdateAppointment;
 use App\Actions\BudgetCategories\DeleteBudgetCategory;
 use App\Actions\Expenses\CreateExpense;
 use App\Actions\Expenses\UpdateExpense;
+use App\Actions\WeddingVendors\BuildVendorObligationFingerprint;
 use App\Actions\WeddingVendors\DeleteWeddingVendor;
 use App\Actions\WeddingVendors\DeleteWeddingVendors;
 use App\Actions\WeddingVendors\UpdateWeddingVendor;
@@ -14,6 +15,7 @@ use App\Models\BudgetCategory;
 use App\Models\Expense;
 use App\Models\RecurrenceGroup;
 use App\Models\User;
+use App\Models\VendorObligationResolution;
 use App\Models\Wedding;
 use App\Models\WeddingMember;
 use App\Models\WeddingVendor;
@@ -119,7 +121,14 @@ test('Vendor deletion serializes independent Expense and Appointment association
                 app(DeleteWeddingVendor::class)->handle($user, $vendor, ['confirmed' => true]);
             }
         } elseif ($writer === 'expense') {
-            app(CreateExpense::class)->handle($user, $budget, ['paid_amount' => '0', 'wedding_vendor_id' => $vendor->id, 'amount' => 100, 'expense_date' => '2027-01-15', 'description' => 'Concurrent invoice']);
+            app(CreateExpense::class)->handle($user, $budget, [
+                'name' => 'Concurrent invoice',
+                'paid_amount' => '0',
+                'wedding_vendor_id' => (string) $vendor->id,
+                'amount' => 100,
+                'expense_date' => '2027-01-15',
+                'description' => 'Concurrent invoice',
+            ]);
         } else {
             app(CreateAppointment::class)->handle($user, $wedding, ['wedding_vendor_id' => $vendor->id, 'title' => 'Concurrent consultation', 'location' => 'Venue', 'appointment_date' => '2027-01-15', 'start_time' => '10:00:00', 'duration' => 60]);
         }
@@ -141,6 +150,7 @@ test('Vendor deletion serializes independent Expense and Appointment association
         }
         Appointment::query()->where('wedding_id', $wedding->id)->delete();
         RecurrenceGroup::query()->where('wedding_id', $wedding->id)->delete();
+        Expense::query()->where('budget_id', $budget->id)->delete();
         $budget->delete();
         WeddingVendor::query()->where('wedding_id', $wedding->id)->delete();
         WeddingMember::query()->where('wedding_id', $wedding->id)->delete();
@@ -317,7 +327,7 @@ test('bulk deletion serializes existing Expense and Appointment updates without 
         if ($deleteWins) {
             app(DeleteWeddingVendors::class)->handle($user, $wedding, ['ids' => $vendors->map(fn (WeddingVendor $vendor): string => (string) $vendor->id)->all(), 'confirmed' => true]);
         } elseif ($writer === 'expense') {
-            app(UpdateExpense::class)->handle($user, $expense, ['wedding_vendor_id' => $vendors[0]->id]);
+            app(UpdateExpense::class)->handle($user, $expense, ['wedding_vendor_id' => (string) $vendors[0]->id]);
         } else {
             app(UpdateAppointment::class)->handle($user, $appointment, ['wedding_vendor_id' => $vendors[0]->id]);
         }
@@ -346,3 +356,337 @@ test('bulk deletion serializes existing Expense and Appointment updates without 
         DB::beginTransaction();
     }
 })->with(['expense', 'appointment'])->with(['update first' => [false], 'deletion first' => [true]]);
+
+test('independent payment writer serializes with Vendor cancellation price and target writers', function (string $scenario) {
+    DB::rollBack();
+    $user = User::factory()->create();
+    $wedding = Wedding::factory()->create();
+    WeddingMember::factory()->owner()->for($user)->for($wedding)->create();
+    $budget = Budget::factory()->for($wedding)->create();
+    $otherBudget = Budget::factory()->for($wedding)->create();
+    $vendor = WeddingVendor::factory()->for($wedding)->create([
+        'budget_category_id' => $budget->budget_category_id,
+        'budget_id' => $budget->id,
+        'agreed_price' => '100',
+        'financial_sync_state' => 'enabled',
+    ]);
+    $expense = Expense::factory()->for($budget)->create([
+        'source' => 'vendor_agreement',
+        'canonical_vendor_id' => $vendor->id,
+        'wedding_vendor_id' => $vendor->id,
+        'amount' => '100',
+        'paid_amount' => '0',
+        'payment_history_protected' => false,
+    ]);
+    $process = null;
+    try {
+        DB::beginTransaction();
+        Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
+        $process = waitingVendorWriter(match ($scenario) {
+            'cancel' => ['cancel', $user->id, $wedding->id, $vendor->id],
+            'price' => ['price', $user->id, $wedding->id, $vendor->id, '150'],
+            'move' => ['move', $user->id, $wedding->id, $vendor->id, $otherBudget->id],
+        });
+        app(UpdateExpense::class)->handle($user, $expense, ['paid_amount' => '40']);
+        DB::commit();
+        $process->wait();
+
+        expect($process->getExitCode())->toBe(0)
+            ->and($process->getOutput())->toContain('RESULT:success')
+            ->and($expense->fresh()->paid_amount)->toBe('40')
+            ->and($expense->fresh()->payment_history_protected)->toBeTrue();
+        if ($scenario === 'cancel') {
+            expect($vendor->fresh()->booking_status->value)->toBe('cancelled');
+        } elseif ($scenario === 'price') {
+            expect($vendor->fresh()->agreed_price)->toBe('150')
+                ->and($expense->fresh()->amount)->toBe('150');
+        } else {
+            expect($vendor->fresh()->budget_id)->toBe($otherBudget->id)
+                ->and($expense->fresh()->budget_id)->toBe($otherBudget->id);
+        }
+        $this->assertDatabaseCount('wedding_vendors', 1);
+        $this->assertDatabaseCount('expenses', 1);
+    } finally {
+        $process?->stop();
+        while (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+        Expense::query()->whereIn('budget_id', [$budget->id, $otherBudget->id])->delete();
+        WeddingVendor::query()->where('wedding_id', $wedding->id)->delete();
+        Budget::query()->whereIn('id', [$budget->id, $otherBudget->id])->delete();
+        VendorObligationResolution::query()->where('wedding_id_snapshot', $wedding->id)->delete();
+        BudgetCategory::query()->whereIn('id', [$budget->budget_category_id, $otherBudget->budget_category_id])->delete();
+        WeddingMember::query()->where('wedding_id', $wedding->id)->delete();
+        $wedding->forceDelete();
+        $user->delete();
+        DB::beginTransaction();
+    }
+})->with(['cancel', 'price', 'move']);
+
+test('independent payment writer serializes with Vendor deletion without losing history', function () {
+    DB::rollBack();
+    $user = User::factory()->create();
+    $wedding = Wedding::factory()->create();
+    WeddingMember::factory()->owner()->for($user)->for($wedding)->create();
+    $budget = Budget::factory()->for($wedding)->create();
+    $vendor = WeddingVendor::factory()->for($wedding)->create([
+        'budget_category_id' => $budget->budget_category_id,
+        'budget_id' => $budget->id,
+        'agreed_price' => '100',
+        'financial_sync_state' => 'enabled',
+    ]);
+    $expense = Expense::factory()->for($budget)->create([
+        'source' => 'vendor_agreement',
+        'canonical_vendor_id' => $vendor->id,
+        'wedding_vendor_id' => $vendor->id,
+        'amount' => '100',
+        'paid_amount' => '0',
+        'payment_history_protected' => false,
+    ]);
+    $process = null;
+    try {
+        DB::beginTransaction();
+        Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
+        $process = waitingVendorWriter(['delete', $user->id, $wedding->id, $vendor->id]);
+        app(UpdateExpense::class)->handle($user, $expense, ['paid_amount' => '40']);
+        DB::commit();
+        $process->wait();
+
+        expect($process->getExitCode())->toBe(0)
+            ->and($process->getOutput())->toContain('RESULT:success');
+        $this->assertModelMissing($vendor);
+        expect($expense->fresh()->source->value)->toBe('historical_vendor_agreement')
+            ->and($expense->fresh()->paid_amount)->toBe('40')
+            ->and($expense->fresh()->payment_history_protected)->toBeTrue()
+            ->and($expense->fresh()->wedding_vendor_id)->toBeNull()
+            ->and($expense->fresh()->canonical_vendor_id)->toBeNull();
+    } finally {
+        $process?->stop();
+        while (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+        Expense::query()->where('budget_id', $budget->id)->delete();
+        WeddingVendor::query()->where('wedding_id', $wedding->id)->delete();
+        $budget->delete();
+        VendorObligationResolution::query()->where('wedding_id_snapshot', $wedding->id)->delete();
+        BudgetCategory::query()->where('id', $budget->budget_category_id)->delete();
+        WeddingMember::query()->where('wedding_id', $wedding->id)->delete();
+        $wedding->forceDelete();
+        $user->delete();
+        DB::beginTransaction();
+    }
+});
+
+test('independent payment writer serializes with Expense deletion without losing history', function () {
+    DB::rollBack();
+    $user = User::factory()->create();
+    $wedding = Wedding::factory()->create();
+    WeddingMember::factory()->owner()->for($user)->for($wedding)->create();
+    $budget = Budget::factory()->for($wedding)->create();
+    $expense = Expense::factory()->for($budget)->create([
+        'source' => 'manual',
+        'canonical_vendor_id' => null,
+        'wedding_vendor_id' => null,
+        'amount' => '100',
+        'paid_amount' => '0',
+        'payment_history_protected' => false,
+    ]);
+    $process = null;
+    try {
+        DB::beginTransaction();
+        Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
+        $process = waitingVendorWriter(['expense-delete', $user->id, $wedding->id, $expense->id]);
+        app(UpdateExpense::class)->handle($user, $expense, ['paid_amount' => '10']);
+        DB::commit();
+        $process->wait();
+
+        expect($process->getExitCode())->toBe(0)
+            ->and($process->getOutput())->toContain('RESULT:validation');
+        expect($expense->fresh()->paid_amount)->toBe('10')
+            ->and($expense->fresh()->payment_history_protected)->toBeTrue();
+    } finally {
+        $process?->stop();
+        while (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+        Expense::query()->where('budget_id', $budget->id)->delete();
+        $budget->delete();
+        BudgetCategory::query()->where('id', $budget->budget_category_id)->delete();
+        WeddingMember::query()->where('wedding_id', $wedding->id)->delete();
+        $wedding->forceDelete();
+        $user->delete();
+        DB::beginTransaction();
+    }
+});
+
+test('concurrent exact termination replay performs one effective mutation and evidence write', function () {
+    DB::rollBack();
+    $user = User::factory()->create();
+    $wedding = Wedding::factory()->create();
+    WeddingMember::factory()->owner()->for($user)->for($wedding)->create();
+    $budget = Budget::factory()->for($wedding)->create();
+    $vendor = WeddingVendor::factory()->for($wedding)->create([
+        'budget_category_id' => $budget->budget_category_id,
+        'budget_id' => $budget->id,
+        'agreed_price' => '100',
+        'financial_sync_state' => 'enabled',
+    ]);
+    $expense = Expense::factory()->for($budget)->create([
+        'source' => 'vendor_agreement',
+        'canonical_vendor_id' => $vendor->id,
+        'wedding_vendor_id' => $vendor->id,
+        'amount' => '100',
+        'paid_amount' => '0',
+        'payment_history_protected' => false,
+    ]);
+    $fingerprint = app(BuildVendorObligationFingerprint::class)->handle($wedding, $user->id, $vendor, $expense);
+    $first = null;
+    $second = null;
+    try {
+        DB::beginTransaction();
+        Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
+        $first = waitingVendorWriter(['cancel-terminate', $user->id, $wedding->id, $vendor->id, $fingerprint, 'concurrent-replay']);
+        $second = waitingVendorWriter(['cancel-terminate', $user->id, $wedding->id, $vendor->id, $fingerprint, 'concurrent-replay']);
+        DB::commit();
+        $first->wait();
+        $second->wait();
+
+        expect($first->getExitCode())->toBe(0)
+            ->and($second->getExitCode())->toBe(0)
+            ->and($first->getOutput())->toContain('RESULT:success')
+            ->and($second->getOutput())->toContain('RESULT:success');
+        $this->assertDatabaseCount('vendor_obligation_resolutions', 1);
+        $this->assertDatabaseCount('expenses', 0);
+        expect($vendor->fresh()->booking_status->value)->toBe('cancelled');
+    } finally {
+        $first?->stop();
+        $second?->stop();
+        while (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+        Expense::query()->where('budget_id', $budget->id)->delete();
+        WeddingVendor::query()->where('wedding_id', $wedding->id)->delete();
+        $budget->delete();
+        VendorObligationResolution::query()->where('wedding_id_snapshot', $wedding->id)->delete();
+        BudgetCategory::query()->where('id', $budget->budget_category_id)->delete();
+        WeddingMember::query()->where('wedding_id', $wedding->id)->delete();
+        $wedding->forceDelete();
+        $user->delete();
+        DB::beginTransaction();
+    }
+});
+
+test('concurrent conflicting termination replay keeps one mutation and rejects the mismatched binding', function () {
+    DB::rollBack();
+    $user = User::factory()->create();
+    $wedding = Wedding::factory()->create();
+    WeddingMember::factory()->owner()->for($user)->for($wedding)->create();
+    $budget = Budget::factory()->for($wedding)->create();
+    $vendor = WeddingVendor::factory()->for($wedding)->create([
+        'budget_category_id' => $budget->budget_category_id,
+        'budget_id' => $budget->id,
+        'agreed_price' => '100',
+        'financial_sync_state' => 'enabled',
+    ]);
+    $expense = Expense::factory()->for($budget)->create([
+        'source' => 'vendor_agreement',
+        'canonical_vendor_id' => $vendor->id,
+        'wedding_vendor_id' => $vendor->id,
+        'amount' => '100',
+        'paid_amount' => '0',
+        'payment_history_protected' => false,
+    ]);
+    $fingerprint = app(BuildVendorObligationFingerprint::class)->handle($wedding, $user->id, $vendor, $expense);
+    $first = null;
+    $second = null;
+    try {
+        DB::beginTransaction();
+        Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
+        $first = waitingVendorWriter(['cancel-terminate', $user->id, $wedding->id, $vendor->id, $fingerprint, 'concurrent-conflict']);
+        $second = waitingVendorWriter(['cancel-terminate', $user->id, $wedding->id, $vendor->id, str_repeat('a', 64), 'concurrent-conflict']);
+        DB::commit();
+        $first->wait();
+        $second->wait();
+
+        $output = $first->getOutput().$second->getOutput();
+        expect($first->getExitCode())->toBe(0)
+            ->and($second->getExitCode())->toBe(0)
+            ->and(substr_count($output, 'RESULT:success'))->toBe(1)
+            ->and(substr_count($output, 'RESULT:validation'))->toBe(1);
+        $this->assertDatabaseCount('vendor_obligation_resolutions', 1);
+        $this->assertDatabaseCount('expenses', 0);
+        expect($vendor->fresh()->booking_status->value)->toBe('cancelled');
+    } finally {
+        $first?->stop();
+        $second?->stop();
+        while (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+        Expense::query()->where('budget_id', $budget->id)->delete();
+        WeddingVendor::query()->where('wedding_id', $wedding->id)->delete();
+        $budget->delete();
+        VendorObligationResolution::query()->where('wedding_id_snapshot', $wedding->id)->delete();
+        BudgetCategory::query()->where('id', $budget->budget_category_id)->delete();
+        WeddingMember::query()->where('wedding_id', $wedding->id)->delete();
+        $wedding->forceDelete();
+        $user->delete();
+        DB::beginTransaction();
+    }
+});
+
+test('concurrent exact Vendor termination replay deletes once and records one resolution', function () {
+    DB::rollBack();
+    $user = User::factory()->create();
+    $wedding = Wedding::factory()->create();
+    WeddingMember::factory()->owner()->for($user)->for($wedding)->create();
+    $budget = Budget::factory()->for($wedding)->create();
+    $vendor = WeddingVendor::factory()->for($wedding)->create([
+        'budget_category_id' => $budget->budget_category_id,
+        'budget_id' => $budget->id,
+        'agreed_price' => '100',
+        'financial_sync_state' => 'enabled',
+    ]);
+    $expense = Expense::factory()->for($budget)->create([
+        'source' => 'vendor_agreement',
+        'canonical_vendor_id' => $vendor->id,
+        'wedding_vendor_id' => $vendor->id,
+        'amount' => '100',
+        'paid_amount' => '0',
+        'payment_history_protected' => false,
+    ]);
+    $fingerprint = app(BuildVendorObligationFingerprint::class)->handle($wedding, $user->id, $vendor, $expense);
+    $first = null;
+    $second = null;
+    try {
+        DB::beginTransaction();
+        Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
+        $first = waitingVendorWriter(['terminate-delete', $user->id, $wedding->id, $vendor->id, $fingerprint, 'concurrent-vendor-delete']);
+        $second = waitingVendorWriter(['terminate-delete', $user->id, $wedding->id, $vendor->id, $fingerprint, 'concurrent-vendor-delete']);
+        DB::commit();
+        $first->wait();
+        $second->wait();
+
+        expect($first->getExitCode())->toBe(0)
+            ->and($second->getExitCode())->toBe(0)
+            ->and($first->getOutput())->toContain('RESULT:success')
+            ->and($second->getOutput())->toContain('RESULT:success');
+        $this->assertDatabaseCount('vendor_obligation_resolutions', 1);
+        $this->assertDatabaseCount('expenses', 0);
+        $this->assertDatabaseCount('wedding_vendors', 0);
+    } finally {
+        $first?->stop();
+        $second?->stop();
+        while (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+        Expense::query()->where('budget_id', $budget->id)->delete();
+        WeddingVendor::query()->where('wedding_id', $wedding->id)->delete();
+        $budget->delete();
+        VendorObligationResolution::query()->where('wedding_id_snapshot', $wedding->id)->delete();
+        BudgetCategory::query()->where('id', $budget->budget_category_id)->delete();
+        WeddingMember::query()->where('wedding_id', $wedding->id)->delete();
+        $wedding->forceDelete();
+        $user->delete();
+        DB::beginTransaction();
+    }
+});

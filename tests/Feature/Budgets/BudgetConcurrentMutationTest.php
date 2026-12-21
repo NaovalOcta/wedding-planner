@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
 
 test('competing financial mutations reload locked targets payment and authorization', function (string $scenario) {
+    $connection = DB::connection()->getConfig();
     DB::rollBack();
     $user = User::factory()->create();
     $wedding = Wedding::factory()->create();
@@ -31,7 +32,9 @@ test('competing financial mutations reload locked targets payment and authorizat
         $targets = $mode === 'bulk' ? [(string) $budgets[0]->id, (string) $budgets[1]->id]
             : [(string) ($mode === 'create' ? $budgets[0]->id : $expense->id)];
         $process = new Process([PHP_BINARY, base_path('tests/Fixtures/BudgetWrite.php'), $mode, (string) $user->id, (string) $wedding->id, ...$targets], base_path(), [
-            'APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql', 'DB_HOST' => '127.0.0.1', 'DB_PORT' => '3306', 'DB_DATABASE' => 'wedding_planner_testing', 'DB_URL' => '',
+            'APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql', 'DB_DATABASE' => $connection['database'], 'DB_URL' => '',
+            'DB_HOST' => $connection['host'], 'DB_PORT' => (string) $connection['port'], 'DB_SOCKET' => $connection['unix_socket'] ?? '',
+            'DB_USERNAME' => $connection['username'], 'DB_PASSWORD' => $connection['password'],
         ]);
         $output = '';
         $process->setTimeout(30)->start(function (string $type, string $chunk) use (&$output): void {
@@ -52,6 +55,9 @@ test('competing financial mutations reload locked targets payment and authorizat
         } elseif ($scenario === 'cancelled') {
             Wedding::query()->whereKey($wedding->id)->update(['status' => 'Cancelled']);
         } else {
+            // Budget deletion is guarded by any Expense reference; remove the
+            // fixture Expense first so the race exercises Budget deletion.
+            Expense::query()->whereKey($expense->id)->delete();
             app(DeleteBudgets::class)->handle($user, $wedding, [(string) $budgets[0]->id]);
         }
         DB::commit();
@@ -77,6 +83,7 @@ test('competing financial mutations reload locked targets payment and authorizat
         while (DB::transactionLevel() > 0) {
             DB::rollBack();
         }
+        Expense::query()->whereIn('budget_id', $budgets->modelKeys())->delete();
         Budget::query()->where('wedding_id', $wedding->id)->delete();
         WeddingMember::query()->where('wedding_id', $wedding->id)->delete();
         DB::table('budget_categories')->whereIn('id', $categories)->delete();

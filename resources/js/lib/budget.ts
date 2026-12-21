@@ -4,6 +4,20 @@ import type {
     ExpenseEnvelope,
 } from '../types/project/budget';
 
+export function expenseModeLabel(mode: ExpenseDTO['mode']): string {
+    switch (mode) {
+        case 'manual_linked':
+        case 'manual_unlinked':
+            return 'Manual';
+        case 'auto_active':
+            return 'Otomatis';
+        case 'auto_cancelled':
+            return 'Otomatis · Dibatalkan';
+        case 'historical':
+            return 'Historis';
+    }
+}
+
 export function resourceId(value: unknown): string {
     if (
         typeof value !== 'string' ||
@@ -117,41 +131,83 @@ export function categoryMutationTarget<
 }
 
 export type ExpenseDraft = {
+    name: string;
     vendor_name: string;
+    wedding_vendor_id: string;
     description: string;
     amount: string;
     paid_amount: string;
     expense_date: string;
+    notes: string;
 };
 export function expensePayload(
     draft: ExpenseDraft,
-    expense?: Pick<ExpenseDTO, 'wedding_vendor_id' | 'paid_amount'>,
+    expense?: ExpenseDTO,
     expectedCycle = '',
 ): Record<string, string | null> {
-    const amount = normalizeMoneyInput(draft.amount);
-    const paid = normalizeMoneyInput(draft.paid_amount);
-    if (
-        amount === null ||
-        (paid === null &&
-            !(expense?.paid_amount === null && draft.paid_amount === ''))
-    )
-        throw new Error(
-            'Isi jumlah pengeluaran dan pembayaran dengan bilangan bulat yang valid.',
-        );
-    if (paid !== null && BigInt(paid) > BigInt(amount))
-        throw new Error('Pembayaran tidak boleh melebihi jumlah pengeluaran.');
-    return {
+    const data: Record<string, string | null> = {
         expected_cycle: expectedCycle,
-        amount,
-        description: draft.description,
-        expense_date: draft.expense_date,
-        ...(!expense?.wedding_vendor_id
-            ? { vendor_name: draft.vendor_name || null }
-            : {}),
-        ...(paid !== null && (!expense || paid !== expense.paid_amount)
-            ? { paid_amount: paid }
-            : {}),
     };
+    const isManual = !expense || expense.source === 'manual';
+    const nextAmount =
+        isManual && draft.amount !== expense?.amount
+            ? normalizeMoneyInput(draft.amount)
+            : (expense?.amount ?? normalizeMoneyInput(draft.amount));
+    if (nextAmount === null)
+        throw new Error('Isi jumlah pengeluaran dengan bilangan bulat yang valid.');
+
+    if (expense?.paid_amount !== null && expense && draft.paid_amount === '')
+        throw new Error('Pembayaran yang tercatat tidak dapat dikosongkan.');
+    const paid = draft.paid_amount === '' ? null : normalizeMoneyInput(draft.paid_amount);
+    if (draft.paid_amount !== '' && paid === null)
+        throw new Error('Isi pembayaran dengan bilangan bulat yang valid.');
+    const effectivePaid =
+        draft.paid_amount === '' && expense?.paid_amount === null
+            ? null
+            : paid;
+    if (effectivePaid !== null && BigInt(effectivePaid) > BigInt(nextAmount))
+        throw new Error('Pembayaran tidak boleh melebihi jumlah pengeluaran.');
+
+    if (isManual) {
+        if (!expense || draft.name !== expense.name) data.name = draft.name;
+        if (!expense || draft.amount !== expense.amount)
+            data.amount = normalizeMoneyInput(draft.amount);
+        if (!expense || draft.expense_date !== expense.expense_date)
+            data.expense_date = draft.expense_date;
+
+        const originalVendorId = expense?.wedding_vendor_id ?? '';
+        if (!expense) {
+            if (draft.wedding_vendor_id !== '')
+                data.wedding_vendor_id = resourceId(draft.wedding_vendor_id);
+            else data.vendor_name = draft.vendor_name || null;
+        } else if (draft.wedding_vendor_id !== originalVendorId) {
+            data.wedding_vendor_id = draft.wedding_vendor_id
+                ? resourceId(draft.wedding_vendor_id)
+                : null;
+            if (draft.wedding_vendor_id === '')
+                data.vendor_name = draft.vendor_name || null;
+        } else if (
+            draft.wedding_vendor_id === '' &&
+            draft.vendor_name !== expense.vendor_name
+        ) {
+            data.vendor_name = draft.vendor_name || null;
+        }
+    }
+
+    if (
+        !expense ||
+        (draft.paid_amount !== '' &&
+            paid !== expense.paid_amount) ||
+        (draft.paid_amount === '' && expense.paid_amount !== null)
+    ) {
+        data.paid_amount = draft.paid_amount === '' ? null : paid;
+    }
+    if (!expense || draft.description !== (expense.description ?? ''))
+        data.description = draft.description || null;
+    if (!expense || draft.notes !== (expense.notes ?? ''))
+        data.notes = draft.notes || null;
+
+    return data;
 }
 
 export function acceptExpenseEnvelope(
@@ -169,12 +225,25 @@ export function acceptExpenseEnvelope(
             data.expenses.every(
                 (expense) =>
                     resourceId(expense.id) &&
+                    (expense.name === null ||
+                        typeof expense.name === 'string') &&
+                    ['manual', 'vendor_agreement', 'historical_vendor_agreement'].includes(
+                        expense.source,
+                    ) &&
+                    [
+                        'manual_linked',
+                        'manual_unlinked',
+                        'auto_active',
+                        'auto_cancelled',
+                        'historical',
+                    ].includes(expense.mode) &&
                     typeof expense.amount === 'string' &&
                     /^\d+$/.test(expense.amount) &&
                     (expense.paid_amount === null ||
                         (typeof expense.paid_amount === 'string' &&
                             /^\d+$/.test(expense.paid_amount))) &&
-                    typeof expense.description === 'string' &&
+                    (expense.description === null ||
+                        typeof expense.description === 'string') &&
                     /^\d{4}-\d{2}-\d{2}$/.test(expense.expense_date),
             ) &&
             typeof data.permissions?.create_expense === 'boolean'

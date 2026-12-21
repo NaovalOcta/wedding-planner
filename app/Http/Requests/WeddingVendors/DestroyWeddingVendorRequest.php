@@ -4,7 +4,7 @@ namespace App\Http\Requests\WeddingVendors;
 
 use App\Concerns\ExpectsPlanningCycle;
 use App\Concerns\WeddingVendorValidationRules;
-use App\Models\WeddingVendor;
+use App\Models\Wedding;
 use Illuminate\Foundation\Http\FormRequest;
 
 class DestroyWeddingVendorRequest extends FormRequest
@@ -14,14 +14,20 @@ class DestroyWeddingVendorRequest extends FormRequest
 
     public function authorize(): bool
     {
-        $vendor = $this->route('weddingVendor');
+        $wedding = $this->route('wedding');
 
-        return $vendor instanceof WeddingVendor && (bool) $this->user()?->can('delete', $vendor);
+        return $wedding instanceof Wedding && (bool) $this->user()?->can('update', $wedding);
     }
 
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return [...$this->planningCycleRules(), ...$this->vendorDeletionRules()];
+        $wedding = $this->route('wedding');
+        $vendorId = $this->route('weddingVendor');
+        $vendorExists = $wedding instanceof Wedding
+            && $vendorId !== null
+            && $wedding->weddingVendors()->whereKey($vendorId)->exists();
+
+        return [...$this->planningCycleRules(), ...$this->vendorDeletionRules(requireFingerprint: $vendorExists)];
     }
 }

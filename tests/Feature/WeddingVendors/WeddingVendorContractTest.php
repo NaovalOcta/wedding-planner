@@ -1,11 +1,13 @@
 <?php
 
+use App\Actions\WeddingVendors\BuildWeddingVendorDeletionFingerprints;
 use App\Models\Budget;
 use App\Models\BudgetCategory;
 use App\Models\User;
 use App\Models\Wedding;
 use App\Models\WeddingMember;
 use App\Models\WeddingVendor;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -34,6 +36,11 @@ test('listing exposes bounded paginator exact money shared categories defaults a
         ->where('availableCategories.1.id', (string) $custom->id)->where('availableCategories.1.permissions.delete', false)
         ->where('defaults.budget_category_id', (string) $venue->id)->where('defaults.booking_status', 'not_booked')->where('defaults.priority', 'low')
         ->where('permissions.create', true)->where('vendors.data.0.permissions.delete', true)
+        ->has('vendors.data.0.deletion_fingerprint')
+        ->where('vendors.data.0.financial_sync_state', 'pending_review')
+        ->where('vendors.data.0.budget', null)
+        ->where('vendors.data.0.obligation.eligible', false)
+        ->where('vendors.data.0.obligation.fingerprint', null)
         ->missing('vendors.data.0.payment_status')->missing('vendors.data.0.marketplace_vendor_reference')
         ->missing('vendors.data.0.wedding_id')->missing('availableCategories.0.category_scope_id'));
     $this->get(route('weddings.budgets.index', $wedding))->assertInertia(fn (Assert $page) => $page
@@ -89,6 +96,61 @@ test('Expense selector is optional bounded Wedding scoped and readable by contex
         ->assertUnprocessable()->assertJsonValidationErrors('vendor_per_page');
     $this->getJson(route('weddings.budgets.show', ['wedding' => $wedding, 'budget' => $budget, 'vendor_page' => 0]))
         ->assertUnprocessable()->assertJsonValidationErrors('vendor_page');
+});
+
+test('Vendor Budget selector is same-Wedding and ranks matching categories before pagination', function () {
+    [$user, $wedding] = vendorContractContext();
+    $preferredCategory = BudgetCategory::factory()->custom($wedding)->create(['name' => 'Preferred']);
+    $otherCategory = BudgetCategory::factory()->custom($wedding)->create(['name' => 'Other']);
+    $foreignWedding = Wedding::factory()->create();
+    $foreignCategory = BudgetCategory::factory()->custom($foreignWedding)->create();
+
+    Budget::factory()->for($wedding)->for($otherCategory)->create(['name' => 'A non-matching Budget']);
+    foreach (range(1, 17) as $index) {
+        Budget::factory()->for($wedding)->for($preferredCategory)->create([
+            'name' => 'Z matching Budget '.str_pad((string) $index, 2, '0', STR_PAD_LEFT),
+        ]);
+    }
+    $foreignBudget = Budget::factory()->for($foreignWedding)->for($foreignCategory)->create([
+        'name' => 'Foreign matching Budget',
+    ]);
+    $initial = $this->actingAs($user)->get(route('weddings.vendors.index', $wedding));
+    $initial->assertInertia(fn (Assert $page) => $page->component('wedding-vendors/index')->missing('budgetSelector'));
+
+    $response = $this->get(route('weddings.vendors.index', [
+        'wedding' => $wedding,
+        'budget_page' => 1,
+        'budget_per_page' => 15,
+        'budget_match_category_id' => (string) $preferredCategory->id,
+    ]), [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => $initial->viewData('page')['version'],
+        'X-Inertia-Partial-Component' => 'wedding-vendors/index',
+        'X-Inertia-Partial-Data' => 'budgetSelector',
+    ]);
+
+    $response->assertOk()
+        ->assertJsonCount(15, 'props.budgetSelector.data')
+        ->assertJsonPath('props.budgetSelector.meta.total', 18)
+        ->assertJsonPath('props.budgetSelector.data.0.name', 'Z matching Budget 01')
+        ->assertJsonPath('props.budgetSelector.data.14.name', 'Z matching Budget 15');
+    expect(array_column($response->json('props.budgetSelector.data'), 'id'))
+        ->not->toContain((string) $foreignBudget->id);
+
+    $this->get(route('weddings.vendors.index', [
+        'wedding' => $wedding,
+        'budget_page' => 2,
+        'budget_per_page' => 15,
+        'budget_match_category_id' => (string) $preferredCategory->id,
+    ]), [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => $initial->viewData('page')['version'],
+        'X-Inertia-Partial-Component' => 'wedding-vendors/index',
+        'X-Inertia-Partial-Data' => 'budgetSelector',
+    ])->assertOk()
+        ->assertJsonCount(3, 'props.budgetSelector.data')
+        ->assertJsonPath('props.budgetSelector.data.0.name', 'Z matching Budget 16')
+        ->assertJsonPath('props.budgetSelector.data.2.name', 'A non-matching Budget');
 });
 
 test('detail never exposes a corrupt foreign category through a same Wedding Vendor', function () {
@@ -154,7 +216,13 @@ test('update preserves a valid page and delete clamps a disappearing last page',
     $this->actingAs($user)->withHeader('X-WV-Index-Query', 'page=2')
         ->patch(route('weddings.vendors.update', [$wedding, $vendor]), ['expected_cycle' => '1', 'notes' => 'Updated'])
         ->assertRedirect(route('weddings.vendors.index', ['wedding' => $wedding, 'page' => 2]));
-    $this->delete(route('weddings.vendors.destroy', [$wedding, $vendor]), ['expected_cycle' => '1', 'confirmed' => true])
+    $vendor->refresh();
+    $fingerprint = app(BuildWeddingVendorDeletionFingerprints::class)->handle($wedding, new Collection([$vendor]))[(string) $vendor->id];
+    $this->delete(route('weddings.vendors.destroy', [$wedding, $vendor]), [
+        'expected_cycle' => '1',
+        'confirmed' => true,
+        'deletion_fingerprint' => $fingerprint,
+    ])
         ->assertRedirect(route('weddings.vendors.index', $wedding));
 
     $this->assertModelMissing($vendor);
@@ -203,9 +271,23 @@ test('supported signed identifiers round trip exactly and unsigned overflow cann
         $this->delete(route('weddings.vendors.destroy', [$maximum, $overflow]), ['expected_cycle' => '1', 'confirmed' => true])->assertNotFound();
         $this->assertDatabaseHas('wedding_vendors', ['id' => $maximum, 'notes' => null]);
         $this->get(route('weddings.vendors.index', ['wedding' => $maximum, 'q' => 'Overflow boundary']))->assertNotFound();
-        $this->deleteJson(route('weddings.vendors.bulk-destroy', $maximum), ['expected_cycle' => '1', 'ids' => [$maximum, $overflow], 'confirmed' => true])
+        $maximumFingerprint = app(BuildWeddingVendorDeletionFingerprints::class)->handle(
+            $wedding,
+            new Collection([$maximumVendor->fresh()]),
+        )[$maximum];
+        $this->deleteJson(route('weddings.vendors.bulk-destroy', $maximum), [
+            'expected_cycle' => '1',
+            'ids' => [$maximum, $overflow],
+            'deletion_fingerprints' => [$maximum => $maximumFingerprint, $overflow => str_repeat('b', 64)],
+            'confirmed' => true,
+        ])
             ->assertUnprocessable()->assertJsonValidationErrors('ids.1');
-        $this->deleteJson(route('weddings.vendors.bulk-destroy', $maximum), ['expected_cycle' => '1', 'ids' => [$maximum], 'confirmed' => true])
+        $this->deleteJson(route('weddings.vendors.bulk-destroy', $maximum), [
+            'expected_cycle' => '1',
+            'ids' => [$maximum],
+            'deletion_fingerprints' => [$maximum => $maximumFingerprint],
+            'confirmed' => true,
+        ])
             ->assertRedirect(route('weddings.vendors.index', $maximum));
         $this->assertDatabaseMissing('wedding_vendors', ['id' => $maximum]);
         $this->assertDatabaseHas('wedding_vendors', ['id' => $overflow]);

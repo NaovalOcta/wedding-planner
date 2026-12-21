@@ -19,6 +19,16 @@ trait FinancialValidationRules
     }
 
     /** @return array<string, array<int, string>> */
+    protected function obligationTerminationRules(): array
+    {
+        return [
+            'terminate_obligation' => ['sometimes', 'boolean'],
+            'obligation_fingerprint' => ['required_if_accepted:terminate_obligation', 'nullable', 'string', 'regex:/^[a-f0-9]{64}$/'],
+            'idempotency_key' => ['required_if_accepted:terminate_obligation', 'nullable', 'string', 'max:128', 'regex:/^[A-Za-z0-9._:-]+$/'],
+        ];
+    }
+
+    /** @return array<string, array<int, string>> */
     protected function financialAuthorityRules(): array
     {
         return array_fill_keys(['wedding_id', 'user_id', 'owner_id', 'member_id', 'role', 'currency',

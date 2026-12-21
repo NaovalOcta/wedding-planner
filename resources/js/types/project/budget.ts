@@ -73,14 +73,63 @@ export type BudgetDTO = BudgetFinancials & {
 };
 export type ExpenseDTO = {
     id: string;
+    name: string | null;
+    source: 'manual' | 'vendor_agreement' | 'historical_vendor_agreement';
+    mode:
+        | 'manual_linked'
+        | 'manual_unlinked'
+        | 'auto_active'
+        | 'auto_cancelled'
+        | 'historical';
     vendor_name: string | null;
     wedding_vendor_id: string | null;
-    description: string;
+    vendor: {
+        id: string;
+        vendor_name: string;
+        budget_category: { id: string; name: string };
+        booking_status: 'not_booked' | 'booked' | 'cancelled';
+        priority: 'low' | 'medium' | 'high' | 'urgent';
+    } | null;
+    description: string | null;
     amount: string;
     paid_amount: string | null;
     expense_date: string;
     notes: string | null;
     permissions: BudgetPermissions;
+    obligation: {
+        eligible: boolean;
+        fingerprint: string | null;
+        paid_amount: string | null;
+    };
+    capabilities: {
+        name: boolean;
+        vendor: boolean;
+        payee: boolean;
+        amount: boolean;
+        expense_date: boolean;
+        paid_amount: boolean;
+        description: boolean;
+        notes: boolean;
+        delete: boolean;
+    };
+};
+export type VendorSelectorPage = {
+    data: {
+        id: string;
+        vendor_name: string;
+        budget_category: { id: string; name: string };
+        booking_status: 'not_booked' | 'booked' | 'cancelled';
+        priority: 'low' | 'medium' | 'high' | 'urgent';
+    }[];
+    links: { url: string | null; label: string; active: boolean }[];
+    meta: {
+        current_page: number;
+        last_page: number;
+        per_page: number;
+        total: number;
+        from: number | null;
+        to: number | null;
+    };
 };
 export type ExpenseEnvelope = {
     weddingId: string;
@@ -102,4 +151,5 @@ export type BudgetPageProps = {
     activeBudgetId: string | null;
     budget: BudgetDTO | null;
     expenses: ExpenseDTO[];
+    vendorSelector?: VendorSelectorPage;
 };

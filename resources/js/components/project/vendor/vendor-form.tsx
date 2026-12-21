@@ -1,11 +1,11 @@
 import { withStringRouteIds } from '@/lib/wayfinder-route-ids';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import CategoryControl from '@/components/project/budget/category-control';
-import { categoryMutationTarget } from '@/lib/budget';
+import { categoryMutationTarget, normalizeMoneyInput } from '@/lib/budget';
 import {
     update as renameCategory,
     destroy as destroyCategory,
@@ -18,6 +18,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import {
+    index as vendorIndex,
     store,
     update,
 } from '@/actions/App/Http/Controllers/WeddingVendorController';
@@ -25,6 +26,7 @@ import type { DrawerControls } from '@/hooks/use-drawer-form';
 import type {
     WeddingVendorDTO,
     WeddingVendorIndexProps,
+    VendorBudgetSelector,
 } from '@/types/project/vendor';
 import { usePlanningCycleVersion } from '@/lib/planning-cycle';
 import {
@@ -51,6 +53,7 @@ export default function VendorForm({
         permissions,
         vendors,
         filters,
+        budgetSelector,
     } = page.props;
     const expectedCycle = usePlanningCycleVersion();
     const [wedding] = useState(weddingId);
@@ -61,13 +64,15 @@ export default function VendorForm({
         custom_category_name: '',
         booking_status: vendor?.booking_status ?? defaults.booking_status,
         priority: vendor?.priority ?? defaults.priority,
-        agreed_price: vendor?.agreed_price ?? '',
+        agreed_price: vendor?.agreed_price ?? '0',
+        budget_id: vendor?.budget_id ?? '',
         contact_person: vendor?.contact_person ?? '',
         phone_number: vendor?.phone_number ?? '',
         email: vendor?.email ?? '',
         notes: vendor?.notes ?? '',
     }));
     const [draft, setDraft] = useState(initial);
+    const [terminateObligation, setTerminateObligation] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [pending, setPending] = useState(false);
     const [ambiguous, setAmbiguous] = useState(false);
@@ -77,20 +82,44 @@ export default function VendorForm({
     const [editTarget, setEditTarget] = useState<string | null>(null);
     const [categoryError, setCategoryError] = useState('');
     const [categoryAmbiguous, setCategoryAmbiguous] = useState(false);
+    const [budgetSearch, setBudgetSearch] = useState(filters.budget_q ?? '');
+    const [budgetLoading, setBudgetLoading] = useState(false);
+    const [budgetError, setBudgetError] = useState('');
+    const budgetGeneration = useRef(0);
+    const [selectedBudget, setSelectedBudget] = useState<VendorBudgetSelector['data'][number] | null>(
+        vendor?.budget ?? null,
+    );
     const currentWedding = useRef(weddingId);
     currentWedding.current = weddingId;
+    const currentFilters = useRef(filters);
+    currentFilters.current = filters;
     const pendingRef = useRef(false);
     const cancel = useRef<(() => void) | null>(null);
+    const budgetCancel = useRef<(() => void) | null>(null);
     const dirty =
         JSON.stringify(draft) !== JSON.stringify(initial) ||
         categoryName !== '' ||
-        editTarget !== null;
+        editTarget !== null ||
+        terminateObligation;
     const editable =
         wedding === weddingId &&
         (vendor
             ? vendors.data.find((row) => row.id === vendor.id)?.permissions
                   .update
             : permissions.create);
+    const agreementEditable =
+        (vendor ? vendor.can_edit_agreement : permissions.create) &&
+        draft.booking_status !== 'cancelled';
+    const normalizedPrice = normalizeMoneyInput(draft.agreed_price);
+    const requiresBudget =
+        normalizedPrice !== null && BigInt(normalizedPrice) > 0n;
+    const budgetOptions = [...(budgetSelector?.data ?? [])];
+    if (
+        selectedBudget &&
+        !budgetOptions.some((budget) => budget.id === selectedBudget.id)
+    ) {
+        budgetOptions.unshift(selectedBudget);
+    }
     const live = useRef({ dirty, pending });
     live.current = { dirty, pending };
     useEffect(() => setGuard({ dirty, pending }), [dirty, pending, setGuard]);
@@ -110,6 +139,108 @@ export default function VendorForm({
         setDraft((current) => ({ ...current, [key]: value }));
     const categoryCurrent = () =>
         isCurrent() && currentWedding.current === wedding;
+    const loadBudgetSelector = useCallback(
+        (search: string, pageNumber: number, categoryId: string) => {
+            if (!isCurrent() || currentWedding.current !== wedding) return;
+
+            budgetCancel.current?.();
+            const requestNumber = budgetGeneration.current + 1;
+            budgetGeneration.current = requestNumber;
+            const query: Record<string, string> = Object.fromEntries(
+                new URLSearchParams(vendorQuery(currentFilters.current)),
+            );
+            query.budget_q = search;
+            query.budget_page = String(pageNumber);
+            query.budget_per_page = '15';
+            if (categoryId && categoryId !== '__draft__') {
+                query.budget_match_category_id = categoryId;
+            } else {
+                delete query.budget_match_category_id;
+            }
+
+            setBudgetLoading(true);
+            setBudgetError('');
+            router.visit(
+                withStringRouteIds(vendorIndex.url)({ wedding }, { query }),
+                {
+                    only: ['budgetSelector'],
+                    preserveState: true,
+                    preserveScroll: true,
+                    replace: true,
+                    onCancelToken: (token) => {
+                        if (
+                            requestNumber === budgetGeneration.current &&
+                            currentWedding.current === wedding
+                        ) {
+                            budgetCancel.current = () => token.cancel();
+                        } else {
+                            token.cancel();
+                        }
+                    },
+                    onError: (next) => {
+                        if (
+                            isCurrent() &&
+                            currentWedding.current === wedding &&
+                            requestNumber === budgetGeneration.current
+                        ) {
+                            setBudgetError(
+                                Object.values(next).join(' ') ||
+                                    'Daftar Budget tidak dapat dimuat.',
+                            );
+                        }
+                    },
+                    onHttpException: () => {
+                        if (
+                            isCurrent() &&
+                            currentWedding.current === wedding &&
+                            requestNumber === budgetGeneration.current
+                        ) {
+                            setBudgetError(
+                                'Daftar Budget tidak dapat dimuat. Coba muat ulang.',
+                            );
+                        }
+
+                        return false;
+                    },
+                    onNetworkError: () => {
+                        if (
+                            isCurrent() &&
+                            currentWedding.current === wedding &&
+                            requestNumber === budgetGeneration.current
+                        ) {
+                            setBudgetError(
+                                'Koneksi bermasalah saat memuat Budget.',
+                            );
+                        }
+
+                        return false;
+                    },
+                    onFinish: () => {
+                        if (requestNumber === budgetGeneration.current) {
+                            budgetCancel.current = null;
+                        }
+                        if (
+                            isCurrent() &&
+                            currentWedding.current === wedding &&
+                            requestNumber === budgetGeneration.current
+                        ) {
+                            setBudgetLoading(false);
+                        }
+                    },
+                },
+            );
+        },
+        [isCurrent, wedding],
+    );
+    useEffect(() => {
+        loadBudgetSelector(
+            filters.budget_q ?? '',
+            filters.budget_page ?? 1,
+            initial.category,
+        );
+
+        return () => budgetCancel.current?.();
+    }, [filters.budget_page, filters.budget_q, initial.category, loadBudgetSelector]);
     useEffect(() => {
         if (
             draft.category &&
@@ -249,6 +380,12 @@ export default function VendorForm({
             setErrors({ budget_category_id: 'Pilih kategori.' });
             return;
         }
+        if (requiresBudget && !draft.budget_id) {
+            setErrors({
+                budget_id: 'Pilih Budget dalam Wedding ini untuk harga positif.',
+            });
+            return;
+        }
         pendingRef.current = true;
         setPending(true);
         setErrors({});
@@ -258,7 +395,24 @@ export default function VendorForm({
                 : withStringRouteIds(store.url)({ wedding }),
             {
                 method: vendor ? 'patch' : 'post',
-                data: vendorPayload(draft, vendor ? initial : undefined, expectedCycle),
+                data: {
+                    ...vendorPayload(
+                        draft,
+                        vendor ? initial : undefined,
+                        expectedCycle,
+                    ),
+                    ...(vendor &&
+                    terminateObligation &&
+                    vendor.obligation.eligible &&
+                    typeof vendor.obligation.fingerprint === 'string'
+                        ? {
+                              terminate_obligation: true,
+                              obligation_fingerprint:
+                                  vendor.obligation.fingerprint,
+                              idempotency_key: crypto.randomUUID(),
+                          }
+                        : {}),
+                },
                 headers: { 'X-WV-Index-Query': vendorQuery(filters) },
                 replace: true,
                 preserveState: true,
@@ -322,7 +476,10 @@ export default function VendorForm({
                         id="vendor_category"
                         categories={categories}
                         value={draft.category}
-                        onSelect={(value) => change('category', value)}
+                        onSelect={(value) => {
+                            change('category', value);
+                            loadBudgetSelector(budgetSearch, 1, value);
+                        }}
                         canCreate={permissions.create_custom_category}
                         disabled={pending || !editable || ambiguous}
                         newCategory={categoryName}
@@ -400,7 +557,17 @@ export default function VendorForm({
                         <Select
                             value={draft[key]}
                             onValueChange={(value) => {
-                                if (value) change(key, value);
+                                if (!value) return;
+                                if (key === 'booking_status' && value === 'cancelled') {
+                                    setDraft((current) => ({
+                                        ...current,
+                                        booking_status: value,
+                                        agreed_price: vendor ? initial.agreed_price : '0',
+                                        budget_id: vendor ? initial.budget_id : '',
+                                    }));
+                                    return;
+                                }
+                                change(key, value);
                             }}
                         >
                             <SelectTrigger
@@ -432,10 +599,117 @@ export default function VendorForm({
                         name="agreed_price"
                         inputMode="numeric"
                         value={draft.agreed_price}
+                        readOnly={!agreementEditable}
                         onChange={(e) => change('agreed_price', e.target.value)}
                         placeholder="Masukkan harga kesepakatan"
                     />
+                    {vendor?.financial_sync_reason && (
+                        <p className="mt-1 text-sm text-muted-foreground" role="status">
+                            {vendor.financial_sync_reason}
+                        </p>
+                    )}
                     {fieldError('agreed_price')}
+                </div>
+                <div className="space-y-2">
+                    <label
+                        htmlFor="budget_search"
+                        className="mb-1 block text-sm font-medium"
+                    >
+                        Budget {requiresBudget ? <span className="text-red-500">*</span> : '(opsional)'}
+                    </label>
+                    <div className="flex gap-2">
+                        <Input
+                            id="budget_search"
+                            value={budgetSearch}
+                            disabled={!agreementEditable || pending}
+                            onChange={(event) => setBudgetSearch(event.target.value)}
+                            onKeyDown={(event) => {
+                                if (event.key === 'Enter') {
+                                    event.preventDefault();
+                                    loadBudgetSelector(budgetSearch, 1, draft.category);
+                                }
+                            }}
+                            placeholder="Cari Budget dalam Wedding ini"
+                        />
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={!agreementEditable || pending || budgetLoading}
+                            onClick={() => loadBudgetSelector(budgetSearch, 1, draft.category)}
+                        >
+                            Cari
+                        </Button>
+                    </div>
+                        <Select
+                            value={draft.budget_id || '__none__'}
+                            onValueChange={(value) => {
+                                if (value === '__none__') {
+                                    if (requiresBudget) {
+                                        setErrors((current) => ({
+                                            ...current,
+                                            budget_id:
+                                                'Harga positif memerlukan Budget dalam Wedding ini.',
+                                        }));
+                                        return;
+                                    }
+                                    change('budget_id', '');
+                                    setSelectedBudget(null);
+                                    return;
+                                }
+                            const selected = budgetOptions.find((budget) => budget.id === value);
+                            if (selected) {
+                                change('budget_id', selected.id);
+                                setSelectedBudget(selected);
+                            }
+                        }}
+                        disabled={!agreementEditable || pending || budgetLoading}
+                    >
+                        <SelectTrigger id="budget_id" className="w-full">
+                            <SelectValue placeholder="Pilih Budget" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="__none__">Tanpa Budget</SelectItem>
+                            {budgetOptions.map((budget) => (
+                                <SelectItem key={budget.id} value={budget.id}>
+                                    {budget.name} · {budget.budget_category_name}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                        Semua Budget dalam Wedding tersedia; kategori yang cocok ditampilkan lebih dahulu.
+                    </p>
+                    {budgetLoading && <p role="status">Memuat Budget…</p>}
+                    {budgetError && <p role="alert" className="text-sm text-red-500">{budgetError}</p>}
+                    {fieldError('budget_id')}
+                    {budgetSelector && budgetSelector.meta.total > 0 && (
+                        <div className="flex items-center justify-between text-sm">
+                            <span>
+                                Halaman {budgetSelector.meta.current_page} dari {budgetSelector.meta.last_page}
+                            </span>
+                            <div className="flex gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={budgetLoading || budgetSelector.meta.current_page <= 1}
+                                    onClick={() => loadBudgetSelector(budgetSearch, budgetSelector.meta.current_page - 1, draft.category)}
+                                >
+                                    Sebelumnya
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={budgetLoading || budgetSelector.meta.current_page >= budgetSelector.meta.last_page}
+                                    onClick={() => loadBudgetSelector(budgetSearch, budgetSelector.meta.current_page + 1, draft.category)}
+                                >
+                                    Berikutnya
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+                    {!budgetLoading && budgetSelector?.meta.total === 0 && (
+                        <p className="text-sm text-muted-foreground">Belum ada Budget dalam Wedding ini.</p>
+                    )}
                 </div>
                 <div>
                     <label
@@ -454,6 +728,23 @@ export default function VendorForm({
                     />
                     {fieldError('notes')}
                 </div>
+                {vendor?.obligation.eligible &&
+                    draft.booking_status === 'cancelled' && (
+                    <label className="flex items-start gap-2 rounded-md border p-3 text-sm">
+                        <input
+                            type="checkbox"
+                            checked={terminateObligation}
+                            onChange={(event) =>
+                                setTerminateObligation(event.target.checked)
+                            }
+                        />
+                        <span>
+                            Selesaikan kewajiban ini dengan bukti durable
+                            (hanya bila sudah berakhir dan dibayar 0). Bila
+                            tidak dicentang, kewajiban tetap dipertahankan.
+                        </span>
+                    </label>
+                )}
             </fieldset>
             {Object.entries(errors)
                 .filter(

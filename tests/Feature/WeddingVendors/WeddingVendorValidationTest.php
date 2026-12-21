@@ -2,6 +2,7 @@
 
 use App\Actions\WeddingVendors\CreateWeddingVendor;
 use App\Actions\WeddingVendors\UpdateWeddingVendor;
+use App\Models\Budget;
 use App\Models\BudgetCategory;
 use App\Models\User;
 use App\Models\Wedding;
@@ -50,7 +51,9 @@ test('Request and Action reject invalid Vendor values without persistence or num
 
 test('agreed price accepts exact nullable integer boundaries in Request and Action and exact DTO', function (mixed $price, ?string $stored) {
     [$user, $wedding, $category] = vendorValidationContext();
-    $data = ['expected_cycle' => '1', 'vendor_name' => 'Vendor', 'budget_category_id' => $category->id, 'agreed_price' => $price];
+    $budget = Budget::factory()->for($wedding)->create();
+    $data = ['expected_cycle' => '1', 'vendor_name' => 'Vendor', 'budget_category_id' => $category->id,
+        'budget_id' => (string) $budget->id, 'agreed_price' => $price];
     $vendor = app(CreateWeddingVendor::class)->handle($user, $wedding, $data);
     expect($vendor->agreed_price)->toBe($stored);
     $this->actingAs($user)->json('POST', route('weddings.vendors.store', $wedding), $data, [], JSON_PRESERVE_ZERO_FRACTION)->assertRedirect();
@@ -64,7 +67,7 @@ test('every booking transition permits null optional fields without payment or f
     [$user, $wedding] = vendorValidationContext();
     $vendor = WeddingVendor::factory()->for($wedding)->create(['booking_status' => $from, 'payment_status' => 'legacy']);
     $updated = app(UpdateWeddingVendor::class)->handle($user, $vendor, ['booking_status' => $to,
-        'agreed_price' => null, 'contact_person' => null, 'phone_number' => null, 'email' => null, 'notes' => null]);
+        'contact_person' => null, 'phone_number' => null, 'email' => null, 'notes' => null]);
     expect($updated->booking_status->value)->toBe($to);
     expect($updated->agreed_price)->toBeNull();
     expect($updated->payment_status)->toBe('legacy');

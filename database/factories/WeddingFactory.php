@@ -35,4 +35,17 @@ class WeddingFactory extends Factory
             'city' => fake()->city(),
         ];
     }
+
+    /**
+     * The planning cycle is not mass assignable, so mirror its database
+     * default on the in-memory model used by fingerprints and cycle guards.
+     */
+    public function configure(): static
+    {
+        return $this->afterMaking(function (Wedding $wedding): void {
+            if ($wedding->getRawOriginal('planning_cycle_version') === null) {
+                $wedding->forceFill(['planning_cycle_version' => '1']);
+            }
+        });
+    }
 }

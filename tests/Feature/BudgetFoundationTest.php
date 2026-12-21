@@ -65,15 +65,18 @@ test('database uniqueness separates case and Wedding namespaces including global
     expect(fn () => $wedding->forceDelete())->toThrow(QueryException::class);
 });
 
-test('direct category deletion is restricted while Budget deletion cascades expenses', function () {
+test('direct category deletion and Budget deletion are restricted while Expenses exist', function () {
     $budget = Budget::factory()->create();
     $expense = Expense::factory()->for($budget)->create();
     $category = $budget->budgetCategory;
 
     expect(fn () => $category->delete())->toThrow(QueryException::class);
-    $budget->delete();
+    expect(fn () => $budget->delete())->toThrow(QueryException::class);
+    $this->assertModelExists($expense);
+    $this->assertModelExists($category);
 
-    $this->assertModelMissing($expense);
+    $expense->delete();
+    $budget->delete();
     $this->assertModelExists($category);
 });
 
@@ -166,12 +169,14 @@ test('category rollback refuses to erase persisted custom ownership', function (
 
 test('Expense cascade forward upgrade preserves existing vendor money and inactive payment data', function () {
     $migration = require database_path('migrations/2026_10_04_075021_cascade_expenses_on_budget_deletion.php');
+    $enforcement = require database_path('migrations/2026_12_19_060245_enforce_budget_vendor_financial_integrity.php');
     DB::rollBack();
     $budget = null;
     $category = null;
     $wedding = null;
 
     try {
+        $enforcement->down();
         $migration->down();
         $budget = Budget::factory()->create();
         $category = $budget->budgetCategory;
@@ -193,6 +198,7 @@ test('Expense cascade forward upgrade preserves existing vendor money and inacti
         $this->assertModelExists($category);
     } finally {
         $migration->up();
+        $enforcement->up();
         if ($budget !== null) {
             DB::table('budgets')->where('id', $budget->id)->delete();
         }

@@ -5,6 +5,7 @@ namespace App\Concerns;
 use App\Actions\Tasks\ParseChecklistTaskIdentifier;
 use App\Enums\WeddingVendorBookingStatus;
 use App\Enums\WeddingVendorPriority;
+use App\Models\Budget;
 use App\Models\Wedding;
 use Closure;
 use Illuminate\Database\Query\Builder;
@@ -24,6 +25,24 @@ trait WeddingVendorValidationRules
                 Rule::exists('budget_categories', 'id')->where(fn (Builder $query) => $query
                     ->where(fn (Builder $scope) => $scope->whereNull('wedding_id')->orWhere('wedding_id', $wedding->id)))],
             'custom_category_name' => ['sometimes', ...$this->categoryNameRules(), 'missing_with:budget_category_id'],
+            'budget_id' => ['sometimes', 'nullable', 'string',
+                function (string $attribute, mixed $value, Closure $fail) use ($wedding): void {
+                    if ($value === null) {
+                        return;
+                    }
+
+                    try {
+                        (new ParseChecklistTaskIdentifier)->handle($value);
+                    } catch (\InvalidArgumentException) {
+                        $fail(__('The selected Budget is unavailable for this Wedding.'));
+
+                        return;
+                    }
+
+                    if (! Budget::query()->where('wedding_id', $wedding->id)->whereKey($value)->exists()) {
+                        $fail(__('The selected Budget is unavailable for this Wedding.'));
+                    }
+                }],
             'booking_status' => ['sometimes', 'required', Rule::enum(WeddingVendorBookingStatus::class)],
             'priority' => ['sometimes', 'required', Rule::enum(WeddingVendorPriority::class)],
             'contact_person' => ['sometimes', 'nullable', 'string', 'max:255'],
@@ -31,25 +50,32 @@ trait WeddingVendorValidationRules
             'email' => ['sometimes', 'nullable', 'email', 'max:255'],
             'agreed_price' => ['sometimes', 'nullable', ...array_slice($this->moneyRules(), 1)],
             'notes' => ['sometimes', 'nullable', 'string', 'max:10000'],
-            ...$this->financialAuthorityRules(),
+            ...array_diff_key($this->financialAuthorityRules(), ['budget_id' => true]),
+            ...array_fill_keys(['financial_sync_state', 'canonical_vendor_id', 'source', 'payment_history_protected'], ['missing']),
             ...array_fill_keys(['vendor_category', 'marketplace_vendor_reference', 'deadline', 'wedding_vendor_id',
                 'id', 'created_at', 'updated_at'], ['missing']),
+            ...$this->obligationTerminationRules(),
         ];
     }
 
     /** @return array<string, mixed> */
-    protected function vendorDeletionRules(): array
+    protected function vendorDeletionRules(bool $requireFingerprint = false): array
     {
-        return ['confirmed' => ['required', 'boolean', 'accepted'], ...$this->financialAuthorityRules()];
+        return [
+            'confirmed' => ['required', 'boolean', 'accepted'],
+            'deletion_fingerprint' => [$requireFingerprint ? 'required' : 'sometimes', 'string', 'regex:/^[a-f0-9]{64}$/'],
+            ...$this->obligationTerminationRules(),
+            ...$this->financialAuthorityRules(),
+        ];
     }
 
     /**
      * @param  array<string, mixed>  $input
      * @return array<string, mixed>
      */
-    protected function vendorBulkDeletionRules(array $input): array
+    protected function vendorBulkDeletionRules(array $input, bool $requireFingerprints = false): array
     {
-        return [
+        $rules = [
             'ids' => ['required', 'array', 'list', 'min:1', 'max:50'],
             'ids.*' => ['bail', 'required', 'string', 'distinct:strict', function (string $attribute, mixed $value, Closure $fail): void {
                 try {
@@ -63,8 +89,11 @@ trait WeddingVendorValidationRules
                     $fail(__('Explicit confirmation is required.'));
                 }
             }],
-            ...array_fill_keys(array_diff(array_keys($input), ['ids', 'confirmed', 'expected_cycle']), ['missing']),
+            'deletion_fingerprints' => [$requireFingerprints ? 'required' : 'sometimes', 'array', 'min:1', 'max:50'],
+            'deletion_fingerprints.*' => ['required', 'string', 'regex:/^[a-f0-9]{64}$/'],
         ];
+
+        return [...$rules, ...array_fill_keys(array_diff(array_keys($input), [...array_keys($rules), 'expected_cycle']), ['missing'])];
     }
 
     /** @param array<string, mixed> $data

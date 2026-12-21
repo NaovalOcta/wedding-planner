@@ -11,7 +11,7 @@ import { useDrawerForm } from '@/hooks/use-drawer-form';
 import { useRef, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import { destroy } from '@/actions/App/Http/Controllers/ExpenseController';
-import { displayDate, formatMoney } from '@/lib/budget';
+import { displayDate, expenseModeLabel, formatMoney } from '@/lib/budget';
 import { usePlanningCycleVersion } from '@/lib/planning-cycle';
 import type { ExpenseEntry } from '@/hooks/use-budget-expenses';
 
@@ -51,7 +51,21 @@ export default function DropdownExpense({
             !budget.permissions.update
         )
             return;
-        if (
+        let termination: Record<string, string | boolean> = {};
+        if (expense.obligation.eligible) {
+            if (typeof expense.obligation.fingerprint !== 'string') return;
+            if (
+                !window.confirm(
+                    'Kewajiban historis ini tercatat belum dibayar (0). OK: selesaikan kewajiban dengan bukti durable lalu hapus. Batal: pertahankan riwayat.',
+                )
+            )
+                return;
+            termination = {
+                terminate_obligation: true,
+                obligation_fingerprint: expense.obligation.fingerprint,
+                idempotency_key: crypto.randomUUID(),
+            };
+        } else if (
             !window.confirm(
                 'Hapus pengeluaran ini? Budget tetap dipertahankan.',
             )
@@ -69,7 +83,7 @@ export default function DropdownExpense({
             {
                 preserveState: true,
                 preserveScroll: true,
-                data: { expected_cycle: expectedCycle },
+                data: { expected_cycle: expectedCycle, ...termination },
                 onError: (errors) => setError(Object.values(errors).join(' ')),
                 onFinish: () => {
                     deleting.current = false;
@@ -87,7 +101,10 @@ export default function DropdownExpense({
             guarded: true,
             scopeKey: weddingId,
             render: (controls) => (
-                <ExpensesForm {...controls} budget={budget} />
+                <ExpensesForm
+                    {...controls}
+                    budget={budget}
+                />
             ),
         });
     };
@@ -99,13 +116,17 @@ export default function DropdownExpense({
         )
             return;
         open({
-            title: expense.vendor_name ?? expense.description,
+            title: expense.name ?? expense.vendor_name ?? expense.description ?? 'Expense',
             description:
                 'Silahkan lengkapi data dibawah untuk mengedit pengeluaran',
             guarded: true,
             scopeKey: weddingId,
             render: (controls) => (
-                <ExpensesForm {...controls} budget={budget} expense={expense} />
+                <ExpensesForm
+                    {...controls}
+                    budget={budget}
+                    expense={expense}
+                />
             ),
         });
     };
@@ -207,7 +228,13 @@ export default function DropdownExpense({
                                 <thead className="border-border bg-muted/50 text-muted-foreground border-b font-semibold uppercase">
                                     <tr className="divide-border divide-x">
                                         <th className="px-4 py-3">
-                                            Vendor Name
+                                            Expense Name
+                                        </th>
+                                        <th className="px-4 py-3">
+                                            Mode
+                                        </th>
+                                        <th className="px-4 py-3">
+                                            Vendor / Payee
                                         </th>
                                         <th className="px-4 py-3">
                                             Description
@@ -217,6 +244,9 @@ export default function DropdownExpense({
                                         </th>
                                         <th className="px-4 py-3">
                                             Expense Date
+                                        </th>
+                                        <th className="px-4 py-3">
+                                            Paid Amount
                                         </th>
                                         <th className="w-28 px-4 py-3 text-center">
                                             Action
@@ -232,10 +262,18 @@ export default function DropdownExpense({
                                                 className="divide-border hover:bg-muted/30 divide-x transition-colors"
                                             >
                                                 <td className="text-foreground px-4 py-3 font-medium">
-                                                    {item.vendor_name}
+                                                    {item.name ?? 'Nama belum diklasifikasikan'}
                                                 </td>
                                                 <td className="text-muted-foreground px-4 py-3">
-                                                    {item.description}
+                                                    {expenseModeLabel(
+                                                        item.mode,
+                                                    )}
+                                                </td>
+                                                <td className="text-foreground px-4 py-3 font-medium">
+                                                    {item.vendor_name ?? '—'}
+                                                </td>
+                                                <td className="text-muted-foreground px-4 py-3">
+                                                    {item.description ?? '—'}
                                                 </td>
                                                 <td className="px-4 py-3 font-semibold text-emerald-600 dark:text-emerald-400">
                                                     {formatMoney(item.amount)}
@@ -244,6 +282,9 @@ export default function DropdownExpense({
                                                     {displayDate(
                                                         item.expense_date,
                                                     )}
+                                                </td>
+                                                <td className="text-muted-foreground px-4 py-3">
+                                                    {formatMoney(item.paid_amount)}
                                                 </td>
                                                 <td className="px-4 py-3 text-center">
                                                     {/* Action Button */}
@@ -299,7 +340,7 @@ export default function DropdownExpense({
                                     ) : (
                                         <tr>
                                             <td
-                                                colSpan={5}
+                                                colSpan={8}
                                                 className="text-muted-foreground px-4 py-6 text-center"
                                             >
                                                 {entry?.status === 'success'

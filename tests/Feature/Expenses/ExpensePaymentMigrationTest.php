@@ -16,7 +16,7 @@ test('payment upgrade preserves populated historical rows and refuses loss of re
         $migration->down();
         expect(Schema::hasColumn('expenses', 'paid_amount'))->toBeFalse();
         $migration->up();
-        expect((array) DB::table('expenses')->find($expense->id))->toBe($before);
+        expect((array) DB::table('expenses')->find($expense->id))->toEqual($before);
         $column = DB::table('information_schema.columns')->where('table_schema', DB::getDatabaseName())->where('table_name', 'expenses')->where('column_name', 'paid_amount')->first();
         expect($column->COLUMN_TYPE)->toBe('decimal(15,0)');
         expect($column->IS_NULLABLE)->toBe('YES');

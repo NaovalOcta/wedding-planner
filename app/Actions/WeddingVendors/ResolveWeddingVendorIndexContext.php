@@ -15,7 +15,20 @@ class ResolveWeddingVendorIndexContext
 {
     use WeddingVendorQueryRules;
 
-    private const KEYS = ['q', 'budget_category_id', 'booking_status', 'priority', 'sort', 'direction', 'page', 'per_page'];
+    private const KEYS = [
+        'q',
+        'budget_category_id',
+        'booking_status',
+        'priority',
+        'sort',
+        'direction',
+        'page',
+        'per_page',
+        'budget_q',
+        'budget_page',
+        'budget_per_page',
+        'budget_match_category_id',
+    ];
 
     public function __construct(private ListWeddingVendors $list) {}
 
@@ -82,6 +95,13 @@ class ResolveWeddingVendorIndexContext
                 $input['budget_category_id'] = (string) (new ParseChecklistTaskIdentifier)->handle($input['budget_category_id']);
             } catch (\InvalidArgumentException) {
                 unset($input['budget_category_id']);
+            }
+        }
+        if (isset($input['budget_match_category_id'])) {
+            try {
+                $input['budget_match_category_id'] = (string) (new ParseChecklistTaskIdentifier)->handle($input['budget_match_category_id']);
+            } catch (\InvalidArgumentException) {
+                unset($input['budget_match_category_id']);
             }
         }
         $validator = Validator::make($input, $this->vendorQueryRules($wedding, $input));

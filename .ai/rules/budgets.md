@@ -7,7 +7,9 @@ paths:
 
 ## Exact IDR totals include every Expense
 
-Budget is an individual Wedding budget item. Serialize all money, including aggregates and negative remaining, as exact integer strings; do not use floating-point arithmetic. Wedding summary must count each Budget estimate once, independently of its Expense rows, and include all Expense amounts regardless of nullable or legacy payment_status. Over-budget expenses are allowed; payment lifecycle, per-category summaries, search/filter/sort, and multi-currency remain deferred.
+Budget is an individual Wedding budget item. Serialize all money, including aggregates and negative remaining, as exact integer strings; do not use floating-point arithmetic. Wedding summary must count each Budget estimate once, independently of its Expense rows, and include all Expense amounts regardless of nullable or legacy payment_status. Over-budget expenses are allowed; per-category summaries, search/filter/sort, and multi-currency remain deferred.
+
+Payment history is protected monotonically: NULL is unclassified and treated as protected, TRUE never returns to FALSE, and only a known-zero unprotected Manual Expense may be deleted. Automatic Vendor Expenses are canonical for their Vendor and cannot be deleted directly; Historical obligations require a fresh full-termination confirmation with durable evidence. Budget deletion is refused for any Expense or Vendor reference, including zero price and Cancelled Vendors. The `wedding_planner_testing` schema shares the development server and volume and is not a disposable scratch target.
 
 ## Preserve omitted Budget fields from locked current state
 

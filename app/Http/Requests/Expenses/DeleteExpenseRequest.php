@@ -3,20 +3,22 @@
 namespace App\Http\Requests\Expenses;
 
 use App\Concerns\ExpectsPlanningCycle;
+use App\Concerns\FinancialValidationRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 class DeleteExpenseRequest extends FormRequest
 {
     use ExpectsPlanningCycle;
+    use FinancialValidationRules;
 
     public function authorize(): bool
     {
         return $this->user() !== null;
     }
 
-    /** @return array<string, array<int, string|array<int, mixed>|mixed>> */
+    /** @return array<string, mixed> */
     public function rules(): array
     {
-        return $this->planningCycleRules();
+        return [...$this->planningCycleRules(), ...$this->obligationTerminationRules()];
     }
 }

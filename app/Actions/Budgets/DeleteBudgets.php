@@ -8,12 +8,13 @@ use App\Models\Wedding;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class DeleteBudgets
 {
     use BudgetBulkDeletionRules;
+
+    public function __construct(private LockBudgetDeletionReferences $references) {}
 
     /** @param list<string> $ids */
     public function handle(User $user, Wedding $wedding, array $ids): void
@@ -23,10 +24,7 @@ class DeleteBudgets
         DB::transaction(function () use ($user, $wedding, $validated): void {
             $currentWedding = Wedding::query()->lockForUpdate()->findOrFail($wedding->id);
             Gate::forUser($user)->authorize('update', $currentWedding);
-            $budgets = $currentWedding->budgets()->whereIn('id', $validated['budget_ids'])->orderBy('id')->lockForUpdate()->get();
-            if ($budgets->count() !== count($validated['budget_ids'])) {
-                throw ValidationException::withMessages(['budget_ids' => 'Pilihan Budget berubah atau tidak tersedia. Muat ulang data.']);
-            }
+            $budgets = $this->references->handle($currentWedding, $validated['budget_ids']);
             foreach ($budgets as $budget) {
                 Gate::forUser($user)->authorize('delete', $budget);
             }

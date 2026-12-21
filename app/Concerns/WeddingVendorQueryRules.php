@@ -2,9 +2,12 @@
 
 namespace App\Concerns;
 
+use App\Actions\Tasks\ParseChecklistTaskIdentifier;
 use App\Enums\WeddingVendorBookingStatus;
 use App\Enums\WeddingVendorPriority;
+use App\Models\BudgetCategory;
 use App\Models\Wedding;
+use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Validation\Rule;
 
@@ -27,6 +30,28 @@ trait WeddingVendorQueryRules
             'direction' => ['sometimes', 'required', Rule::in(['asc', 'desc'])],
             'page' => ['sometimes', 'required', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'required', 'integer', Rule::in([15, 30, 50, 100])],
+            'budget_q' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'budget_page' => ['sometimes', 'required', 'integer', 'min:1'],
+            'budget_per_page' => ['sometimes', 'required', 'integer', Rule::in([15, 30, 50])],
+            'budget_match_category_id' => ['sometimes', 'nullable', 'string',
+                function (string $attribute, mixed $value, Closure $fail) use ($wedding): void {
+                    if ($value === null) {
+                        return;
+                    }
+
+                    try {
+                        $id = (new ParseChecklistTaskIdentifier)->handle($value);
+                    } catch (\InvalidArgumentException) {
+                        $fail(__('The selected category is unavailable for this Wedding.'));
+
+                        return;
+                    }
+
+                    if (! $wedding->budgetCategories()->whereKey($id)->exists()
+                        && ! BudgetCategory::query()->whereKey($id)->whereNull('wedding_id')->exists()) {
+                        $fail(__('The selected category is unavailable for this Wedding.'));
+                    }
+                }],
         ];
 
         return [...$rules, ...array_fill_keys(array_diff(array_keys($input), array_keys($rules)), ['missing'])];
@@ -49,7 +74,7 @@ trait WeddingVendorQueryRules
      */
     protected function normalizeVendorQuery(array $data): array
     {
-        return $this->trimFinancialStrings($data, ['q', 'vendor_q']);
+        return $this->trimFinancialStrings($data, ['q', 'vendor_q', 'budget_q']);
     }
 
     /** @param array<string, mixed> $data

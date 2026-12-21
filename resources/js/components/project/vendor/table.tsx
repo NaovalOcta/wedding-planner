@@ -84,16 +84,53 @@ export default function VendorTable({
             ids.some((id) => !eligible.includes(id))
         )
             return;
+        const deletionFingerprints: Record<string, string> = {};
+        const hasMissingFingerprint = ids.some((id) => {
+            const fingerprint = current.current.vendors.data.find(
+                (row) => row.id === id,
+            )?.deletion_fingerprint;
+            if (
+                typeof fingerprint !== 'string' ||
+                !/^[a-f0-9]{64}$/.test(fingerprint)
+            ) {
+                return true;
+            }
+
+            deletionFingerprints[id] = fingerprint;
+            return false;
+        });
+        if (hasMissingFingerprint) {
+            setError(
+                'Data konfirmasi Vendor tidak tersedia. Muat ulang daftar sebelum menghapus.',
+            );
+            return;
+        }
         const message = single
             ? 'Menghapus Vendor ini'
             : `Menghapus ${ids.length} Vendor terpilih`;
         if (
             !window.confirm(
-                `${message} juga akan menghapus Appointment yang terhubung. Expense tetap dipertahankan beserta nilai historisnya, tetapi hubungan Vendor dilepas. Seluruh pilihan dihapus atau tidak ada perubahan. Lanjutkan?`,
+                `${message} akan mengubah kewajiban otomatis yang masih ada menjadi Historical dan melepas hubungan Vendor pada Expense manual. Name, snapshot, nilai, tanggal, dan pembayaran tetap dipertahankan; kewajiban finansial tidak diselesaikan atau dihapus. Appointment terkait juga akan dihapus. Seluruh pilihan dihapus atau tidak ada perubahan. Lanjutkan?`,
             )
         )
             return;
         const wedding = props.weddingId;
+        const singleRow = single
+            ? current.current.vendors.data.find((row) => row.id === ids[0])
+            : undefined;
+        const termination =
+            singleRow?.obligation.eligible &&
+            typeof singleRow.obligation.fingerprint === 'string' &&
+            window.confirm(
+                'Kewajiban otomatis ini tercatat belum dibayar (0). OK: selesaikan kewajiban dengan bukti durable. Batal: simpan sebagai Historical lalu hapus Vendor.',
+            )
+                ? {
+                      terminate_obligation: true,
+                      obligation_fingerprint:
+                          singleRow.obligation.fingerprint,
+                      idempotency_key: crypto.randomUUID(),
+                  }
+                : {};
         const valid = () =>
             alive.current && current.current.weddingId === wedding;
         pendingRef.current = true;
@@ -115,8 +152,19 @@ export default function VendorTable({
             {
                 method: 'delete',
                 data: single
-                    ? { confirmed: true, expected_cycle: expectedCycle }
-                    : { ids, confirmed: true, expected_cycle: expectedCycle },
+                    ? {
+                          confirmed: true,
+                          deletion_fingerprint:
+                              deletionFingerprints[ids[0]],
+                          expected_cycle: expectedCycle,
+                          ...termination,
+                      }
+                    : {
+                          ids,
+                          deletion_fingerprints: deletionFingerprints,
+                          confirmed: true,
+                          expected_cycle: expectedCycle,
+                      },
                 headers: { 'X-WV-Index-Query': vendorQuery(props.filters) },
                 replace: true,
                 preserveState: true,

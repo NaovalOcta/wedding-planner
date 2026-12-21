@@ -2,7 +2,11 @@
 
 use App\Actions\Appointments\UpdateAppointment;
 use App\Actions\Budgets\GetWeddingBudgetSummary;
+use App\Actions\Expenses\UpdateExpense;
+use App\Actions\WeddingVendors\BuildWeddingVendorDeletionFingerprints;
+use App\Actions\WeddingVendors\CreateWeddingVendor;
 use App\Actions\WeddingVendors\DeleteWeddingVendor;
+use App\Enums\ExpenseSource;
 use App\Models\Appointment;
 use App\Models\Budget;
 use App\Models\BudgetCategory;
@@ -13,6 +17,7 @@ use App\Models\Wedding;
 use App\Models\WeddingMember;
 use App\Models\WeddingVendor;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Event;
@@ -27,6 +32,98 @@ function vendorDeletionContext(): array
 
     return [$user, $wedding, WeddingVendor::factory()->for($wedding)->create()];
 }
+
+test('single Vendor deletion rejects a confirmation made stale by a new Appointment', function () {
+    [$user, $wedding, $vendor] = vendorDeletionContext();
+    $fingerprints = app(BuildWeddingVendorDeletionFingerprints::class)->handle(
+        $wedding,
+        new Collection([$vendor]),
+    );
+    $appointment = Appointment::factory()->for($wedding)->for($vendor)->create();
+
+    $this->actingAs($user)->delete(route('weddings.vendors.destroy', [$wedding, $vendor]), [
+        'expected_cycle' => '1',
+        'confirmed' => true,
+        'deletion_fingerprint' => $fingerprints[(string) $vendor->id],
+    ])->assertSessionHasErrors('deletion_fingerprint');
+
+    $this->assertModelExists($vendor);
+    $this->assertModelExists($appointment);
+});
+
+test('single Vendor deletion rejects a confirmation made stale by a payment update', function () {
+    [$user, $wedding] = vendorDeletionContext();
+    $budget = Budget::factory()->for($wedding)->create();
+    $vendor = app(CreateWeddingVendor::class)->handle($user, $wedding, [
+        'vendor_name' => 'Photographer',
+        'budget_category_id' => $budget->budget_category_id,
+        'budget_id' => (string) $budget->id,
+        'agreed_price' => '100',
+    ]);
+    $expense = Expense::query()->where('canonical_vendor_id', $vendor->id)->sole();
+    $fingerprint = app(BuildWeddingVendorDeletionFingerprints::class)->handle(
+        $wedding,
+        new Collection([$vendor]),
+    )[(string) $vendor->id];
+    app(UpdateExpense::class)->handle($user, $expense, ['paid_amount' => '10']);
+
+    $this->actingAs($user)->delete(route('weddings.vendors.destroy', [$wedding, $vendor]), [
+        'expected_cycle' => '1',
+        'confirmed' => true,
+        'deletion_fingerprint' => $fingerprint,
+    ])->assertSessionHasErrors('deletion_fingerprint');
+
+    $this->assertModelExists($vendor);
+    expect($expense->fresh()->source)->toBe(ExpenseSource::VendorAgreement)
+        ->and($expense->fresh()->paid_amount)->toBe('10')
+        ->and($expense->fresh()->canonical_vendor_id)->toBe($vendor->id);
+});
+
+test('single Vendor deletion accepts fresh confirmation for paid obligation and preserves protection', function () {
+    [$user, $wedding] = vendorDeletionContext();
+    $budget = Budget::factory()->for($wedding)->create();
+    $vendor = app(CreateWeddingVendor::class)->handle($user, $wedding, [
+        'vendor_name' => 'Photographer',
+        'budget_category_id' => $budget->budget_category_id,
+        'budget_id' => (string) $budget->id,
+        'agreed_price' => '100',
+    ]);
+    $expense = Expense::query()->where('canonical_vendor_id', $vendor->id)->sole();
+    $expense->forceFill(['paid_amount' => '25', 'payment_history_protected' => false])->save();
+    $fingerprint = app(BuildWeddingVendorDeletionFingerprints::class)->handle(
+        $wedding,
+        new Collection([$vendor]),
+    )[(string) $vendor->id];
+
+    $this->actingAs($user)->delete(route('weddings.vendors.destroy', [$wedding, $vendor]), [
+        'expected_cycle' => '1',
+        'confirmed' => true,
+        'deletion_fingerprint' => $fingerprint,
+    ])->assertRedirect(route('weddings.vendors.index', $wedding));
+
+    expect($expense->fresh()->payment_history_protected)->toBeTrue()
+        ->and($expense->fresh()->source)->toBe(ExpenseSource::HistoricalVendorAgreement);
+    $this->assertModelMissing($vendor);
+    $this->assertModelExists($expense);
+});
+
+test('bulk Vendor deletion rejects a stale fingerprint without partially deleting the selection', function () {
+    [$user, $wedding] = vendorDeletionContext();
+    $vendors = WeddingVendor::factory()->count(2)->for($wedding)->create();
+    $fingerprints = app(BuildWeddingVendorDeletionFingerprints::class)->handle($wedding, $vendors);
+    $vendors->first()->forceFill(['vendor_name' => 'Changed after confirmation'])->save();
+
+    $this->actingAs($user)->deleteJson(route('weddings.vendors.bulk-destroy', $wedding), [
+        'expected_cycle' => '1',
+        'ids' => $vendors->map(fn (WeddingVendor $vendor): string => (string) $vendor->id)->all(),
+        'deletion_fingerprints' => $fingerprints,
+        'confirmed' => true,
+    ])->assertUnprocessable()->assertJsonValidationErrors('ids');
+
+    foreach ($vendors as $vendor) {
+        $this->assertModelExists($vendor);
+    }
+});
 
 test('single deletion preserves the Appointment error key for a foreign recurrence group', function () {
     [$user, $wedding, $vendor] = vendorDeletionContext();
@@ -71,6 +168,64 @@ test('confirmed deletion processes current dependencies while preserving complet
     expect($budget->fresh()->estimated_amount)->toBe($budget->estimated_amount);
     expect(app(GetWeddingBudgetSummary::class)->handle($user, $wedding))->toBe($summaryBefore);
 });
+
+test('Vendor deletion retains each live agreement as a Historical Expense', function (
+    string $paymentState,
+    ?string $paidAmount,
+    ?bool $expectedProtection,
+) {
+    $user = User::factory()->create();
+    $wedding = Wedding::factory()->create();
+    WeddingMember::factory()->owner()->for($user)->for($wedding)->create();
+    $budget = Budget::factory()->for($wedding)->create();
+    $vendor = app(CreateWeddingVendor::class)->handle($user, $wedding, [
+        'vendor_name' => 'Photographer',
+        'budget_category_id' => $budget->budget_category_id,
+        'budget_id' => (string) $budget->id,
+        'agreed_price' => '100',
+    ]);
+    $expense = Expense::query()->where('canonical_vendor_id', $vendor->id)->sole();
+
+    if ($paymentState === 'paid') {
+        app(UpdateExpense::class)->handle($user, $expense, ['paid_amount' => '25']);
+    } elseif ($paymentState === 'unknown') {
+        $expense->forceFill([
+            'paid_amount' => null,
+            'payment_history_protected' => true,
+        ])->save();
+    } elseif ($paymentState === 'protected_zero') {
+        $expense->forceFill(['payment_history_protected' => true])->save();
+    }
+
+    $historicalValues = [
+        'name' => $expense->name,
+        'vendor_name' => $expense->vendor_name,
+        'amount' => $expense->amount,
+        'paid_amount' => $paidAmount,
+        'expense_date' => $expense->expense_date->toDateString(),
+    ];
+
+    app(DeleteWeddingVendor::class)->handle($user, $vendor, ['confirmed' => true]);
+
+    $expense->refresh();
+    expect($expense->source)->toBe(ExpenseSource::HistoricalVendorAgreement)
+        ->and($expense->canonical_vendor_id)->toBeNull()
+        ->and($expense->wedding_vendor_id)->toBeNull()
+        ->and($expense->name)->toBe($historicalValues['name'])
+        ->and($expense->vendor_name)->toBe($historicalValues['vendor_name'])
+        ->and($expense->amount)->toBe($historicalValues['amount'])
+        ->and($expense->paid_amount)->toBe($historicalValues['paid_amount'])
+        ->and($expense->expense_date->toDateString())->toBe($historicalValues['expense_date'])
+        ->and($expense->payment_history_protected)->toBe($expectedProtection);
+
+    $this->assertModelMissing($vendor);
+    $this->assertModelExists($expense);
+})->with([
+    'known unpaid obligation' => ['unpaid', '0', false],
+    'partially paid obligation' => ['paid', '25', true],
+    'unknown payment obligation' => ['unknown', null, true],
+    'protected zero payment' => ['protected_zero', '0', true],
+]);
 
 test('deletion requires explicit confirmation even without dependencies', function (array $confirmation) {
     [$user, $wedding, $vendor] = vendorDeletionContext();

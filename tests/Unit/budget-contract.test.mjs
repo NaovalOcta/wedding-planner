@@ -11,6 +11,7 @@ import {
     progressWidth,
     localDate,
     expensePayload,
+    expenseModeLabel,
     acceptExpenseEnvelope,
     createExpenseCache,
 } from '../../resources/js/lib/budget.ts';
@@ -82,14 +83,24 @@ test('date only and ordinary linked vendor edit preserve hidden fields and unkno
     const expense = {
         wedding_vendor_id: '9007199254740993',
         paid_amount: null,
+        source: 'manual',
+        name: 'Deposit',
+        amount: '100',
+        expense_date: '2020-02-29',
+        description: 'Invoice',
+        notes: null,
+        vendor_name: 'Snapshot',
     };
     const data = expensePayload(
         {
+            name: 'Deposit',
+            wedding_vendor_id: '9007199254740993',
             vendor_name: 'Snapshot',
             description: 'Invoice',
             amount: '100',
             paid_amount: '',
             expense_date: '2020-02-29',
+            notes: '',
         },
         expense,
     );
@@ -101,34 +112,54 @@ test('date only and ordinary linked vendor edit preserve hidden fields and unkno
         'paid_amount' in
             expensePayload(
                 {
+                    name: 'Deposit',
+                    wedding_vendor_id: '',
                     vendor_name: '',
                     description: 'Invoice',
                     amount: '100',
                     paid_amount: '25',
                     expense_date: '2020-02-29',
+                    notes: '',
                 },
-                { wedding_vendor_id: null, paid_amount: '25' },
+                {
+                    wedding_vendor_id: null,
+                    paid_amount: '25',
+                    source: 'manual',
+                    name: 'Deposit',
+                    amount: '100',
+                    expense_date: '2020-02-29',
+                    description: 'Invoice',
+                    notes: null,
+                    vendor_name: null,
+                },
             ),
         false,
     );
     assert.equal(
         expensePayload({
+            name: 'Deposit',
+            wedding_vendor_id: '',
             vendor_name: '',
             description: 'Invoice',
             amount: '100',
             paid_amount: '0',
             expense_date: '2020-02-29',
+            notes: '',
         }).paid_amount,
         '0',
     );
-    assert.throws(() =>
+    assert.equal(
         expensePayload({
+            name: 'Deposit',
+            wedding_vendor_id: '',
             vendor_name: '',
             description: 'Invoice',
             amount: '100',
             paid_amount: '',
             expense_date: '2020-02-29',
-        }),
+            notes: '',
+        }).paid_amount,
+        null,
     );
 });
 test('parent envelopes and request generations reject stale collapsed or switched results', () => {
@@ -240,4 +271,113 @@ test('confirmation rechecks pending and opening identity before discarding', () 
     assert.equal(guard.close(old, () => true), false);
     assert.equal(guard.getState(next), 'dirty');
     assert.equal(guard.close(next, () => true), true);
+});
+
+test('expense payload follows mode authority for auto and historical rows', () => {
+    const base = {
+        name: 'Deposit',
+        wedding_vendor_id: '',
+        vendor_name: '',
+        description: 'Invoice',
+        amount: '100',
+        paid_amount: '0',
+        expense_date: '2020-02-29',
+        notes: '',
+    };
+    const autoExpense = {
+        id: '1',
+        name: 'Auto',
+        source: 'vendor_agreement',
+        mode: 'auto_active',
+        wedding_vendor_id: '9',
+        vendor_name: 'Vendor',
+        amount: '100',
+        paid_amount: '0',
+        expense_date: '2020-02-29',
+        description: 'Invoice',
+        notes: null,
+        capabilities: {},
+    };
+    assert.deepEqual(expensePayload(base, autoExpense), {
+        expected_cycle: '',
+    });
+    assert.deepEqual(
+        expensePayload({ ...base, paid_amount: '25' }, autoExpense),
+        { expected_cycle: '', paid_amount: '25' },
+    );
+    assert.deepEqual(
+        expensePayload({ ...base, description: 'New purpose' }, autoExpense),
+        { expected_cycle: '', description: 'New purpose' },
+    );
+    assert.deepEqual(
+        expensePayload({ ...base, name: 'Ignored' }, autoExpense),
+        { expected_cycle: '' },
+    );
+
+    const historical = {
+        ...autoExpense,
+        source: 'historical_vendor_agreement',
+        mode: 'historical',
+        paid_amount: null,
+        wedding_vendor_id: null,
+    };
+    assert.deepEqual(
+        expensePayload({ ...base, paid_amount: '' }, historical),
+        { expected_cycle: '' },
+    );
+    assert.deepEqual(
+        expensePayload({ ...base, paid_amount: '5' }, historical),
+        { expected_cycle: '', paid_amount: '5' },
+    );
+});
+
+test('expense envelope rejects spoofed modes and accepts unknown payment', () => {
+    const envelope = {
+        weddingId: '1',
+        budget: { id: '2' },
+        expenses: [
+            {
+                id: '3',
+                name: 'Historical',
+                source: 'historical_vendor_agreement',
+                mode: 'historical',
+                amount: '10',
+                paid_amount: null,
+                description: null,
+                expense_date: '2027-01-15',
+            },
+        ],
+        permissions: { create_expense: true },
+    };
+    assert.equal(acceptExpenseEnvelope(envelope, '1', '2'), true);
+    assert.equal(
+        acceptExpenseEnvelope(
+            {
+                ...envelope,
+                expenses: [{ ...envelope.expenses[0], mode: 'spoofed' }],
+            },
+            '1',
+            '2',
+        ),
+        false,
+    );
+    assert.equal(
+        acceptExpenseEnvelope(
+            {
+                ...envelope,
+                expenses: [{ ...envelope.expenses[0], source: 'spoofed' }],
+            },
+            '1',
+            '2',
+        ),
+        false,
+    );
+});
+
+test('expense mode labels distinguish Manual Auto Active Cancelled and Historical', () => {
+    assert.equal(expenseModeLabel('manual_linked'), 'Manual');
+    assert.equal(expenseModeLabel('manual_unlinked'), 'Manual');
+    assert.equal(expenseModeLabel('auto_active'), 'Otomatis');
+    assert.equal(expenseModeLabel('auto_cancelled'), 'Otomatis · Dibatalkan');
+    assert.equal(expenseModeLabel('historical'), 'Historis');
 });

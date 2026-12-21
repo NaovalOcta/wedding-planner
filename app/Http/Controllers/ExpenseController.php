@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Expenses\CreateExpense;
 use App\Actions\Expenses\DeleteExpense;
 use App\Actions\Expenses\UpdateExpense;
+use App\Actions\Tasks\ParseChecklistTaskIdentifier;
 use App\Concerns\LocksWeddingCycle;
 use App\Http\Requests\Expenses\DeleteExpenseRequest;
 use App\Http\Requests\Expenses\StoreExpenseRequest;
@@ -33,10 +34,26 @@ class ExpenseController extends Controller
         return to_route('weddings.budgets.show', [$wedding, $budget]);
     }
 
-    public function destroy(DeleteExpenseRequest $request, Wedding $wedding, Budget $budget, Expense $expense, DeleteExpense $deleteExpense): RedirectResponse
+    public function destroy(DeleteExpenseRequest $request, Wedding $wedding, Budget $budget, string $expense, DeleteExpense $deleteExpense): RedirectResponse
     {
-        Gate::authorize('delete', $expense);
-        $this->writer($request, $wedding, fn () => $deleteExpense->handle($request->user(), $expense));
+        try {
+            $expenseId = (string) (new ParseChecklistTaskIdentifier)->handle($expense);
+        } catch (\InvalidArgumentException) {
+            abort(404);
+        }
+
+        $this->writer($request, $wedding, function (Wedding $locked) use ($request, $budget, $expenseId, $deleteExpense): void {
+            $resolved = $locked->budgets()->whereKey($budget->id)->first()?->expenses()->whereKey($expenseId)->first();
+            if ($resolved === null) {
+                Gate::forUser($request->user())->authorize('update', $locked);
+                $deleteExpense->replay($request->user(), $locked, (int) $budget->id, $expenseId, $request->validated());
+
+                return;
+            }
+
+            Gate::forUser($request->user())->authorize('delete', $resolved);
+            $deleteExpense->handle($request->user(), $resolved, $request->validated());
+        });
 
         return to_route('weddings.budgets.show', [$wedding, $budget]);
     }

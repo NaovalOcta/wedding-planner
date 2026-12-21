@@ -4,10 +4,12 @@ namespace App\Actions\Expenses;
 
 use App\Actions\WeddingVendors\ResolveWeddingVendor;
 use App\Concerns\ExpenseValidationRules;
+use App\Enums\ExpenseSource;
 use App\Models\Budget;
 use App\Models\Expense;
 use App\Models\User;
 use App\Models\Wedding;
+use Brick\Math\BigDecimal;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -36,8 +38,12 @@ class CreateExpense
             $expense = new Expense;
             $expense->budget()->associate($budget);
             $expense->payment_status = null;
-            $expense->fill(Arr::only($data, ['vendor_name', 'amount', 'paid_amount', 'expense_date', 'description', 'notes']));
+            $expense->fill(Arr::only($data, ['name', 'vendor_name', 'amount', 'paid_amount', 'expense_date', 'description', 'notes']));
             $expense->weddingVendor()->associate($vendor);
+            $expense->source = ExpenseSource::Manual;
+            $expense->canonical_vendor_id = null;
+            $expense->payment_history_protected = $data['paid_amount'] === null
+                || ! BigDecimal::of((string) $data['paid_amount'])->isZero();
             if ($vendor !== null) {
                 $expense->vendor_name = $vendor->vendor_name;
             }

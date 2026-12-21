@@ -23,11 +23,20 @@ test('minimal stored vendor uses shared category and nullable business fields wi
     expect(fn () => DB::table('budget_categories')->where('id', $category->id)->delete())->toThrow(QueryException::class);
 });
 
-test('expense vendor association is optional while its purpose remains required', function () {
-    $expense = Expense::factory()->create(['vendor_name' => null]);
+test('classified Expense fields stay required while optional text remains nullable', function () {
+    $expense = Expense::factory()->create([
+        'vendor_name' => null,
+        'description' => null,
+    ]);
 
     expect($expense->fresh()->wedding_vendor_id)->toBeNull();
-    expect(fn () => DB::table('expenses')->where('id', $expense->id)->update(['description' => null]))->toThrow(QueryException::class);
+    expect($expense->fresh()->name)->toBe('Expense');
+    expect($expense->fresh()->source->value)->toBe('manual');
+    expect($expense->fresh()->description)->toBeNull();
+    expect($expense->fresh()->payment_history_protected)->toBeTrue();
+
+    expect(fn () => Expense::factory()->create(['name' => null]))->toThrow(QueryException::class);
+    expect(fn () => Expense::factory()->create(['payment_history_protected' => null]))->toThrow(QueryException::class);
 });
 
 test('incremental vendor mapping preserves identity money and legacy payment and refuses ambiguous data', function () {
@@ -71,11 +80,14 @@ test('incremental vendor mapping preserves identity money and legacy payment and
 
 test('expense upgrade refuses missing legacy purpose and preserves valid financial data', function (mixed $description) {
     $migration = require database_path('migrations/2026_10_17_072739_link_expenses_to_wedding_vendors.php');
+    $expand = require database_path('migrations/2026_12_19_060244_expand_budget_vendor_financial_integration.php');
+    $enforcement = require database_path('migrations/2026_12_19_060245_enforce_budget_vendor_financial_integrity.php');
     DB::rollBack();
     $budget = Budget::factory()->create();
     $id = null;
 
     try {
+        $enforcement->down();
         $migration->down();
         $id = DB::table('expenses')->insertGetId(['budget_id' => $budget->id, 'vendor_name' => 'Historical',
             'amount' => '999999999999999', 'expense_date' => '2027-01-15', 'description' => $description, 'payment_status' => 'legacy']);
@@ -91,6 +103,9 @@ test('expense upgrade refuses missing legacy purpose and preserves valid financi
         if (! Schema::hasColumn('expenses', 'wedding_vendor_id')) {
             $migration->up();
         }
+        $expand->down();
+        $expand->up();
+        $enforcement->up();
         $budget->delete();
         $budget->budgetCategory->delete();
         $budget->wedding->forceDelete();

@@ -159,10 +159,25 @@ class PermanentlyDeleteAccount
             $rsvpIds = DB::table('rsvps')->whereIn('guest_id', $guestIds)->orderBy('id')->lockForUpdate()->pluck('id');
             $deliveryIds = DB::table('guest_message_deliveries')->whereIn('guest_id', $guestIds)->orderBy('id')->lockForUpdate()->pluck('id');
 
-            DB::table('budget_categories')->whereIn('wedding_id', $ownedWeddingIds)->orderBy('id')->lockForUpdate()->get(['id']);
-            DB::table('wedding_vendors')->whereIn('wedding_id', $ownedWeddingIds)->orderBy('id')->lockForUpdate()->get(['id']);
+            $vendorIds = DB::table('wedding_vendors')->whereIn('wedding_id', $ownedWeddingIds)
+                ->orderBy('id')->lockForUpdate()->pluck('id');
+            $budgetIds = DB::table('budgets')->whereIn('wedding_id', $ownedWeddingIds)->orderBy('id')->pluck('id');
+            DB::table('budget_categories')
+                ->whereIn('id', DB::table('budgets')->whereIn('id', $budgetIds)->select('budget_category_id'))
+                ->orWhereIn('id', DB::table('wedding_vendors')->whereIn('id', $vendorIds)->select('budget_category_id'))
+                ->orderBy('id')->lockForUpdate()->get(['id']);
+            DB::table('budgets')->whereIn('id', $budgetIds)->orderBy('id')->lockForUpdate()->get(['id']);
+            $expenseIds = DB::table('expenses')
+                ->where(fn ($query) => $query->whereIn('budget_id', $budgetIds)
+                    ->orWhereIn('wedding_vendor_id', $vendorIds)->orWhereIn('canonical_vendor_id', $vendorIds))
+                ->orderBy('id')->lockForUpdate()->pluck('id');
+            $appointmentIds = DB::table('appointments')
+                ->where(fn ($query) => $query->whereIn('wedding_id', $ownedWeddingIds)->orWhereIn('wedding_vendor_id', $vendorIds))
+                ->orderBy('id')->lockForUpdate()->pluck('id');
 
             $ownedGroups = DB::table('recurrence_groups')->whereIn('wedding_id', $ownedWeddingIds)->orderBy('id')->lockForUpdate()->get(['id', 'wedding_id', 'recurrence_count']);
+            $resolutionIds = DB::table('vendor_obligation_resolutions')->whereIn('wedding_id_snapshot', $ownedWeddingIds)
+                ->orderBy('id')->lockForUpdate()->pluck('id');
             $corruptGroups = DB::table('appointments as a')->leftJoin('recurrence_groups as g', 'g.id', '=', 'a.recurrence_group_id')
                 ->where(fn ($q) => $q->whereIn('a.wedding_id', $ownedWeddingIds)->orWhereIn('g.wedding_id', $ownedWeddingIds))
                 ->where(function ($q): void {
@@ -192,8 +207,20 @@ class PermanentlyDeleteAccount
                 ->where(fn ($query) => $query->whereIn('wedding_vendors.wedding_id', $ownedWeddingIds)->orWhereIn('budgets.wedding_id', $ownedWeddingIds))
                 ->whereColumn('budgets.wedding_id', '!=', 'wedding_vendors.wedding_id')
                 ->lockForUpdate()->get(['expenses.id']);
+            $foreignCanonicalVendorExpense = DB::table('expenses')
+                ->join('budgets', 'budgets.id', '=', 'expenses.budget_id')
+                ->join('wedding_vendors', 'wedding_vendors.id', '=', 'expenses.canonical_vendor_id')
+                ->where(fn ($query) => $query->whereIn('wedding_vendors.wedding_id', $ownedWeddingIds)->orWhereIn('budgets.wedding_id', $ownedWeddingIds))
+                ->whereColumn('budgets.wedding_id', '!=', 'wedding_vendors.wedding_id')
+                ->lockForUpdate()->get(['expenses.id']);
+            $foreignVendorBudget = DB::table('wedding_vendors')
+                ->join('budgets', 'budgets.id', '=', 'wedding_vendors.budget_id')
+                ->where(fn ($query) => $query->whereIn('wedding_vendors.wedding_id', $ownedWeddingIds)->orWhereIn('budgets.wedding_id', $ownedWeddingIds))
+                ->whereColumn('budgets.wedding_id', '!=', 'wedding_vendors.wedding_id')
+                ->lockForUpdate()->get(['wedding_vendors.id']);
 
-            if ($foreignVendorCategory->isNotEmpty() || $foreignVendorAppointment->isNotEmpty() || $foreignVendorExpense->isNotEmpty()) {
+            if ($foreignVendorCategory->isNotEmpty() || $foreignVendorAppointment->isNotEmpty() || $foreignVendorExpense->isNotEmpty()
+                || $foreignCanonicalVendorExpense->isNotEmpty() || $foreignVendorBudget->isNotEmpty()) {
                 throw ValidationException::withMessages(['account' => __('Vendor dependency ownership integrity could not be verified.')]);
             }
 
@@ -250,7 +277,10 @@ class PermanentlyDeleteAccount
             ->delete();
 
         if ($ownedWeddingIds !== []) {
-            $budgetIds = DB::table('budgets')->whereIn('wedding_id', $ownedWeddingIds)->pluck('id');
+            if ($resolutionIds->isNotEmpty()
+                && DB::table('vendor_obligation_resolutions')->whereIn('id', $resolutionIds)->delete() !== $resolutionIds->count()) {
+                throw new RuntimeException('Owned Vendor obligation evidence could not be deleted.');
+            }
 
             if (DB::table('phone_verification_challenges')->whereIn('id', $challengeIds)->delete() !== $challengeIds->count()
                 || DB::table('guest_message_deliveries')->whereIn('id', $deliveryIds)->delete() !== $deliveryIds->count()) {
@@ -260,19 +290,28 @@ class PermanentlyDeleteAccount
             DB::table('event_guest')->whereIn('event_id', $eventIds)->orWhereIn('guest_id', $guestIds)->delete();
             DB::table('rundown_items')->whereIn('event_id', $eventIds)->delete();
             DB::table('tasks')->whereIn('wedding_id', $ownedWeddingIds)->delete();
-            DB::table('expenses')->whereIn('budget_id', $budgetIds)->delete();
+            if ($expenseIds->isNotEmpty() && DB::table('expenses')->whereIn('id', $expenseIds)->delete() !== $expenseIds->count()) {
+                throw new RuntimeException('Owned Expenses could not be deleted.');
+            }
             if (DB::table('rsvps')->whereIn('id', $rsvpIds)->delete() !== $rsvpIds->count()) {
                 throw new RuntimeException('Owned Guest responses could not be deleted.');
             }
-            DB::table('appointments')->whereIn('wedding_id', $ownedWeddingIds)->delete();
+            if ($appointmentIds->isNotEmpty()
+                && DB::table('appointments')->whereIn('id', $appointmentIds)->delete() !== $appointmentIds->count()) {
+                throw new RuntimeException('Owned Appointments could not be deleted.');
+            }
             if (DB::table('recurrence_groups')->whereIn('wedding_id', $ownedWeddingIds)->delete() !== $ownedGroups->count()) {
                 throw new RuntimeException('Owned recurrence groups could not be deleted.');
             }
             DB::table('wedding_members')->whereIn('wedding_id', $ownedWeddingIds)->delete();
             DB::table('checklists')->whereIn('wedding_id', $ownedWeddingIds)->delete();
             DB::table('events')->whereIn('wedding_id', $ownedWeddingIds)->delete();
-            DB::table('budgets')->whereIn('wedding_id', $ownedWeddingIds)->delete();
-            DB::table('wedding_vendors')->whereIn('wedding_id', $ownedWeddingIds)->delete();
+            if ($vendorIds->isNotEmpty() && DB::table('wedding_vendors')->whereIn('id', $vendorIds)->delete() !== $vendorIds->count()) {
+                throw new RuntimeException('Owned Wedding Vendors could not be deleted.');
+            }
+            if ($budgetIds->isNotEmpty() && DB::table('budgets')->whereIn('id', $budgetIds)->delete() !== $budgetIds->count()) {
+                throw new RuntimeException('Owned Budgets could not be deleted.');
+            }
             DB::table('budget_categories')->whereIn('wedding_id', $ownedWeddingIds)->delete();
             if (DB::table('guests')->whereIn('id', $guestIds)->delete() !== $guestIds->count()) {
                 throw new RuntimeException('Owned Guests could not be deleted.');
