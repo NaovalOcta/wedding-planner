@@ -3,6 +3,17 @@ import { Button } from "@/components/ui/button";
 import { PanelLeftClose } from "lucide-react";
 import { DrawerFormProps } from "@/types/project/ui/drawer-form";
 
+export function lockBodyScroll(body: HTMLElement, scrollbarWidth: number): () => void {
+  const previousOverflow = body.style.overflow;
+  const previousPaddingRight = body.style.paddingRight;
+  body.style.overflow = "hidden";
+  if (scrollbarWidth > 0) body.style.paddingRight = `${scrollbarWidth}px`;
+  return () => {
+    body.style.overflow = previousOverflow;
+    body.style.paddingRight = previousPaddingRight;
+  };
+}
+
 export default function DrawerForm({
   isOpen,
   onClose,
@@ -12,6 +23,13 @@ export default function DrawerForm({
   guarded = false,
 }: DrawerFormProps) {
   const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!isOpen) return;
+    return lockBodyScroll(
+      document.body,
+      window.innerWidth - document.documentElement.clientWidth,
+    );
+  }, [isOpen]);
   useEffect(() => {
     if (!isOpen || !guarded) return;
     const previous = document.activeElement as HTMLElement | null;
@@ -55,7 +73,7 @@ export default function DrawerForm({
         inert={!isOpen ? true : undefined}
         aria-hidden={!isOpen ? true : undefined}
         className={`
-          fixed inset-y-0 right-0 z-50 w-full max-w-md
+          fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col overflow-hidden
           bg-card shadow-2xl
           transform transition-transform duration-300 ease-in-out
           ${isOpen ? "translate-x-0" : "translate-x-full"}
@@ -65,7 +83,7 @@ export default function DrawerForm({
         aria-labelledby="generic-drawer-title"
       >
         {/* Header */}
-        <header className="w-full gap-2 flex flex-col sm:flex-row items-center text-center sm:text-start justify-between px-10 py-5 border-b border-border">
+        <header className="flex w-full shrink-0 flex-col items-center justify-between gap-2 border-b border-border px-10 py-5 text-center sm:flex-row sm:text-start">
           <div>
             <h2 id="generic-drawer-title" className="text-lg font-semibold">
               {title}
@@ -86,7 +104,7 @@ export default function DrawerForm({
         </header>
 
         {/* Content / custom form */}
-        <div className="p-4 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
           {children}
         </div>
       </aside>
