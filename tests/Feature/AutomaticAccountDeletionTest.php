@@ -276,7 +276,7 @@ test('a waiting lifecycle operation sees the committed winner under the User row
     $signal = tempnam(sys_get_temp_dir(), 'account-lifecycle-barrier-');
     unlink($signal);
     $childCode = 'require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();'
-        .'if (!$app->environment("testing") || config("database.default") !== "mysql" || Illuminate\\Support\\Facades\\DB::selectOne("SELECT DATABASE() AS db")->db !== "wedding_planner_testing") { exit(90); }'
+        .'\\Tests\\Support\\TestingDatabaseGuard::assertApproved($app);'
         .'Illuminate\\Support\\Carbon::setTestNow('.var_export(now()->addDays(2)->toIso8601String(), true).');'
         .'$target = App\\Models\\User::findOrFail('.$account->id.');'
         .'Illuminate\\Support\\Facades\\DB::connection()->beforeExecuting(function ($sql) { if (str_contains(strtolower($sql), "for update") && str_contains($sql, "users")) { file_put_contents('.var_export($signal, true).', "ready"); } });';

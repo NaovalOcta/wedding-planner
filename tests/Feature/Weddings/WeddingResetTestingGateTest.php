@@ -9,6 +9,22 @@ use App\Support\WeddingResetTestingGate;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\Process\Process;
 
+/** @return array<string, string> */
+function resetGateDatabaseEnvironment(): array
+{
+    $database = config('database.connections.mysql');
+
+    return [
+        'DB_CONNECTION' => 'mysql',
+        'DB_HOST' => (string) $database['host'],
+        'DB_PORT' => (string) $database['port'],
+        'DB_DATABASE' => (string) $database['database'],
+        'DB_USERNAME' => (string) $database['username'],
+        'DB_PASSWORD' => (string) $database['password'],
+        'DB_URL' => '',
+    ];
+}
+
 test('the testing-only reset seam is fail-closed by default in the testing environment', function () {
     expect(config('wedding-reset.testing_only'))->toBeFalse()
         ->and(WeddingResetTestingGate::enabled())->toBeFalse()
@@ -65,9 +81,7 @@ test('testing-built route and config caches cannot enable reset after promotion'
         'APP_ROUTES_CACHE' => $directory.'/routes.php',
         'APP_SERVICES_CACHE' => $directory.'/services.php',
         'APP_PACKAGES_CACHE' => $directory.'/packages.php',
-        'DB_CONNECTION' => 'mysql',
-        'DB_DATABASE' => 'wedding_planner_testing',
-        'DB_URL' => '',
+        ...resetGateDatabaseEnvironment(),
         'MAIL_MAILER' => 'array',
         'GUEST_RSVP_TRANSPORT' => 'fake',
     ];
@@ -110,6 +124,7 @@ test('uncached route registration and capability require both testing and the ex
             'APP_ROUTES_CACHE' => $directory.'/routes.php',
             'APP_SERVICES_CACHE' => $directory.'/services.php',
             'APP_PACKAGES_CACHE' => $directory.'/packages.php',
+            ...resetGateDatabaseEnvironment(),
         ]);
         $probe->mustRun();
         $state = json_decode($probe->getOutput(), true, flags: JSON_THROW_ON_ERROR);

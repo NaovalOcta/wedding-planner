@@ -311,7 +311,7 @@ test('concurrent credential requests accept only the first authorized commit', f
     unlink($signal);
     $cookieSession = $loser === 'reset' ? Str::random(40) : $sessionB;
     $childCode = 'require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $kernel = $app->make(Illuminate\\Contracts\\Http\\Kernel::class); $kernel->bootstrap();'
-        .'if (! $app->environment("testing") || Illuminate\\Support\\Facades\\DB::selectOne("SELECT DATABASE() AS db")->db !== "wedding_planner_testing") { exit(90); }'
+        .'\\Tests\\Support\\TestingDatabaseGuard::assertApproved($app);'
         .'config(["session.driver" => "database", "cache.default" => "database"]);'
         .'Illuminate\\Support\\Facades\\DB::connection()->beforeExecuting(function ($sql) { if (str_contains(strtolower($sql), "for update") && str_contains($sql, "users")) { file_put_contents('.var_export($signal, true).', "ready"); } });'
         .'$cookieName = config("session.cookie"); $cookie = encrypt(Illuminate\\Cookie\\CookieValuePrefix::create($cookieName, app("encrypter")->getKey()).'.var_export($cookieSession, true).', false);'
@@ -403,7 +403,7 @@ test('an in-flight login using the old password cannot create a usable session a
     $sessionFile = tempnam(sys_get_temp_dir(), 'login-result-');
     unlink($signal);
     $childCode = 'require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $kernel = $app->make(Illuminate\\Contracts\\Http\\Kernel::class); $kernel->bootstrap();'
-        .'if (! $app->environment("testing") || Illuminate\\Support\\Facades\\DB::selectOne("SELECT DATABASE() AS db")->db !== "wedding_planner_testing") { exit(90); }'
+        .'\\Tests\\Support\\TestingDatabaseGuard::assertApproved($app);'
         .'Illuminate\\Support\\Facades\\Event::listen(Illuminate\\Auth\\Events\\Login::class, function ($event) { file_put_contents('.var_export($signal, true).', "ready"); Illuminate\\Support\\Facades\\DB::transaction(function () use ($event) { App\\Models\\User::query()->whereKey($event->user->id)->lockForUpdate()->first(); }); });'
         .'$request = Illuminate\\Http\\Request::create("/login", "POST", '.var_export(['email' => $user->email, 'password' => 'password'], true).');'
         .'$response = $kernel->handle($request); file_put_contents('.var_export($sessionFile, true).', $request->session()->getId()); echo $response->getStatusCode(); $kernel->terminate($request, $response);';
@@ -464,7 +464,7 @@ test('a pending photo removal reloads the latest state after replacement or perm
     $signal = tempnam(sys_get_temp_dir(), 'photo-barrier-');
     unlink($signal);
     $childCode = 'require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $kernel = $app->make(Illuminate\\Contracts\\Http\\Kernel::class); $kernel->bootstrap();'
-        .'if (! $app->environment("testing") || Illuminate\\Support\\Facades\\DB::selectOne("SELECT DATABASE() AS db")->db !== "wedding_planner_testing") { exit(90); }'
+        .'\\Tests\\Support\\TestingDatabaseGuard::assertApproved($app);'
         .'config(["filesystems.disks.public.root" => '.var_export($disk->path(''), true).']);'
         .'Illuminate\\Support\\Facades\\DB::connection()->beforeExecuting(function ($sql) { if (str_contains(strtolower($sql), "for update") && str_contains($sql, "users")) { file_put_contents('.var_export($signal, true).', "ready"); } });'
         .'$cookieName = config("session.cookie"); $cookie = encrypt(Illuminate\\Cookie\\CookieValuePrefix::create($cookieName, app("encrypter")->getKey()).'.var_export($sessionB, true).', false);'

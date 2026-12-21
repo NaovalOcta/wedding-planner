@@ -9,6 +9,7 @@ use App\Support\WeddingResetTestingGate;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Tests\Support\TestingDatabaseGuard;
 
 require __DIR__.'/../../vendor/autoload.php';
 
@@ -16,6 +17,7 @@ $app = require __DIR__.'/../../bootstrap/app.php';
 try {
     $kernel = $app->make(Kernel::class);
     $kernel->bootstrap();
+    TestingDatabaseGuard::assertApproved($app, $app->environment('testing'));
     if (($argv[1] ?? null) === 'build') {
         $kernel->call('route:cache', ['--no-interaction' => true]);
         exit;

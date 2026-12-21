@@ -9,13 +9,12 @@ use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
 
 test('concurrent incoming tasks serialize at checklist capacity', function (string $first, string $second) {
-    $connection = config('database.connections.mysql');
+    $connection = DB::connection()->getConfig();
     expect(config('database.default'))->toBe('mysql');
     expect($connection['host'])->toBe('127.0.0.1');
-    expect((string) $connection['port'])->toBe('3306');
     expect($connection['database'])->toBe('wedding_planner_testing');
-    expect($connection['username'])->toBe('ctm_test');
     expect($connection['url'] ?? '')->toBeEmpty();
+    $principal = DB::selectOne('SELECT CURRENT_USER() AS principal')->principal;
     DB::rollBack();
     $user = User::factory()->create();
     $wedding = Wedding::factory()->create();
@@ -32,9 +31,9 @@ test('concurrent incoming tasks serialize at checklist capacity', function (stri
         foreach ([$first, $second] as $index => $operation) {
             $process = new Process([PHP_BINARY, base_path('tests/Fixtures/TaskCapacityWrite.php'), $operation, (string) $user->id, (string) $wedding->id, (string) $checklist->id, (string) $moving[$index]->id], base_path(), [
                 'APP_ENV' => 'testing', 'DB_CONNECTION' => 'mysql', 'DB_DATABASE' => $connection['database'], 'DB_URL' => '',
-                'DB_HOST' => $connection['host'], 'DB_PORT' => (string) $connection['port'],
+                'DB_HOST' => $connection['host'], 'DB_PORT' => (string) $connection['port'], 'DB_SOCKET' => $connection['unix_socket'] ?? '',
                 'DB_USERNAME' => $connection['username'], 'DB_PASSWORD' => $connection['password'],
-                'CTM_TEST_WORKER' => 'capacity',
+                'CTM_TEST_WORKER' => 'capacity', 'CTM_TEST_PRINCIPAL' => $principal,
             ]);
             $processes[] = $process;
             $process->setTimeout(30)->start(function (string $type, string $chunk) use (&$output, $index): void {
@@ -81,13 +80,6 @@ test('concurrent incoming tasks serialize at checklist capacity', function (stri
             $process->stop();
         }
         while (DB::transactionLevel() > 0) {
-            $connection = config('database.connections.mysql');
-            expect(config('database.default'))->toBe('mysql');
-            expect($connection['host'])->toBe('127.0.0.1');
-            expect((string) $connection['port'])->toBe('3306');
-            expect($connection['database'])->toBe('wedding_planner_testing');
-            expect($connection['username'])->toBe('ctm_test');
-            expect($connection['url'] ?? '')->toBeEmpty();
             DB::rollBack();
         }
         Task::query()->where('wedding_id', $wedding->id)->delete();

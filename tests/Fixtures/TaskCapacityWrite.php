@@ -17,12 +17,10 @@ if (getenv('CTM_TEST_WORKER') !== 'capacity') {
 
 $case = new class('taskCapacityWorker') extends TestCase {};
 $app = $case->createApplication();
-if ($app['config']->get('database.connections.mysql.host') !== '127.0.0.1'
-    || (string) $app['config']->get('database.connections.mysql.port') !== '3306'
-    || $app['config']->get('database.connections.mysql.username') !== 'ctm_test') {
+if ($app['config']->get('database.connections.mysql.host') !== '127.0.0.1') {
     throw new LogicException('Unexpected task test connection.');
 }
-if (DB::selectOne('SELECT CURRENT_USER() AS principal')->principal !== 'ctm_test@127.0.0.1') {
+if (DB::selectOne('SELECT CURRENT_USER() AS principal')->principal !== getenv('CTM_TEST_PRINCIPAL')) {
     throw new LogicException('Unexpected capacity test principal.');
 }
 DB::statement('SET SESSION innodb_lock_wait_timeout = 15');

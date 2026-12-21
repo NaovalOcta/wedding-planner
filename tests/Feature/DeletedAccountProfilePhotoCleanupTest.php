@@ -223,7 +223,7 @@ test('durable cleanup is invisible before outer commit and a separate native wor
         expect($observer->table('jobs')->where('id', $record->id)->exists())->toBeTrue();
         expect($observer->table('users')->where('id', $user->id)->exists())->toBeFalse();
         $workerCode = 'require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();'
-            .'if (! $app->environment("testing") || Illuminate\\Support\\Facades\\DB::selectOne("SELECT DATABASE() AS db")->db !== "wedding_planner_testing") { exit(90); }'
+            .'\\Tests\\Support\\TestingDatabaseGuard::assertApproved($app);'
             .'config(["filesystems.disks.public.root" => '.var_export($root, true).']);'
             .'exit(Illuminate\\Support\\Facades\\Artisan::call("queue:work", ["connection" => "database", "--queue" => "account-profile-photo-cleanup", "--once" => true, "--sleep" => 0]));';
         $result = Process::path(base_path())->timeout(30)->run([PHP_BINARY, '-r', $workerCode]);

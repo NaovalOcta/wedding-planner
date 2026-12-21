@@ -20,7 +20,8 @@ test('deactivation rejects a validated credential superseded while waiting for t
 require 'vendor/autoload.php';
 $app = require 'bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-if (!$app->environment('testing') || config('database.default') !== 'mysql' || config('database.connections.mysql.database') !== 'wedding_planner_testing' || !empty(config('database.connections.mysql.url')) || Illuminate\Support\Facades\DB::selectOne('SELECT DATABASE() AS db')->db !== 'wedding_planner_testing' || storage_path() !== STORAGE_PATH) { exit(90); }
+Tests\Support\TestingDatabaseGuard::assertApproved($app);
+if (storage_path() !== STORAGE_PATH) { exit(90); }
 $user = App\Models\User::findOrFail(ACCOUNT_ID);
 $request = App\Http\Requests\Settings\DeactivateAccountRequest::create('/settings/account/deactivate', 'POST', ['password' => 'password']);
 $request->setContainer($app);
