@@ -61,7 +61,7 @@ test('a replaced pending operation rejects its old callback without consuming th
     }
 
     $proof = session('first_local_password_proof');
-    $this->get(route('auth.google.callback', ['state' => $newState, 'code' => 'current-code']))->assertSessionHasErrors('email');
+    $this->get(route('auth.google.callback', ['state' => $newState, 'code' => 'current-code']))->assertSessionHasErrors('google_link');
     expect(session('first_local_password_proof'))->toBe($proof);
     expect($history)->toHaveCount(2);
     expect(User::count())->toBe(1);

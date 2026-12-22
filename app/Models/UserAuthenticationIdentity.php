@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['user_id', 'provider', 'provider_user_id'])]
+#[Fillable(['user_id', 'provider', 'provider_user_id', 'provider_email'])]
 class UserAuthenticationIdentity extends Model
 {
     /** @use HasFactory<UserAuthenticationIdentityFactory> */

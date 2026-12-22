@@ -22,6 +22,17 @@ class UserAuthenticationIdentityFactory extends Factory
             'user_id' => User::factory(),
             'provider' => 'google',
             'provider_user_id' => fake()->unique()->uuid(),
+            'provider_email' => null,
         ];
+    }
+
+    /**
+     * Indicate that the identity carries verified provider email metadata.
+     */
+    public function providerEmail(?string $email = null): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'provider_email' => $email ?? fake()->unique()->safeEmail(),
+        ]);
     }
 }

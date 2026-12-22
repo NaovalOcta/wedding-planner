@@ -4,6 +4,7 @@ use App\Actions\Guests\ResolveRsvpSettingsReturn;
 use App\Actions\Weddings\ResolveNavigationContext;
 use App\Actions\Weddings\StaleWeddingCycle;
 use App\Http\Controllers\WeddingResetController;
+use App\Http\Middleware\EnforceAuthSessionVersion;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -51,6 +52,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             AuthenticateSession::class,
+            EnforceAuthSessionVersion::class,
             EnsureAccountIsActive::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
@@ -181,7 +183,7 @@ return Application::configure(basePath: dirname(__DIR__))
             return $response;
         });
         $exceptions->render(function (LockTimeoutException $exception, Request $request): ?Response {
-            if ($request->routeIs('auth.google.*', 'user-password.google-confirmation', 'user-password.store')) {
+            if ($request->routeIs('auth.google.*', 'security.google.*', 'user-password.google-confirmation', 'user-password.store')) {
                 return response('Permintaan belum dapat diproses. Silakan coba kembali.', 503)
                     ->header('Retry-After', '10');
             }

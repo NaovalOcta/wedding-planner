@@ -5,6 +5,7 @@ import { useRef } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
+import ConnectedAccounts from '@/components/settings/connected-accounts';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -53,6 +54,10 @@ export default function Security(props: SecuritySettingsProps) {
                             {props.status}
                         </p>
                     )}
+                    <InputError
+                        role="alert"
+                        message={serverErrors.google_link}
+                    />
                     <InputError message={serverErrors.account} />
                     {feedback.failure && (
                         <AccountStatusMessage
@@ -62,7 +67,13 @@ export default function Security(props: SecuritySettingsProps) {
                     )}
                     {feedback.failure?.unknownOutcome && (
                         <Button variant="outline" asChild>
-                            <Link href={edit({ query: navigationQuery(navigationContext) })}>Reload Security settings</Link>
+                            <Link
+                                href={edit({
+                                    query: navigationQuery(navigationContext),
+                                })}
+                            >
+                                Reload Security settings
+                            </Link>
                         </Button>
                     )}
                     {feedback.cooldownActive && (
@@ -187,11 +198,19 @@ export default function Security(props: SecuritySettingsProps) {
                             )}
                         </Form>
                     )}
+                    <ConnectedAccounts
+                        google={props.connectedAccounts.google}
+                    />
                 </div>
             </div>
         </>
     );
 }
 Security.layout = {
-    breadcrumbs: [{ title: 'Security settings', href: edit({ query: { nav_origin: 'account' } }) }],
+    breadcrumbs: [
+        {
+            title: 'Security settings',
+            href: edit({ query: { nav_origin: 'account' } }),
+        },
+    ],
 };

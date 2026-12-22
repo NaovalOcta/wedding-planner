@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\GoogleAuthenticationController;
 use App\Http\Controllers\Settings\AccountDeactivationController;
+use App\Http\Controllers\Settings\GoogleAccountController;
 use App\Http\Controllers\Settings\PermanentAccountDeletionController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\ProfilePhotoController;
@@ -28,6 +29,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('throttle:6,1')->block(120, 10)
         ->name('user-password.google-confirmation');
     Route::get('settings/security', [SecurityController::class, 'edit'])->name('security.edit');
+
+    Route::post('settings/security/google/link', [GoogleAccountController::class, 'link'])
+        ->middleware('throttle:6,1')->block(120, 10)
+        ->name('security.google.link');
+    Route::post('settings/security/google/unlink', [GoogleAccountController::class, 'unlink'])
+        ->middleware('throttle:6,1')->block(120, 10)
+        ->name('security.google.unlink');
 
     Route::put('settings/password', [SecurityController::class, 'update'])
         ->middleware('throttle:6,1')

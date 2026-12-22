@@ -16,29 +16,36 @@ class ResolveGoogleUser
      */
     public function handle(SocialiteUser $googleUser): User
     {
-        $providerUserId = $googleUser->getId();
-        $email = $googleUser->getEmail();
-        $raw = method_exists($googleUser, 'getRaw') ? $googleUser->getRaw() : [];
-        $emailVerified = filter_var($raw['email_verified'] ?? false, FILTER_VALIDATE_BOOL);
+        $identity = GoogleProviderIdentity::from($googleUser);
+        $providerUserId = $identity->subject;
+        $email = $identity->email;
 
-        if (! $this->hasValidProviderSubject($providerUserId) || ! is_string($email) || $email === '' || ! $emailVerified) {
-            throw ValidationException::withMessages([
-                'email' => __('Google did not provide a verified email address.'),
-            ]);
-        }
-
-        $email = mb_strtolower($email);
-
-        return DB::transaction(function () use ($email, $googleUser, $providerUserId): User {
-            $identity = UserAuthenticationIdentity::query()
-                ->with('user')
+        return DB::transaction(function () use ($googleUser, $providerUserId, $email): User {
+            // Candidate lookup is intentionally non-locking; the User row is
+            // locked first and the exact subject is re-read under that lock.
+            $candidate = UserAuthenticationIdentity::query()
                 ->where('provider', 'google')
                 ->where('provider_user_id', $providerUserId)
-                ->lockForUpdate()
                 ->first();
 
-            if ($identity !== null) {
-                return $identity->user;
+            if ($candidate !== null) {
+                $user = User::query()->lockForUpdate()->find($candidate->user_id);
+                $current = UserAuthenticationIdentity::query()->lockForUpdate()->find($candidate->id);
+
+                if ($user === null
+                    || $current === null
+                    || $current->user_id !== $user->id
+                    || $current->provider_user_id !== $providerUserId) {
+                    throw ValidationException::withMessages([
+                        'email' => __('Google authentication could not be completed.'),
+                    ]);
+                }
+
+                if ($current->provider_email !== $email) {
+                    $current->forceFill(['provider_email' => $email])->save();
+                }
+
+                return $user;
             }
 
             if (User::query()->where('email', $email)->lockForUpdate()->exists()) {
@@ -61,14 +68,10 @@ class ResolveGoogleUser
                 'user_id' => $user->id,
                 'provider' => 'google',
                 'provider_user_id' => $providerUserId,
+                'provider_email' => $email,
             ]);
 
             return $user;
         });
-    }
-
-    private function hasValidProviderSubject(mixed $subject): bool
-    {
-        return is_string($subject) && $subject !== '';
     }
 }

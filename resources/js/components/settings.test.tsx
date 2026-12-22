@@ -8,6 +8,10 @@ import { beforeEach, expect, test, vi } from 'vite-plus/test';
 import AccountStatusMessage from '@/components/account-status-message';
 import AccountDeactivation from '@/components/account-deactivation';
 import DeleteUser from '@/components/delete-user';
+import {
+    GoogleLinkForm,
+    GoogleUnlinkForm,
+} from '@/components/settings/connected-accounts';
 import Login from '@/pages/auth/login';
 import MemberLogin from '@/pages/auth/member-login';
 import Profile from '@/pages/settings/profile';
@@ -21,7 +25,9 @@ const state = vi.hoisted(() => ({
     props: {
         auth: { user: { account_status: 'active' } },
         errors: {},
-        navigationContext: null as import('@/types/navigation').NavigationContext | null,
+        navigationContext: null as
+            | import('@/types/navigation').NavigationContext
+            | null,
     },
     post: vi.fn(),
     destroy: vi.fn(),
@@ -239,6 +245,15 @@ const googleProps: SecuritySettingsProps = {
     canSetLocalPassword: true,
     firstLocalPasswordConfirmationReady: false,
     status: null,
+    connectedAccounts: {
+        google: {
+            connected: false,
+            email: null,
+            canLink: false,
+            canUnlink: false,
+            unlinkBlockedReason: null,
+        },
+    },
 };
 
 test('Google-only Security requires confirmation and never asks for a current local password', () => {
@@ -472,6 +487,15 @@ test('Security disables only its password mutation during a server cooldown and 
             canSetLocalPassword={false}
             firstLocalPasswordConfirmationReady={false}
             status={null}
+            connectedAccounts={{
+                google: {
+                    connected: true,
+                    email: 'linked@example.com',
+                    canLink: false,
+                    canUnlink: true,
+                    unlinkBlockedReason: null,
+                },
+            }}
         />,
     );
     expect(
@@ -514,10 +538,199 @@ test.each([false, true])(
         expect(profile).toContain(`class="${card}"`);
         expect(html).toContain(`<div class="${shell}"><div class="${card}">`);
         expect(html).toMatch(
-            /Security status feedback[\s\S]*<form[\s\S]*Password validation feedback[\s\S]*Save<\/button><\/div><\/form><\/div><\/div>$/,
+            /Security status feedback[\s\S]*<form[\s\S]*Password validation feedback[\s\S]*Save<\/button><\/div><\/form>[\s\S]*Connected accounts[\s\S]*<\/div><\/div>$/,
         );
         expect(html.match(/<form/g)).toHaveLength(1);
         expect(html).toContain('for="password"');
         expect(html).toContain('Show password');
     },
 );
+
+const connectedAccounts = (
+    google: Partial<SecuritySettingsProps['connectedAccounts']['google']> = {},
+) => ({
+    google: {
+        connected: false,
+        email: null,
+        canLink: true,
+        canUnlink: false,
+        unlinkBlockedReason: null,
+        ...google,
+    },
+});
+
+test('Security renders Connected Accounts immediately below the password section', () => {
+    const html = renderToStaticMarkup(
+        <Security
+            {...googleProps}
+            hasLocalPassword
+            canSetLocalPassword={false}
+            connectedAccounts={connectedAccounts()}
+        />,
+    );
+    expect(html).toContain('Connected accounts');
+    expect(html).toContain('Google');
+    expect(html).toContain('Not connected');
+    expect(html.indexOf('Connected accounts')).toBeGreaterThan(
+        html.lastIndexOf('</form>'),
+    );
+});
+
+test('Security shows a callback Google Link failure outside the closed Link dialog', () => {
+    state.props.errors = {
+        google_link: 'Google account cannot be connected. Use another account.',
+    };
+    const html = renderToStaticMarkup(
+        <Security
+            {...googleProps}
+            hasLocalPassword
+            canSetLocalPassword={false}
+            connectedAccounts={connectedAccounts()}
+        />,
+    );
+    expect(html).toContain(
+        'Google account cannot be connected. Use another account.',
+    );
+});
+
+test('Security presents the connected Google email and the Unlink action', () => {
+    const html = renderToStaticMarkup(
+        <Security
+            {...googleProps}
+            hasLocalPassword
+            canSetLocalPassword={false}
+            connectedAccounts={connectedAccounts({
+                connected: true,
+                email: 'linked.google@example.com',
+                canLink: false,
+                canUnlink: true,
+            })}
+        />,
+    );
+    expect(html).toContain('linked.google@example.com');
+    expect(html).toContain('Connected');
+    expect(html).toContain('Unlink');
+    expect(html).not.toContain('Not connected');
+});
+
+test('Security shows an honest unavailable state for legacy null Google email', () => {
+    const html = renderToStaticMarkup(
+        <Security
+            {...googleProps}
+            hasLocalPassword
+            canSetLocalPassword={false}
+            connectedAccounts={connectedAccounts({
+                connected: true,
+                email: null,
+                canLink: false,
+                canUnlink: true,
+            })}
+        />,
+    );
+    expect(html).toContain('Google email unavailable');
+    expect(html).not.toContain('Not connected');
+});
+
+test('Security disables Unlink for Google-only accounts and points to the password section', () => {
+    const html = renderToStaticMarkup(
+        <Security
+            {...googleProps}
+            connectedAccounts={connectedAccounts({
+                connected: true,
+                email: 'google.only@example.com',
+                canLink: false,
+                canUnlink: false,
+                unlinkBlockedReason: 'local_password_required',
+            })}
+        />,
+    );
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Unlink<\/button>/);
+    expect(html).toContain('Set a local password above');
+});
+
+test('Link dialog form posts only the current password to the typed route', () => {
+    const html = renderToStaticMarkup(
+        <GoogleLinkForm onCancel={vi.fn()} onSuccess={vi.fn()} />,
+    );
+    const form = state.forms.at(-1);
+    expect(form?.action).toBe(
+        '/settings/security/google/link?nav_origin=account',
+    );
+    expect(html).toContain('name="current_password"');
+    expect(html).toContain('autoComplete="current-password"');
+    expect(html).toContain('Continue to Google');
+    expect(html).not.toContain('name="email"');
+    expect(html).not.toContain('name="provider"');
+});
+
+test('Google forms preserve the authorized Wedding navigation query', () => {
+    state.props.navigationContext = {
+        state: 'ready',
+        origin: 'wedding-dashboard',
+        weddingId: '42',
+        dashboardTarget: null,
+        checklistTarget: null,
+        returnTarget: null,
+        fallbackTarget: null,
+    };
+
+    renderToStaticMarkup(
+        <GoogleLinkForm onCancel={vi.fn()} onSuccess={vi.fn()} />,
+    );
+    renderToStaticMarkup(
+        <GoogleUnlinkForm onCancel={vi.fn()} onSuccess={vi.fn()} />,
+    );
+
+    const [linkForm, unlinkForm] = state.forms.slice(-2);
+    expect(linkForm?.action).toBe(
+        '/settings/security/google/link?nav_origin=wedding-dashboard&nav_wedding=42',
+    );
+    expect(unlinkForm?.action).toBe(
+        '/settings/security/google/unlink?nav_origin=wedding-dashboard&nav_wedding=42',
+    );
+});
+
+test('Unlink dialog form posts only the current password to the typed route', () => {
+    const html = renderToStaticMarkup(
+        <GoogleUnlinkForm onCancel={vi.fn()} onSuccess={vi.fn()} />,
+    );
+    const form = state.forms.at(-1);
+    expect(form?.action).toBe(
+        '/settings/security/google/unlink?nav_origin=account',
+    );
+    expect(html).toContain('name="current_password"');
+    expect(html).toContain('Unlink');
+});
+
+test('Google forms surface scoped password and operation errors plus cooldown feedback', () => {
+    state.formErrors = {
+        current_password: 'The password is incorrect.',
+        google_link: 'Google account cannot be connected.',
+    };
+    state.failure = {
+        message: 'Permintaan belum dapat diproses. Silakan coba kembali.',
+        unknownOutcome: false,
+    };
+    state.cooldownActive = true;
+    const html = renderToStaticMarkup(
+        <GoogleLinkForm onCancel={vi.fn()} onSuccess={vi.fn()} />,
+    );
+    expect(html).toContain('The password is incorrect.');
+    expect(html).toContain('Google account cannot be connected.');
+    expect(html).toContain('Permintaan belum dapat diproses.');
+    expect(html).toContain('Wait until the server cooldown ends');
+});
+
+test('an unknown outcome disables resubmission and asks for a fresh read', () => {
+    state.failure = {
+        message: 'Status permintaan belum dapat dipastikan',
+        unknownOutcome: true,
+    };
+    const html = renderToStaticMarkup(
+        <GoogleUnlinkForm onCancel={vi.fn()} onSuccess={vi.fn()} />,
+    );
+    expect(html).toContain('Reload Security settings');
+    expect(html).toMatch(
+        /<button[^>]*type="submit"[^>]*disabled=""[^>]*>[\s\S]*?Unlink<\/button>/,
+    );
+});

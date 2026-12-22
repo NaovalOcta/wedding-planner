@@ -28,16 +28,25 @@ class SecurityController extends Controller
     {
         $user = $request->user();
         $hasLocalPassword = $user->hasPasswordCapability();
-        $canSetLocalPassword = ! $hasLocalPassword
-            && $user->account_status === AccountStatus::Active
-            && $user->hasVerifiedEmail()
-            && $user->authenticationIdentities()->where('provider', 'google')->where('provider_user_id', '!=', '')->exists();
+        $googleIdentity = $user->authenticationIdentities()->where('provider', 'google')->first();
+        $hasGoogleIdentity = $googleIdentity !== null && $googleIdentity->provider_user_id !== '';
+        $eligibleForGoogleActions = $user->account_status === AccountStatus::Active && $user->hasVerifiedEmail();
+        $canSetLocalPassword = ! $hasLocalPassword && $eligibleForGoogleActions && $hasGoogleIdentity;
         $props = [
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
             'hasLocalPassword' => $hasLocalPassword,
             'canSetLocalPassword' => $canSetLocalPassword,
             'firstLocalPasswordConfirmationReady' => $canSetLocalPassword && $confirmation->isReady($request, $user),
             'status' => $request->session()->get('status'),
+            'connectedAccounts' => [
+                'google' => [
+                    'connected' => $hasGoogleIdentity,
+                    'email' => $googleIdentity?->provider_email,
+                    'canLink' => ! $hasGoogleIdentity && $hasLocalPassword && $eligibleForGoogleActions,
+                    'canUnlink' => $hasGoogleIdentity && $hasLocalPassword && $eligibleForGoogleActions,
+                    'unlinkBlockedReason' => $hasGoogleIdentity && ! $hasLocalPassword ? 'local_password_required' : null,
+                ],
+            ],
         ];
 
         return Inertia::render('settings/security', $props);

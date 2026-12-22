@@ -50,20 +50,73 @@ class ResolveNavigationContext
             return [];
         }
 
-        $context = $this->profileContextFromHints($request);
-        if ($context['state'] !== 'ready') {
+        return $this->canonicalReturnQuery($this->profileContextFromHints($request));
+    }
+
+    /**
+     * Return only an authorized finite navigation query for an allowlisted
+     * Security mutation that keeps the user on Security.
+     *
+     * @return array{nav_origin?: string, nav_wedding?: string}
+     */
+    public function securityReturnQuery(Request $request): array
+    {
+        if (! $request->routeIs('security.google.link', 'security.google.unlink')) {
             return [];
         }
 
-        if ($context['origin'] === 'wedding-dashboard' && $context['weddingId'] !== null) {
-            return ['nav_origin' => 'wedding-dashboard', 'nav_wedding' => $context['weddingId']];
+        return $this->canonicalReturnQuery($this->profileContextFromHints($request));
+    }
+
+    /**
+     * Re-authorize a canonical return query retained by a server-side operation.
+     *
+     * The saved value is treated as untrusted input and passes the same strict
+     * shape, key-bound and Wedding authorization checks as a raw hint.
+     *
+     * @return array{nav_origin?: string, nav_wedding?: string}
+     */
+    public function revalidateReturnQuery(?User $user, mixed $saved): array
+    {
+        if ($user === null || ! is_array($saved)) {
+            return [];
         }
 
-        if ($context['origin'] === 'invited-projects') {
-            return ['nav_origin' => 'invited-projects'];
+        if (array_diff(array_keys($saved), ['nav_origin', 'nav_wedding']) !== []) {
+            return [];
         }
 
-        return [];
+        $hints = [];
+        foreach (['nav_origin', 'nav_wedding'] as $key) {
+            if (! array_key_exists($key, $saved)) {
+                continue;
+            }
+            if (! is_string($saved[$key])) {
+                return [];
+            }
+            $hints[$key] = $saved[$key];
+        }
+
+        $origin = $hints['nav_origin'] ?? null;
+        if (! in_array($origin, ['invited-projects', 'wedding-dashboard'], true)) {
+            return [];
+        }
+        if ($origin === 'invited-projects') {
+            return array_key_exists('nav_wedding', $hints)
+                ? []
+                : $this->canonicalReturnQuery($this->invited());
+        }
+
+        $id = $hints['nav_wedding'] ?? '';
+        if (! preg_match('/\A[1-9][0-9]*\z/', $id) || strlen($id) > 20
+            || (strlen($id) === 20 && strcmp($id, '18446744073709551615') > 0)) {
+            return [];
+        }
+
+        return $this->canonicalReturnQuery($this->contextFromHints([
+            'nav_origin' => 'wedding-dashboard',
+            'nav_wedding' => $id,
+        ], $user));
     }
 
     /**
@@ -74,23 +127,38 @@ class ResolveNavigationContext
     private function profileContextFromHints(Request $request): array
     {
         $hints = $this->hints($request);
-        if ($hints === null) {
-            return $this->account('invalid');
-        }
-        if ($hints === [] || $hints['nav_origin'] === 'account') {
+
+        return $hints === null
+            ? $this->account('invalid')
+            : $this->contextFromHints($hints, $request->user());
+    }
+
+    /**
+     * Authorize already strictly parsed hints for the current actor.
+     *
+     * @param  array{nav_origin?: string, nav_wedding?: string}  $hints
+     * @return array{state: string, origin: string, weddingId: ?string, dashboardTarget: ?string, returnTarget: ?string, fallbackTarget: ?string, checklistTarget: ?string, guestsTarget: ?string, rsvpsTarget: ?string, rsvpSettingsTarget: ?string, informationTarget: ?string, planningCycleVersion: ?string, eventsTarget: ?string}
+     */
+    private function contextFromHints(array $hints, User $actor): array
+    {
+        $origin = $hints['nav_origin'] ?? 'account';
+        if ($origin === 'account') {
             return $this->account('none');
         }
-        if ($hints['nav_origin'] === 'invited-projects') {
+        if ($origin === 'invited-projects') {
             return $this->invited();
         }
 
-        $id = $hints['nav_wedding'];
-        $wedding = Wedding::query()->find($id);
-        if ($wedding === null || ! $this->hasExactModelKey($wedding)
-            || ! Gate::forUser($request->user())->allows('view', $wedding)) {
+        $id = $hints['nav_wedding'] ?? null;
+        if (! is_string($id)) {
             return $this->account('unavailable');
         }
-        $membership = $this->resolveWeddingMembership->handle($request->user(), $wedding);
+        $wedding = Wedding::query()->find($id);
+        if ($wedding === null || ! $this->hasExactModelKey($wedding)
+            || ! Gate::forUser($actor)->allows('view', $wedding)) {
+            return $this->account('unavailable');
+        }
+        $membership = $this->resolveWeddingMembership->handle($actor, $wedding);
         if ($membership?->role === 'owner') {
             if ($wedding->onboarding_status === 'incomplete') {
                 return $this->account('onboarding-required', false);
@@ -100,7 +168,28 @@ class ResolveNavigationContext
             }
         }
 
-        return $this->readyWedding($request->user(), $wedding);
+        return $this->readyWedding($actor, $wedding);
+    }
+
+    /**
+     * Reduce an authorized context to the finite query accepted by Security.
+     *
+     * @param  array{state: string, origin: string, weddingId: ?string}  $context
+     * @return array{nav_origin?: string, nav_wedding?: string}
+     */
+    private function canonicalReturnQuery(array $context): array
+    {
+        if ($context['state'] !== 'ready') {
+            return [];
+        }
+        if ($context['origin'] === 'wedding-dashboard' && $context['weddingId'] !== null) {
+            return ['nav_origin' => 'wedding-dashboard', 'nav_wedding' => $context['weddingId']];
+        }
+        if ($context['origin'] === 'invited-projects') {
+            return ['nav_origin' => 'invited-projects'];
+        }
+
+        return [];
     }
 
     /**

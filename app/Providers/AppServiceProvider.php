@@ -8,12 +8,15 @@ use App\Actions\Guests\GuestRemovalTransport;
 use App\Actions\Guests\MetaGuestOtpTransport;
 use App\Actions\Guests\MetaGuestRemovalTransport;
 use App\Actions\Guests\UnavailableGuestOtpTransport;
+use App\Listeners\RecordAuthenticatedSessionVersion;
 use App\Models\Wedding;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -39,6 +42,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Event::listen(Login::class, RecordAuthenticatedSessionVersion::class);
         $this->configureDefaults();
         $this->configureRateLimiting();
     }

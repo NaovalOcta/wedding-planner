@@ -3,14 +3,19 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Actions\Auth\AuthenticationEntryContext;
+use App\Actions\Auth\CompleteGoogleAccountLink;
 use App\Actions\Auth\DetermineAuthenticatedDestination;
 use App\Actions\Auth\FirstLocalPasswordConfirmation;
+use App\Actions\Auth\GoogleProviderIdentity;
+use App\Actions\Auth\PendingGoogleAccountLink;
 use App\Actions\Auth\ResolveGoogleUser;
+use App\Enums\AccountStatus;
 use App\Enums\AuthenticationEntry;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
+use Laravel\Socialite\Contracts\User;
 use Laravel\Socialite\Facades\Socialite;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Throwable;
@@ -20,8 +25,7 @@ class GoogleAuthenticationController extends Controller
     public function redirect(Request $request, AuthenticationEntryContext $context): RedirectResponse
     {
         $context->selected($request);
-        $request->session()->forget(['first_local_password_pending', 'first_local_password_proof']);
-        $request->session()->forget(['google_sensitive_pending_user_id', 'google_sensitive_confirmation_user_id']);
+        $this->forgetCompetingOAuthState($request);
         $request->session()->put('google_auth_intent', 'login');
 
         return Socialite::driver('google')->redirect();
@@ -29,7 +33,7 @@ class GoogleAuthenticationController extends Controller
 
     public function redirectForSensitiveAction(Request $request): RedirectResponse
     {
-        $request->session()->forget(['first_local_password_pending', 'first_local_password_proof']);
+        $this->forgetCompetingOAuthState($request);
         $request->session()->put('google_auth_intent', 'sensitive');
         $request->session()->put('google_sensitive_pending_user_id', $request->user()->id);
 
@@ -38,6 +42,7 @@ class GoogleAuthenticationController extends Controller
 
     public function redirectForFirstLocalPassword(Request $request, FirstLocalPasswordConfirmation $confirmation): RedirectResponse
     {
+        $request->session()->forget(PendingGoogleAccountLink::SESSION_KEY);
         $confirmation->begin($request);
 
         $response = Socialite::driver('google')->redirect();
@@ -51,8 +56,15 @@ class GoogleAuthenticationController extends Controller
         ResolveGoogleUser $resolveGoogleUser,
         DetermineAuthenticatedDestination $destination,
         AuthenticationEntryContext $context,
+        CompleteGoogleAccountLink $completeGoogleAccountLink,
     ): RedirectResponse {
-        if ($request->session()->get('google_auth_intent') === 'first_local_password') {
+        $intent = $request->session()->get('google_auth_intent');
+
+        if ($intent === PendingGoogleAccountLink::INTENT) {
+            return $completeGoogleAccountLink->handle($request);
+        }
+
+        if ($intent === 'first_local_password') {
             $confirmation = app(FirstLocalPasswordConfirmation::class);
 
             if ($request->session()->has('first_local_password_pending') && ! $confirmation->matchesCallback($request)) {
@@ -65,6 +77,7 @@ class GoogleAuthenticationController extends Controller
                 $confirmation->validatePending($request);
                 $googleUser = Socialite::driver('google')->user();
                 $confirmation->confirm($request, (string) $googleUser->getId());
+                $this->refreshVerifiedGoogleEmail($request, $googleUser);
             } catch (Throwable) {
                 $request->session()->forget(['state', 'google_auth_intent', 'first_local_password_pending', 'first_local_password_proof']);
 
@@ -78,10 +91,9 @@ class GoogleAuthenticationController extends Controller
             return redirect()->route('security.edit')->with('status', __('Google confirmation completed. You may now add a local password.'));
         }
 
-        try {
-            $googleUser = Socialite::driver('google')->user();
-
-            if ($request->session()->get('google_auth_intent') === 'sensitive') {
+        if ($intent === 'sensitive') {
+            try {
+                $googleUser = Socialite::driver('google')->user();
                 $raw = method_exists($googleUser, 'getRaw') ? $googleUser->getRaw() : [];
 
                 if (! is_string($googleUser->getEmail()) || $googleUser->getEmail() === ''
@@ -98,30 +110,21 @@ class GoogleAuthenticationController extends Controller
                     $context->clear($request);
                     throw ValidationException::withMessages(['account' => __('Google reauthentication did not match this account.')]);
                 }
-            } else {
-                $user = $resolveGoogleUser->handle($googleUser);
+
+                $this->refreshVerifiedGoogleEmail($request, $googleUser);
+            } catch (Throwable) {
+                $request->session()->forget([
+                    'google_auth_intent',
+                    'google_sensitive_pending_user_id',
+                    'google_sensitive_confirmation_user_id',
+                ]);
+
+                return redirect()->route('account.reactivate.show')->withErrors([
+                    'account' => __('Google authentication could not be completed.'),
+                ]);
             }
-        } catch (Throwable) {
-            $sensitive = $request->session()->get('google_auth_intent') === 'sensitive';
-            $entry = $sensitive ? null : $context->selected($request);
-            $request->session()->forget([
-                'google_auth_intent',
-                'google_sensitive_pending_user_id',
-                'google_sensitive_confirmation_user_id',
-            ]);
 
-            return redirect()->route($sensitive ? 'account.reactivate.show' : match ($entry) {
-                AuthenticationEntry::Owner => 'login.owner',
-                AuthenticationEntry::Member => 'login.member',
-                default => 'login',
-            })->withErrors([
-                $sensitive ? 'account' : 'email' => __('Google authentication could not be completed.'),
-            ]);
-        }
-
-        $intent = $request->session()->pull('google_auth_intent', 'login');
-
-        if ($intent === 'sensitive') {
+            $request->session()->forget('google_auth_intent');
             $pendingUserId = $request->session()->pull('google_sensitive_pending_user_id');
 
             if ($request->user()?->id !== $user->id || $pendingUserId !== $user->id) {
@@ -138,6 +141,44 @@ class GoogleAuthenticationController extends Controller
             return redirect()->route('account.reactivate.show')->with('status', __('Google reauthentication confirmed.'));
         }
 
+        if ($intent !== 'login') {
+            $user = $request->user();
+
+            if ($user !== null
+                && $user->account_status === AccountStatus::Active
+                && $user->hasVerifiedEmail()) {
+                return redirect()->route('security.edit')->withErrors([
+                    'google_link' => __('Google authentication could not be completed.'),
+                ]);
+            }
+
+            return redirect()->route('login.owner')->withErrors([
+                'email' => __('Google authentication could not be completed.'),
+            ]);
+        }
+
+        try {
+            $googleUser = Socialite::driver('google')->user();
+            $user = $resolveGoogleUser->handle($googleUser);
+        } catch (Throwable) {
+            $entry = $context->selected($request);
+            $request->session()->forget([
+                'google_auth_intent',
+                'google_sensitive_pending_user_id',
+                'google_sensitive_confirmation_user_id',
+            ]);
+
+            return redirect()->route(match ($entry) {
+                AuthenticationEntry::Owner => 'login.owner',
+                AuthenticationEntry::Member => 'login.member',
+                default => 'login',
+            })->withErrors([
+                'email' => __('Google authentication could not be completed.'),
+            ]);
+        }
+
+        $request->session()->forget('google_auth_intent');
+
         Auth::login($user, true);
         $request->session()->regenerate();
 
@@ -148,5 +189,37 @@ class GoogleAuthenticationController extends Controller
         $context->bindAndPromote($request, $user);
 
         return redirect()->to($destination->for($user, $request));
+    }
+
+    /**
+     * A new OAuth start supersedes every competing pending intent.
+     */
+    private function forgetCompetingOAuthState(Request $request): void
+    {
+        $request->session()->forget([
+            'first_local_password_pending',
+            'first_local_password_proof',
+            'google_sensitive_pending_user_id',
+            'google_sensitive_confirmation_user_id',
+            PendingGoogleAccountLink::SESSION_KEY,
+        ]);
+    }
+
+    /**
+     * Refresh verified provider metadata after the subject has been checked.
+     */
+    private function refreshVerifiedGoogleEmail(Request $request, User $googleUser): void
+    {
+        $email = GoogleProviderIdentity::verifiedEmailOrNull($googleUser);
+        $subject = (string) $googleUser->getId();
+
+        if ($email === null || $subject === '') {
+            return;
+        }
+
+        $request->user()?->authenticationIdentities()
+            ->where('provider', 'google')
+            ->where('provider_user_id', $subject)
+            ->update(['provider_email' => $email]);
     }
 }
