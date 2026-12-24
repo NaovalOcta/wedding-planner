@@ -1,0 +1,69 @@
+<?php
+
+namespace App\Http\Requests\Weddings;
+
+use App\Actions\Weddings\RequireCurrentWeddingCycle;
+use App\Concerns\WeddingValidationRules;
+use App\Models\Wedding;
+use Closure;
+use Illuminate\Foundation\Http\FormRequest;
+use UnexpectedValueException;
+
+class CompleteWeddingOnboardingRequest extends FormRequest
+{
+    use WeddingValidationRules;
+
+    /**
+     * Determine if the user is authorized to make this request.
+     */
+    public function authorize(): bool
+    {
+        $wedding = $this->route('wedding');
+
+        return $wedding instanceof Wedding && (bool) $this->user()?->can('update', $wedding);
+    }
+
+    /**
+     * Get the validation rules that apply to the request.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    public function rules(): array
+    {
+        return [...$this->weddingRules(), 'expected_cycle' => ['required', 'string', function (string $attribute, mixed $value, Closure $fail): void {
+            if (! RequireCurrentWeddingCycle::isValid($value)) {
+                $fail('The planning cycle is invalid.');
+            }
+        }]];
+    }
+
+    /**
+     * Validated Information fields plus the authoritative cycle epoch the
+     * form was rendered with. The client never supplies lifecycle,
+     * credentials or RSVP settings.
+     *
+     * @return array{wedding_name: string, bride_name: string, groom_name: string, wedding_date: string, wedding_end_date: string, description: string|null, initial_guest_count: int|null, venue: string, address: string, city: string, expected_cycle: string}
+     */
+    public function weddingData(): array
+    {
+        $cycle = $this->validated('expected_cycle');
+
+        if (! is_string($cycle) || ! RequireCurrentWeddingCycle::isValid($cycle)) {
+            throw new UnexpectedValueException('The planning cycle is invalid.');
+        }
+
+        return [
+            'wedding_name' => $this->validatedString('wedding_name'),
+            'bride_name' => $this->validatedString('bride_name'),
+            'groom_name' => $this->validatedString('groom_name'),
+            'wedding_date' => $this->validatedString('wedding_date'),
+            'wedding_end_date' => $this->validatedString('wedding_end_date'),
+            'description' => $this->validatedNullableString('description'),
+            'initial_guest_count' => $this->validatedNullableInteger('initial_guest_count'),
+            'venue' => $this->validatedString('venue'),
+            'address' => $this->validatedString('address'),
+            'city' => $this->validatedString('city'),
+            'expected_cycle' => $cycle,
+        ];
+    }
+}

@@ -1,0 +1,110 @@
+import { GuestItem } from "@/types/project/guest";
+
+export const guestDummy: GuestItem[] = [
+  {
+    guest_id: 1,
+    guest_group: 1,
+    name: "Budi Santoso",
+    guest_contact: {
+      email: "budisan12@gmail.com",
+      phone_number: "08123456789",
+    },
+    notes: "Disertai pasangan",
+    relationship: "friend",
+    removed_at: new Date(),
+    created_at: new Date(),
+    updated_at: new Date(),
+  },
+  {
+    guest_id: 2,
+    guest_group: 1,
+    name: "Siti Amina",
+    guest_contact: {
+      email: "siti.a@mail.com",
+      phone_number: "085867829302",
+    },
+    notes: "Datang solo",
+    relationship: "family",
+    removed_at: new Date(),
+    created_at: new Date(),
+    updated_at: new Date(),
+  },
+  {
+    guest_id: 3,
+    guest_group: 1,
+    name: "Rizky Pratama",
+    guest_contact: {
+      email: "rizkypra@mail.com",
+      phone_number: "08129384729",
+    },
+    notes: "Datang solo",
+    relationship: "family",
+    created_at: new Date(),
+    updated_at: new Date(),
+  },
+  {
+    guest_id: 4,
+    guest_group: 1,
+    name: "Henry",
+    guest_contact: {
+      email: "henry123@mail.com",
+      phone_number: "08192348192",
+    },
+    notes: "Datang dengan 2 tamu",
+    relationship: "relative",
+    created_at: new Date(),
+    updated_at: new Date(),
+  },
+  {
+    guest_id: 5,
+    guest_group: 1,
+    name: "Donovan",
+    guest_contact: {
+      email: "dono123@mail.com",
+      phone_number: "0823918291823",
+    },
+    notes: "Datang bersama 1 tamu",
+    relationship: "acquaintance",
+    created_at: new Date(),
+    updated_at: new Date(),
+  },
+  {
+    guest_id: 6,
+    guest_group: 1,
+    name: "Udin Pratama",
+    guest_contact: {
+      email: "udinpratama@mail.com",
+      phone_number: "081923841829",
+    },
+    notes: "",
+    relationship: "coworker",
+    created_at: new Date(),
+    updated_at: new Date(),
+  },
+  {
+    guest_id: 7,
+    guest_group: 1,
+    name: "Dimas",
+    guest_contact: {
+      email: "dimas123@mail.com",
+      phone_number: "08123456729",
+    },
+    notes: "",
+    relationship: "acquaintance",
+    created_at: new Date(),
+    updated_at: new Date(),
+  },
+  {
+    guest_id: 8,
+    guest_group: 1,
+    name: "Andri",
+    guest_contact: {
+      email: "andri123@mail.com",
+      phone_number: "08129213419",
+    },
+    notes: "",
+    relationship: "family",
+    created_at: new Date(),
+    updated_at: new Date(),
+  }
+];

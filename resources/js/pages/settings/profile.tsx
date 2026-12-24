@@ -1,138 +1,161 @@
-import { Form, Head, usePage } from '@inertiajs/react';
-import { Link } from '@inertiajs/react';
-import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
-import DeleteUser from '@/components/delete-user';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
+import AccountDeactivation from '@/components/account-deactivation';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
+import ProfilePhotoControls from '@/components/profile-photo-controls';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { edit } from '@/routes/profile';
-import type { Auth } from '@/types';
+import { Spinner } from '@/components/ui/spinner';
+import { edit, update } from '@/routes/profile';
 import { send } from '@/routes/verification';
-
-type PageProps = {
-    auth: Auth;
-};
+import { navigationQuery } from '@/types/navigation';
+import type { ProfileSettingsProps } from '@/types/settings';
 
 export default function Profile({
+    profile,
     mustVerifyEmail,
     status,
-}: {
-    mustVerifyEmail: boolean;
-    status?: string;
-}) {
-    const { auth } = usePage<PageProps>().props;
+}: ProfileSettingsProps) {
+    const contextQuery = navigationQuery(usePage().props.navigationContext);
 
     return (
         <>
-            <Head title="Profile settings" />
-
-            <h1 className="sr-only">Profile settings</h1>
-
-            <div className="space-y-6">
-                <Heading
-                    variant="small"
-                    title="Profile"
-                    description="Update your name and email address"
+            <Head title="Profile settings">
+                <link
+                    rel="stylesheet"
+                    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
                 />
-
-                <Form
-                    {...ProfileController.update.form()}
-                    options={{
-                        preserveScroll: true,
-                    }}
-                    className="space-y-6"
-                >
-                    {({ processing, errors }) => (
-                        <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="name">Name</Label>
-
-                                <Input
-                                    id="name"
-                                    className="mt-1 block w-full"
-                                    defaultValue={auth.user.name}
-                                    name="name"
-                                    required
-                                    autoComplete="name"
-                                    placeholder="Full name"
-                                />
-
-                                <InputError
-                                    className="mt-2"
-                                    message={errors.name}
-                                />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="email">Email address</Label>
-
-                                <Input
-                                    id="email"
-                                    type="email"
-                                    className="mt-1 block w-full"
-                                    defaultValue={auth.user.email}
-                                    name="email"
-                                    required
-                                    autoComplete="username"
-                                    placeholder="Email address"
-                                />
-
-                                <InputError
-                                    className="mt-2"
-                                    message={errors.email}
-                                />
-                            </div>
-
-                            {mustVerifyEmail &&
-                                auth.user.email_verified_at === null && (
-                                    <div>
-                                        <p className="text-muted-foreground -mt-4 text-sm">
-                                            Your email address is unverified.{' '}
-                                            <Link
-                                                href={send()}
-                                                as="button"
-                                                className="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
-                                            >
-                                                Click here to re-send the
-                                                verification email.
-                                            </Link>
-                                        </p>
-
-                                        {status ===
-                                            'verification-link-sent' && (
-                                            <div className="mt-2 text-sm font-medium text-green-600">
-                                                A new verification link has been
-                                                sent to your email address.
-                                            </div>
-                                        )}
+            </Head>
+            <h1 className="sr-only">Profile settings</h1>
+            <div className="bg-background h-full space-y-6 p-0 md:p-6">
+                <div className="md:border-border mx-auto max-w-2xl space-y-5 bg-white p-6 shadow-xs md:rounded-lg md:border md:p-10">
+                    <Heading
+                        variant="small"
+                        title="Profile Information"
+                        description="Update your personal information"
+                    />
+                    <ProfilePhotoControls
+                        name={profile.name}
+                        photoUrl={profile.profile_photo_url}
+                        canRemovePhoto={profile.can_remove_profile_photo}
+                        contextQuery={contextQuery}
+                    />
+                    <Form
+                        {...update.form({ query: contextQuery })}
+                        options={{ preserveScroll: true }}
+                        className="space-y-5"
+                    >
+                        {({ errors, processing }) => (
+                            <>
+                                <div className="mt-10 grid gap-2">
+                                    <Label htmlFor="name">Name</Label>
+                                    <Input
+                                        id="name"
+                                        name="name"
+                                        defaultValue={profile.name}
+                                        required
+                                        autoComplete="name"
+                                        placeholder="Full name"
+                                        className="mt-1 block w-full"
+                                    />
+                                    <InputError
+                                        message={errors.name}
+                                        className="mt-2"
+                                    />
+                                </div>
+                                <div className="flex flex-col gap-5 xl:flex-row">
+                                    <div className="grid w-full gap-2">
+                                        <Label htmlFor="email">
+                                            Email address
+                                        </Label>
+                                        <Input
+                                            id="email"
+                                            type="email"
+                                            name="email"
+                                            defaultValue={profile.email}
+                                            required
+                                            autoComplete="username"
+                                            placeholder="Email address"
+                                            className="mt-1 block w-full"
+                                        />
+                                        <InputError
+                                            message={errors.email}
+                                            className="mt-2"
+                                        />
                                     </div>
-                                )}
-
-                            <div className="flex items-center gap-4">
+                                    <div className="grid w-full gap-2">
+                                        <Label htmlFor="phone">
+                                            Phone Number
+                                        </Label>
+                                        <Input
+                                            id="phone"
+                                            type="tel"
+                                            name="phone_number"
+                                            defaultValue={
+                                                profile.phone_number ?? ''
+                                            }
+                                            autoComplete="tel"
+                                            placeholder="Phone number"
+                                            className="mt-1 block w-full"
+                                        />
+                                        <InputError
+                                            message={errors.phone_number}
+                                            className="mt-2"
+                                        />
+                                    </div>
+                                </div>
+                                {mustVerifyEmail &&
+                                    profile.email_verified_at === null && (
+                                        <div>
+                                            <p className="text-muted-foreground text-sm">
+                                                Your email address is
+                                                unverified.{' '}
+                                                <Link
+                                                    href={send()}
+                                                    as="button"
+                                                    type="button"
+                                                    className="text-foreground underline underline-offset-4"
+                                                >
+                                                    Click here to re-send the
+                                                    verification email.
+                                                </Link>
+                                            </p>
+                                            {status ===
+                                                'verification-link-sent' && (
+                                                <div className="mt-2 text-sm font-medium text-green-600">
+                                                    A new verification link has
+                                                    been sent to your email
+                                                    address.
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                {status &&
+                                    status !== 'verification-link-sent' && (
+                                        <p
+                                            role="status"
+                                            className="text-sm whitespace-pre-line"
+                                        >
+                                            {status}
+                                        </p>
+                                    )}
                                 <Button
                                     disabled={processing}
                                     data-test="update-profile-button"
+                                    className="mt-5"
                                 >
-                                    Save
+                                    {processing && <Spinner />}Save Changes
                                 </Button>
-                            </div>
-                        </>
-                    )}
-                </Form>
+                            </>
+                        )}
+                    </Form>
+                    <AccountDeactivation
+                        hasLocalPassword={profile.has_local_password}
+                    />
+                </div>
             </div>
-
-            <DeleteUser />
         </>
     );
 }
-
-Profile.layout = {
-    breadcrumbs: [
-        {
-            title: 'Profile settings',
-            href: edit(),
-        },
-    ],
-};
+Profile.layout = { breadcrumbs: [{ title: 'Profile settings', href: edit({ query: { nav_origin: 'account' } }) }] };
