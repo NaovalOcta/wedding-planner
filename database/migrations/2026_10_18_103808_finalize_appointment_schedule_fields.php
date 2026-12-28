@@ -33,7 +33,9 @@ return new class extends Migration
         if (DB::table('appointments')->exists()) {
             throw new LogicException('Populated Appointment target cannot be reversed losslessly.');
         }
-        DB::statement('ALTER TABLE appointments ADD start_at DATETIME NOT NULL, ADD status VARCHAR(255) NOT NULL, ADD recurrence_enabled BOOLEAN NOT NULL, ADD recurrence_interval INT NULL, ADD recurrence_unit VARCHAR(255) NULL, ADD recurrence_count INT NULL, ADD reminder_enabled BOOLEAN NOT NULL, ADD reminder_offset INT NULL, ADD reminder_unit VARCHAR(255) NULL, ADD KEY appointments_recurrence_group_id_foreign (recurrence_group_id), ADD KEY appointments_wedding_id_foreign (wedding_id)');
+        // TiDB still has this index; MySQL dropped it when the composite one took over.
+        $addGroupIndex = Schema::hasIndex('appointments', 'appointments_recurrence_group_id_foreign') ? '' : 'ADD KEY appointments_recurrence_group_id_foreign (recurrence_group_id), ';
+        DB::statement('ALTER TABLE appointments ADD start_at DATETIME NOT NULL, ADD status VARCHAR(255) NOT NULL, ADD recurrence_enabled BOOLEAN NOT NULL, ADD recurrence_interval INT NULL, ADD recurrence_unit VARCHAR(255) NULL, ADD recurrence_count INT NULL, ADD reminder_enabled BOOLEAN NOT NULL, ADD reminder_offset INT NULL, ADD reminder_unit VARCHAR(255) NULL, '.$addGroupIndex.'ADD KEY appointments_wedding_id_foreign (wedding_id)');
         DB::statement('ALTER TABLE appointments DROP INDEX appointments_group_sequence_unique, DROP INDEX appointments_wedding_schedule_index');
         DB::statement('ALTER TABLE appointments MODIFY appointment_date DATE NULL, MODIFY reminder_preset VARCHAR(40) NULL, MODIFY is_cancelled BOOLEAN NULL');
     }

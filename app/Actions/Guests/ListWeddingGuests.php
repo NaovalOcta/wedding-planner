@@ -28,11 +28,11 @@ class ListWeddingGuests
             'sort' => ['nullable', 'in:name,created_at,id'], 'direction' => ['nullable', 'in:asc,desc'], 'page' => ['sometimes', 'integer', 'min:1'], 'per_page' => ['sometimes', 'integer', 'between:1,100']])->validate();
 
         return DB::transaction(function () use ($actor, $parent, $filters, $guestId): array {
-            $actor = User::query()->whereKey($actor->id)->sharedLock()->firstOrFail();
+            $actor = User::query()->whereKey($actor->id)->lockForUpdate()->firstOrFail();
             if (! $actor->isEligibleForWeddingInvitation()) {
                 throw new AuthorizationException;
             }
-            $wedding = Wedding::query()->sharedLock()->findOrFail($parent->id);
+            $wedding = Wedding::query()->lockForUpdate()->findOrFail($parent->id);
             if (! (new WeddingPolicy($this->membership))->view($actor, $wedding)) {
                 throw new AuthorizationException;
             }
