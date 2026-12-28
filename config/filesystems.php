@@ -50,7 +50,8 @@ return [
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
             'throw' => false,
-            'report' => false,
+            // Log why an upload failed; the caller only sees a false return value.
+            'report' => true,
         ] : [
             'driver' => 'local',
             'root' => storage_path('app/public'),
