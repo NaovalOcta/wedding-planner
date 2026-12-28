@@ -27,13 +27,19 @@ class CleanUpDeletedAccountProfilePhoto implements ShouldQueue
     }
 
     /**
-     * Only generated, direct children of the local public profile directory qualify.
+     * Only generated, direct children of the public profile directory qualify.
      */
     public static function fingerprint(string $path): ?string
     {
-        if (config('filesystems.disks.public.driver') !== 'local'
+        $driver = config('filesystems.disks.public.driver');
+
+        if (! in_array($driver, ['local', 's3'], true)
             || preg_match('/\Aprofile-photos\/[A-Za-z0-9]{40}\.[A-Za-z0-9]+\z/D', $path) !== 1) {
             throw new UnexpectedValueException('Profile photo cleanup target is unsafe.');
+        }
+
+        if ($driver === 's3') {
+            return self::objectFingerprint($path);
         }
 
         $disk = Storage::disk('public');
@@ -61,6 +67,27 @@ class CleanUpDeletedAccountProfilePhoto implements ShouldQueue
         }
 
         return $fingerprint;
+    }
+
+    /**
+     * Object storage has no symlinks or directories to escape through, so the
+     * generated key and its content hash are the whole identity.
+     */
+    private static function objectFingerprint(string $path): ?string
+    {
+        $disk = Storage::disk('public');
+
+        if (! $disk->exists($path)) {
+            return null;
+        }
+
+        $contents = $disk->get($path);
+
+        if ($contents === null) {
+            throw new RuntimeException('Profile photo cleanup inspection failed.');
+        }
+
+        return hash('sha256', $contents);
     }
 
     public function handle(): void

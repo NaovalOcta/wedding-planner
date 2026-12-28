@@ -72,4 +72,15 @@ return [
         'timeout_seconds' => (int) env('GUEST_RSVP_META_TIMEOUT_SECONDS', 10),
     ],
 
+    // Lets an external scheduler run the periodic tasks on hosts without cron.
+    'cron' => [
+        'secret' => env('CRON_SECRET'),
+    ],
+
+    // Optional: keeps a free Supabase project that only stores files from pausing.
+    'supabase_keepalive' => [
+        'url' => env('SUPABASE_KEEPALIVE_URL'),
+        'key' => env('SUPABASE_PUBLISHABLE_KEY'),
+    ],
+
 ];

@@ -3,6 +3,7 @@
 use App\Actions\Guests\ResolveRsvpSettingsReturn;
 use App\Actions\Weddings\ResolveNavigationContext;
 use App\Actions\Weddings\StaleWeddingCycle;
+use App\Http\Controllers\RunScheduledTasksController;
 use App\Http\Controllers\WeddingResetController;
 use App\Http\Middleware\EnforceAuthSessionVersion;
 use App\Http\Middleware\EnsureAccountIsActive;
@@ -34,6 +35,12 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
         then: function (): void {
+            // Outside the web group: the caller is a scheduler with a bearer
+            // token, not a browser with a session.
+            Route::get('cron/run', RunScheduledTasksController::class)
+                ->middleware('throttle:10,1')
+                ->name('cron.run');
+
             // Testing-only seam for isolated acceptance testing. Never registered
             // outside APP_ENV=testing with the explicit WEDDING_RESET_TESTING_ONLY
             // flag; local, staging and production ignore the flag entirely.
