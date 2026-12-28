@@ -8,7 +8,7 @@ Branch `deploy/vercel` adalah versi yang di-hosting. `main` tetap versi utama: p
 | Database | TiDB Cloud (MySQL compatible) |
 | Foto profil | Supabase Storage lewat S3 |
 | Tugas berkala | cron-job.org memanggil `/cron/run` |
-| Email | SMTP Gmail |
+| Email | SMTP Brevo |
 
 ## Variabel
 
