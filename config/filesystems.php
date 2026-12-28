@@ -42,8 +42,9 @@ return [
         // public uploads in an S3 compatible bucket such as Supabase Storage.
         'public' => env('PUBLIC_DISK_DRIVER', 'local') === 's3' ? [
             'driver' => 's3',
-            'key' => env('AWS_ACCESS_KEY_ID'),
-            'secret' => env('AWS_SECRET_ACCESS_KEY'),
+            // Vercel containers do not receive the AWS_ named credentials, hence the own names.
+            'key' => env('SUPABASE_S3_ACCESS_KEY_ID', env('AWS_ACCESS_KEY_ID')),
+            'secret' => env('SUPABASE_S3_SECRET_ACCESS_KEY', env('AWS_SECRET_ACCESS_KEY')),
             'region' => env('AWS_DEFAULT_REGION'),
             'bucket' => env('AWS_BUCKET'),
             'url' => env('AWS_URL'),
